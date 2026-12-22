@@ -15,7 +15,7 @@ export function empezar(l: Leccion) {
   p('pz.guia', l);
   if (g('pz.practica') !== '1' && !PRACTICA) p('pz.guia-vuelve', '1'); // al terminar, regresa a los datos de verdad
   if (!DEMO) p('pz.practica', '1');
-  location.replace(location.pathname + (DEMO ? location.search : ''));
+  DEMO ? location.reload() : location.replace(location.pathname);
 }
 export const pendiente = () => g('pz.guia') as Leccion | null;
 export function arrancar() { const l = pendiente(); p('pz.guia', null); if (l) poner(l); }
