@@ -23,6 +23,7 @@ class Motor {
    *  por eso cada versión nueva sale siempre al menos un segundo "después" de la anterior. */
   private horas = new Map<string, number>();
   private enviando = false;
+  private ultimoOk = 0;
   private otra = false;
   private reloj: ReturnType<typeof setTimeout> | null = null;
   private limpiezas: (() => void)[] = [];
@@ -99,7 +100,7 @@ class Motor {
     const cada = (f: () => void, ms: number) => { const i = setInterval(f, ms); this.limpiezas.push(() => clearInterval(i)); };
     const oir = (o: EventTarget, ev: string, f: () => void) => { o.addEventListener(ev, f); this.limpiezas.push(() => o.removeEventListener(ev, f)); };
     this.limpiezas.push(onCambioLocal(() => this.pronto(30)));
-    oir(window, 'online', () => { this.escuchar(); this.pronto(50); });
+    oir(window, 'online', () => { this.escuchar(); void db.table('outbox').toCollection().modify({ tries: 0 }).then(() => this.pronto(50)); });
     oir(document, 'visibilitychange', () => {
       if (document.hidden) this.oculto = Date.now();
       else if (this.oculto && Date.now() - this.oculto > 15000) { this.escuchar(); this.pronto(50); }
@@ -205,8 +206,8 @@ class Motor {
     this.enviando = true;
     try {
       // los pedidos primero: la cocina no espera a la contabilidad
-      // lo que ya falló varias veces espera más (hasta 5 min) y no frena lo nuevo
-      const cola = (await db.table('outbox').orderBy('at').limit(300).toArray()).filter((x) => !x.tries || Date.now() - x.ultimo > Math.min(300, 3 * 2 ** x.tries) * 1000).slice(0, 60).sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders'));
+      // un registro que la ruta rechaza estando viva espera cada vez más (hasta 1 min) y no frena lo nuevo
+      const cola = (await db.table('outbox').orderBy('at').limit(300).toArray()).filter((x) => !x.tries || Date.now() - x.ultimo > Math.min(60, 3 * 2 ** x.tries) * 1000).slice(0, 60).sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders'));
       const uno = async () => {
         for (let it = cola.shift(); it; it = cola.shift()) {
           const fila = await db.table(it.table).get(it.id);
@@ -217,7 +218,9 @@ class Motor {
           const ok = await Promise.any(this.pool!.publish(this.cfg.relays, ev, { maxWait: 6000 })).then(() => true, () => false);
           const cur = await db.table('outbox').get(it.key);
           if (ok && cur && cur.at === it.at) await db.table('outbox').delete(it.key);
-          else if (!ok && cur) await db.table('outbox').update(it.key, { tries: (cur.tries ?? 0) + 1, ultimo: Date.now() });
+          if (ok) this.ultimoOk = Date.now();
+          // sin red no se castiga a nadie: apenas vuelva la señal, todo sale de una vez
+          else if (cur && Date.now() - this.ultimoOk < 8000) await db.table('outbox').update(it.key, { tries: (cur.tries ?? 0) + 1, ultimo: Date.now() });
         }
       };
       await Promise.all([uno(), uno(), uno(), uno()]);
