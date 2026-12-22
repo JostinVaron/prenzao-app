@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { billetesProbables, cuentaCaja, estadoPago, etiquetas, saldo, totalDe } from '../src/nucleo/cuentas';
+import { canon, fusionar } from '../src/nucleo/fusion';
+import { CARTA, visibleEn } from '../src/nucleo/carta';
+import { normalizar } from '../src/nucleo/migrar';
+import { leerWhatsApp } from '../src/nucleo/lector';
+import { diaDe, dinero, limpiar } from '../src/nucleo/formato';
+import type { Pago, Pedido, Producto, Turno } from '../src/nucleo/tipos';
+
+const base = (x: Partial<Pedido> = {}): Pedido => {
+  const o: Pedido = {
+    id: 'a', sede: 'tunal', number: 1, dayKey: '2026-12-27', createdAt: 1000, updatedAt: 1000, channel: 'aqui', items: [{ id: 'r', productId: 'prenzado-mixto', name: 'Mixto', price: 16500, qty: 1 }],
+    subtotal: 16500, deliveryFee: 0, total: 16500, status: 'preparando', statusAt: 1000, payments: [], payStatus: 'pendiente', log: [{ status: 'preparando', at: 1000 }], _hlc: '1', _c: '1', ...x,
+  };
+  o.payStatus = estadoPago(o);
+  return o;
+};
+const pago = (id: string, monto: number, x: Partial<Pago> = {}): Pago => ({ id, metodo: 'efectivo', monto, at: 2000, ...x });
+
+describe('fusión', () => {
+  it('no pierde nada: uno edita, otro marca listo y otro cobra, todos sin señal', () => {
+    const o = base();
+    const edita = { ...o, items: [{ ...o.items[0], qty: 2 }], total: 33000, subtotal: 33000, _c: '5', _hlc: '5' };
+    const cocina = { ...o, status: 'listo' as const, statusAt: 3000, _hlc: '6' };
+    const caja = { ...o, payments: [pago('p', 16500)], payStatus: 'pagado' as const, _hlc: '7' };
+    const f = fusionar('orders', fusionar('orders', edita, cocina), caja);
+    expect(f.total).toBe(33000);
+    expect(f.status).toBe('listo');
+    expect(saldo(f)).toBe(16500);
+    expect(f.payStatus).toBe('pendiente');
+  });
+  it('converge igual en cualquier orden (2.000 casos al azar)', () => {
+    let s = 7;
+    const r = (n: number) => (s = (s * 1103515245 + 12345) & 0x7fffffff) % n;
+    const est = ['preparando', 'listo', 'enviado', 'entregado', 'cancelado'] as const;
+    const v = (): Pedido => base({
+      _hlc: String(r(5)), _c: String(r(4)), total: 10000 + r(3) * 1000, status: est[r(5)], statusAt: r(6), _s: r(3), updatedAt: r(9),
+      payments: Array.from({ length: r(3) }, () => pago('p' + r(3), 5000, r(3) ? {} : { anulado: { at: r(4) } })).filter((p, i, a) => a.findIndex((q) => q.id === p.id) === i),
+      log: Array.from({ length: r(3) }, () => ({ status: est[r(5)], at: r(5) })),
+    });
+    for (let i = 0; i < 2000; i++) {
+      const [a, b, c] = [v(), v(), v()];
+      const x = fusionar('orders', fusionar('orders', a, b), c);
+      const y = fusionar('orders', a, fusionar('orders', c, b));
+      const z = fusionar('orders', fusionar('orders', c, a), b);
+      const lim = (o: Pedido) => canon({ ...o });
+      expect(lim(y)).toBe(lim(x));
+      expect(lim(z)).toBe(lim(x));
+      expect(lim(fusionar('orders', x, a))).toBe(lim(x));
+    }
+  });
+  it('deshacer gana sobre el estado adelantado de otro equipo', () => {
+    const listo = base({ status: 'listo', _hlc: '3' });
+    const vuelto = base({ status: 'preparando', _s: 1, _hlc: '4' });
+    expect(fusionar('orders', vuelto, listo).status).toBe('preparando');
+  });
+  it('agotado en el tráiler no agota en El Tunal', () => {
+    const p = CARTA[0];
+    const a = { ...p, _hlc: '2', porSede: { trailer: { agotado: '2026-12-27', _h: '2' } } } as Producto;
+    const b = { ...p, _hlc: '3', porSede: { tunal: { price: 18000, _h: '3' } } } as Producto;
+    const f = fusionar('products', a, b);
+    expect(f.porSede).toEqual({ trailer: { agotado: '2026-12-27', _h: '2' }, tunal: { price: 18000, _h: '3' } });
+  });
+});
+
+describe('plata', () => {
+  it('caja: base + efectivo − gastos de la caja ± movimientos, por sede', () => {
+    const t = { sede: 'tunal', base: 100000, desde: 1000, moves: [{ id: 'm', at: 5, monto: -50000, motivo: 'retiro' }] } as unknown as Turno;
+    const ps = [
+      base({ payments: [pago('1', 16500)] }),
+      base({ id: 'b', payments: [pago('2', 10000), pago('3', 6500, { metodo: 'transferencia', cuenta: 'Nequi' })] }),
+      base({ id: 'c', sede: 'trailer', payments: [pago('4', 99999)] }),
+      base({ id: 'd', status: 'cancelado', payments: [pago('5', 16500, { anulado: { at: 3000 } })] }),
+      base({ id: 'e', payments: [pago('6', 7000, { at: 500 })] }), // antes de abrir
+    ];
+    const g = [{ id: 'g', sede: 'tunal', dayKey: '', createdAt: 2000, amount: 8000, category: 'Pan', method: 'efectivo' as const, fromCash: true }, { id: 'h', sede: 'tunal', dayKey: '', createdAt: 2000, amount: 9000, category: 'Gas', method: 'efectivo' as const, fromCash: false }];
+    const c = cuentaCaja(t, ps, g);
+    expect(c).toMatchObject({ ventas: 26500, gastos: 8000, transferencias: 6500, esperado: 100000 + 26500 - 8000 - 50000 });
+  });
+  it('devolver hoy un pago de un turno anterior sale de la caja de hoy', () => {
+    const t = { sede: 'tunal', base: 50000, desde: 10000, moves: [] } as unknown as Turno;
+    expect(cuentaCaja(t, [base({ status: 'cancelado', payments: [pago('1', 16500, { at: 2000, anulado: { at: 12000 } })] })], []).esperado).toBe(33500);
+  });
+  it('totales con extras, domicilio y descuento', () => {
+    expect(totalDe([{ id: '1', productId: 'x', name: 'x', price: 16500, qty: 2, extras: [{ productId: 'c', name: 'c', price: 8000 }] }], 3000, 2000)).toBe(50000);
+  });
+  it('billetes probables', () => {
+    expect(billetesProbables(33500)).toEqual([34000, 35000, 40000, 50000, 100000]);
+    expect(billetesProbables(20000)).toEqual([50000, 100000]);
+  });
+  it('dos equipos sin señal con el mismo número: 12 y 12B', () => {
+    const e = etiquetas([base({ id: 'z', number: 12, createdAt: 5 }), base({ id: 'y', number: 12, createdAt: 3 }), base({ id: 'w', number: 12, sede: 'trailer' })]);
+    expect([e.get('y'), e.get('z'), e.get('w')]).toEqual(['12', '12B', '12']);
+  });
+});
+
+describe('carta y migración', () => {
+  it('33 productos; los 5 sin precio no se pueden vender', () => {
+    expect(CARTA.length).toBe(33);
+    expect(CARTA.filter((p) => !visibleEn(p)).map((p) => p.id).sort()).toEqual(['gaseosa-cola', 'gaseosa-manzana', 'limonada-natural', 'porcion-papas', 'prenzado-seitan']);
+  });
+  it('pedido, producto, cierre y negocio de la v0.2 pasan completos', () => {
+    const o = normalizar('orders', { id: 'o', number: 3, dayKey: 'd', createdAt: 9, status: 'entregado', channel: 'mostrador', items: [{ productId: 'sandwich-mixto', name: 'Sándwich mixto', price: 16500, qty: 1 }], total: 16500, subtotal: 16500, deliveryFee: 0, payStatus: 'pagado', payMethod: 'transferencia', payAccount: 'Nequi', paidAt: 10, log: [], _hlc: 'h' });
+    expect(o).toMatchObject({ sede: 'trailer', channel: 'llevar', payStatus: 'pagado', payments: [{ metodo: 'transferencia', cuenta: 'Nequi', monto: 16500, at: 10 }] });
+    expect(o.items[0].productId).toBe('prenzado-mixto');
+    expect(normalizar('orders', o)).toBe(o);
+    const p = normalizar('products', { id: 'sandwich-mixto', name: 'Sándwich mixto', category: 'Sándwich', price: 17900, soldOut: true, emoji: 'x', active: true, _hlc: '99' });
+    expect(p).toMatchObject({ id: 'prenzado-mixto', category: 'prenzados', price: 17900, porSede: { trailer: { agotado: 'siempre' } } });
+    expect(normalizar('config', { id: 'business', name: 'P', whatsapp: '300', cashBase: 5, dailyGoal: 7, defaultDeliveryFee: 2 }).sedes[0]).toMatchObject({ id: 'trailer', whatsapp: '300', base: 5, meta: 7, domicilio: 2 });
+  });
+});
+
+describe('lector de WhatsApp', () => {
+  const lee = (t: string) => leerWhatsApp(t, CARTA, 'tunal');
+  it('mensaje de la calle', () => {
+    const p = lee('buenas, me regala 2 sanduches mixtos y un perro especial sin cebolla, pago con nequi. cra 18 # 70-12 sur bonavista, soy ana');
+    expect(p.items.map((i) => [i.productId, i.qty, i.note])).toEqual([['prenzado-mixto', 2, undefined], ['hotdog-especial', 1, 'Sin cebolla']]);
+    expect(p.payAccount).toBe('Nequi');
+    expect(p.customer.name).toBe('Ana');
+    expect(p.customer.address).toMatch(/cra 18 # 70-12/);
+  });
+  it('variantes', () => {
+    expect(lee('un prenzado de pollo y una hamburguesa sencilla').items.map((i) => i.productId)).toEqual(['prenzado-pollo', 'hamburguesa-sencilla']);
+    expect(lee('quiero 3 teriyaki y una mazorcada, pago con 100 mil').items.map((i) => [i.productId, i.qty])).toEqual([['prenzado-pollo-teriyaki', 3], ['mazorcada', 1]]);
+    expect(lee('2 patacones mixtos y un chiripapa').items.map((i) => [i.productId, i.qty])).toEqual([['patacon-mixto', 2], ['salchipapa-chiripapa-costeno', 1]]);
+    expect(lee('hola, a qué hora abren?').items).toEqual([]);
+  });
+});
+
+it('formato', () => {
+  expect(dinero(1234567)).toBe('$1.234.567');
+  expect(dinero(-900)).toBe('−$900');
+  expect(limpiar('Hola 😋 ñandú')).toBe('Hola ñandú');
+  expect(diaDe(new Date(2026, 11, 28, 2).getTime(), 4)).toBe('2026-12-27');
+});

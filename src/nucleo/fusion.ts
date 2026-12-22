@@ -1,0 +1,95 @@
+// Fusión determinista: dos equipos que reciben los mismos cambios, en cualquier orden,
+// llegan exactamente al mismo estado. Nadie pisa lo del otro.
+import { estadoPago } from './cuentas';
+import { hlcMax } from './hlc';
+import type { Estado, Movimiento, NombreTabla, Pago, Pedido, PorSede, Producto, Sinc, Suceso, Turno } from './tipos';
+
+const RANGO: Record<Estado, number> = { preparando: 1, listo: 2, enviado: 3, entregado: 4, cancelado: 5 };
+
+/** Texto estable de un registro: sirve para comparar y para desempatar igual en todos los equipos. */
+export function canon(v: unknown): string {
+  return JSON.stringify(v, (k, val) => {
+    if (k === 'photo' || k === 'lastNudgeAt') return undefined;
+    if (val && typeof val === 'object' && !Array.isArray(val)) {
+      const o = val as Record<string, unknown>;
+      return Object.keys(o).sort().reduce<Record<string, unknown>>((a, key) => ((a[key] = o[key]), a), {});
+    }
+    return val;
+  });
+}
+export const igual = (a: unknown, b: unknown) => canon(a) === canon(b);
+
+function gana<T>(a: T, b: T, ha = '', hb = ''): T {
+  if (ha !== hb) return hb > ha ? b : a;
+  return canon(b) > canon(a) ? b : a;
+}
+
+export function fusionar<T extends Sinc>(tabla: NombreTabla, a: T | undefined, b: T): T {
+  if (!a) return b;
+  if (tabla === 'orders') return fusionarPedido(a as never, b as never) as never;
+  const out = { ...gana(a, b, a._hlc, b._hlc) };
+  if (tabla === 'products') {
+    const pa = (a as unknown as Producto).porSede ?? {};
+    const pb = (b as unknown as Producto).porSede ?? {};
+    const claves = [...new Set([...Object.keys(pa), ...Object.keys(pb)])].sort();
+    if (claves.length) {
+      const por: Record<string, PorSede> = {};
+      for (const s of claves) por[s] = !pa[s] ? pb[s] : !pb[s] ? pa[s] : gana(pa[s], pb[s], pa[s]._h, pb[s]._h);
+      (out as unknown as Producto).porSede = por;
+    }
+  }
+  if (tabla === 'turnos') {
+    const ta = a as unknown as Turno, tb = b as unknown as Turno;
+    const base = !!ta.closedAt === !!tb.closedAt ? (out as unknown as Turno) : { ...(ta.closedAt ? ta : tb) };
+    base.moves = union<Movimiento>(ta.moves, tb.moves, (m) => m.id);
+    Object.assign(out, base);
+  }
+  if (tabla === 'expenses') {
+    const foto = (a as { photo?: Blob }).photo ?? (b as { photo?: Blob }).photo; // la foto completa no viaja
+    if (foto) (out as { photo?: Blob }).photo = foto;
+  }
+  out._hlc = hlcMax(a._hlc, b._hlc);
+  if (a.deleted || b.deleted) out.deleted = 1;
+  return out;
+}
+
+function union<X extends { at: number }>(a: X[] = [], b: X[] = [], id: (x: X) => string, mezcla: (p: X, q: X) => X = (p) => p): X[] {
+  const m = new Map<string, X>();
+  for (const x of [...a, ...b]) {
+    const k = id(x);
+    const y = m.get(k);
+    m.set(k, y ? mezcla(y, x) : x);
+  }
+  return [...m.values()].sort((x, y) => x.at - y.at || (id(x) < id(y) ? -1 : 1));
+}
+
+const unirPago = (p: Pago, q: Pago): Pago => {
+  if (!p.anulado && !q.anulado) return p;
+  if (p.anulado && q.anulado) return p.anulado.at <= q.anulado.at ? p : q;
+  return p.anulado ? p : q;
+};
+
+const CONTENIDO = ['channel', 'items', 'subtotal', 'deliveryFee', 'descuento', 'total', 'customer', 'note', 'cambios', 'pagaCon', '_c'] as const;
+
+function fusionarPedido(a: Pedido, b: Pedido): Pedido {
+  const out: Pedido = { ...gana(a, b, a._hlc, b._hlc) };
+  // Contenido: gana la última edición, aunque el otro equipo haya cambiado el estado
+  const parte = (o: Pedido) => Object.fromEntries(CONTENIDO.map((k) => [k, o[k]]));
+  Object.assign(out, gana(parte(a), parte(b), a._c ?? '', b._c ?? ''));
+  // Estado: avanza siempre; solo una devolución a propósito (_s) lo regresa
+  const sa = a._s ?? 0, sb = b._s ?? 0;
+  const e = sa !== sb ? (sb > sa ? b : a) : RANGO[a.status] !== RANGO[b.status] ? (RANGO[b.status] > RANGO[a.status] ? b : a) : a.statusAt !== b.statusAt ? (b.statusAt < a.statusAt ? b : a) : (b.cancelReason ?? '') > (a.cancelReason ?? '') ? b : a;
+  out.status = e.status;
+  out.statusAt = e.statusAt;
+  out._s = e._s;
+  out.cancelReason = e.cancelReason;
+  // Plata: se suman los pagos de todos; una anulación nunca se deshace
+  out.payments = union(a.payments, b.payments, (p) => p.id, unirPago);
+  out.payStatus = estadoPago(out);
+  out.log = union<Suceso>(a.log, b.log, (x) => `${x.status}|${x.at}|${x.detail ?? ''}|${x.by ?? ''}`);
+  out.updatedAt = Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0);
+  out.lastNudgeAt = Math.max(a.lastNudgeAt ?? 0, b.lastNudgeAt ?? 0) || undefined;
+  out._hlc = hlcMax(a._hlc, b._hlc);
+  if (a.deleted || b.deleted) out.deleted = 1;
+  return out;
+}

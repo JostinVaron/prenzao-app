@@ -9,3 +9,5 @@ android/build
 android/.gradle
 *.jsonl
 relay/node_modules
+dist-demo
+__pycache__

@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShareIntakePlugin.class);
+        registerPlugin(PantallaPlugin.class);
         super.onCreate(savedInstanceState);
         handleShare(getIntent(), false);
     }

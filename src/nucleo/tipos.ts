@@ -1,0 +1,212 @@
+// Modelo de datos v3. Todo funciona sin internet y se sincroniza entre equipos.
+// Los nombres de tablas y campos base se conservan de la v0.2 para no perder datos.
+
+export type Canal = 'aqui' | 'llevar' | 'domicilio';
+export type Estado = 'preparando' | 'listo' | 'enviado' | 'entregado' | 'cancelado';
+export type Metodo = 'efectivo' | 'transferencia';
+export type Vista = 'vender' | 'cocina' | 'entregar' | 'caja' | 'negocio' | 'turnos';
+
+export interface Sinc {
+  id: string;
+  _hlc?: string;
+  deleted?: 0 | 1;
+}
+
+export interface Sede {
+  id: string;
+  nombre: string;
+  direccion?: string;
+  whatsapp?: string;
+  meta: number; // 0 = sin meta
+  base: number; // con cuánto suele abrir la caja
+  domicilio: number;
+  canales: Canal[];
+}
+
+export interface PorSede {
+  price?: number;
+  agotado?: string; // 'AAAA-MM-DD' = solo ese día · 'siempre' = hasta que se reactive
+  oculto?: boolean;
+  _h?: string;
+}
+
+export interface Producto extends Sinc {
+  name: string; // nombre completo: cocina, tiquete y cliente
+  short: string; // nombre en la carta
+  category: string;
+  price: number; // 0 = falta definir precio
+  description: string;
+  porConfirmar?: boolean; // la carta y el menú de noviembre no coinciden
+  foto?: string;
+  sort: number;
+  active: boolean;
+  porSede?: Record<string, PorSede>;
+}
+
+export interface Extra { productId: string; name: string; price: number }
+
+export interface Renglon {
+  id: string;
+  productId: string;
+  name: string;
+  price: number;
+  qty: number;
+  note?: string;
+  extras?: Extra[];
+}
+
+export interface Pago {
+  id: string;
+  metodo: Metodo;
+  cuenta?: string;
+  monto: number; // lo que queda en caja, ya sin el cambio
+  recibido?: number; // con cuánto pagó
+  at: number;
+  by?: string;
+  anulado?: { at: number; by?: string; motivo?: string };
+}
+
+export interface Suceso {
+  status: Estado | 'pago' | 'nota' | 'cambio' | 'devolucion';
+  at: number;
+  by?: string;
+  detail?: string;
+}
+
+export interface Pedido extends Sinc {
+  sede: string;
+  number: number;
+  dayKey: string;
+  createdAt: number;
+  updatedAt: number;
+  createdBy?: string;
+  device?: string;
+  // --- contenido (gana el último que lo editó, según _c)
+  _c?: string;
+  channel: Canal;
+  items: Renglon[];
+  subtotal: number;
+  deliveryFee: number;
+  descuento?: number;
+  total: number;
+  customer?: { name?: string; phone?: string; address?: string; urgent?: boolean };
+  note?: string;
+  cambios?: number; // cuántas veces se editó después de mandarlo a cocina
+  // --- estado (solo avanza; para devolverlo sube _s)
+  status: Estado;
+  statusAt: number;
+  _s?: number;
+  cancelReason?: string;
+  // --- plata
+  payments: Pago[];
+  payStatus: 'pagado' | 'pendiente';
+  pagaCon?: { metodo?: Metodo; cuenta?: string; billete?: number }; // lo que dijo el cliente
+  source?: 'caja' | 'whatsapp' | 'link';
+  log: Suceso[];
+  lastNudgeAt?: number; // solo de este equipo
+}
+
+export interface Gasto extends Sinc {
+  sede: string;
+  dayKey: string;
+  createdAt: number;
+  amount: number;
+  category: string;
+  kind?: 'gasto' | 'nomina' | 'adelanto';
+  personId?: string;
+  payroll?: { days: number; rate: number; bonus: number; deduct: number };
+  supplier?: string;
+  method: Metodo;
+  fromCash: boolean;
+  note?: string;
+  by?: string;
+  thumb?: string;
+  photo?: Blob; // solo en el equipo que la tomó
+}
+
+export interface Movimiento { id: string; at: number; by?: string; monto: number; motivo: string }
+
+/** Turno de caja: se abre con una base y se cierra contando la plata. */
+export interface Turno extends Sinc {
+  sede: string;
+  base: number;
+  desde: number; // desde cuándo cuentan las ventas en efectivo
+  openedAt: number;
+  openedBy?: string;
+  moves: Movimiento[]; // entradas (+) y retiros (−)
+  closedAt?: number;
+  closedBy?: string;
+  cashSales?: number;
+  cashExpenses?: number;
+  expected?: number;
+  counted?: number;
+  diff?: number;
+  conteo?: Record<string, number>;
+  note?: string;
+}
+
+export interface Persona extends Sinc {
+  name: string;
+  owner: boolean; // ve Negocio
+  tono: number; // combinación de color de la paleta
+  pinHash?: string;
+  dailyRate?: number;
+  active: boolean;
+  createdAt: number;
+}
+
+export interface Cliente extends Sinc {
+  phone?: string;
+  name?: string;
+  address?: string;
+  orders: number;
+  spent: number;
+  lastAt: number;
+}
+
+export interface Equipo extends Sinc {
+  name: string;
+  platform: string;
+  personId?: string;
+  sede?: string;
+  vista?: Vista;
+  lastSeen: number;
+}
+
+export interface Negocio extends Sinc {
+  id: 'business';
+  name: string;
+  sedes: Sede[];
+  transferAccounts: string[];
+  reminderMinutes: number;
+  readyMinutes: number;
+  deliveryMinutes: number;
+  dayCutoffHour: number;
+  prepTargetMin: number;
+}
+
+/** Ajustes de ESTE equipo. No se sincronizan. */
+export interface Ajustes {
+  deviceId: string;
+  deviceName: string;
+  sede?: string;
+  vista: Vista;
+  personId?: string;
+  soundOn: boolean;
+  voiceOn: boolean;
+  letra: 0 | 1 | 2;
+  onboarded: boolean;
+}
+
+export interface Tablas {
+  products: Producto;
+  orders: Pedido;
+  expenses: Gasto;
+  turnos: Turno;
+  people: Persona;
+  customers: Cliente;
+  devices: Equipo;
+  config: Negocio;
+}
+export type NombreTabla = keyof Tablas;
+export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config'];

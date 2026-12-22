@@ -1,0 +1,200 @@
+import { CATEGORIAS } from './carta';
+import { estadoPago, pagado, pagosVivos, resumenItems, saldo, subtotalDe, totalDe, unidades } from './cuentas';
+import { cambiar, cortoId, db, guardar, hoy, mem, mutar, sinDisco, uid, verAjustes, verNegocio, verSede } from './datos';
+import { diaDe, dinero, inicioDelDia, primerNombre, soloDigitos } from './formato';
+import { hlcNow } from './hlc';
+import { avisoCobro, quitarAvisoCobro } from './plataforma';
+import type { Canal, Estado, Metodo, Pago, Pedido, Renglon, Suceso, Turno } from './tipos';
+
+export const ESTADO: Record<Estado, string> = { preparando: 'En la plancha', listo: 'Listo', enviado: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
+export const CANAL: Record<Canal, string> = { aqui: 'Comer aquí', llevar: 'Para llevar', domicilio: 'Domicilio' };
+export const siguiente = (o: Pick<Pedido, 'status' | 'channel'>): Estado | null =>
+  o.status === 'preparando' ? 'listo' : o.status === 'listo' ? (o.channel === 'domicilio' ? 'enviado' : 'entregado') : o.status === 'enviado' ? 'entregado' : null;
+
+const yo = () => verAjustes().personId;
+const suceso = (status: Suceso['status'], at: number, detail?: string): Suceso => ({ status, at, by: yo(), detail });
+export const nuevoPago = (metodo: Metodo, monto: number, x: { cuenta?: string; recibido?: number } = {}): Pago => ({ id: cortoId(), metodo, monto, at: Date.now(), by: yo(), ...x });
+const detallePago = (p: Pago) => `${p.metodo === 'efectivo' ? 'Efectivo' : p.cuenta ?? 'Transferencia'} ${dinero(p.monto)}`;
+
+export interface Borrador {
+  channel: Canal;
+  items: Renglon[];
+  deliveryFee: number;
+  descuento?: number;
+  customer?: Pedido['customer'];
+  note?: string;
+  pagaCon?: Pedido['pagaCon'];
+  source?: Pedido['source'];
+}
+
+const limpiarCliente = (c?: Pedido['customer']): Pedido['customer'] => {
+  if (!c) return undefined;
+  const r = { name: c.name?.trim() || undefined, phone: soloDigitos(c.phone ?? '') || undefined, address: c.address?.trim() || undefined, urgent: c.urgent || undefined };
+  return Object.values(r).some(Boolean) ? r : undefined;
+};
+const vaACocina = (rs: Renglon[]) => rs.some((r) => CATEGORIAS.find((c) => c.id === mem.products.m.get(r.productId)?.category)?.cocina ?? true);
+
+let creando = false; // un toque doble no crea dos pedidos
+export async function crearPedido(b: Borrador, pagos: Pago[] = []): Promise<Pedido | undefined> {
+  if (creando || !b.items.length) return;
+  creando = true;
+  try {
+    const n = verNegocio();
+    const sede = verSede().id;
+    const at = Date.now();
+    const dayKey = diaDe(at, n.dayCutoffHour);
+    const number = mem.orders.todos().reduce((m, o) => (o.sede === sede && o.dayKey === dayKey ? Math.max(m, o.number) : m), 0) + 1;
+    const fee = b.channel === 'domicilio' ? b.deliveryFee : 0;
+    const status: Estado = vaACocina(b.items) ? 'preparando' : 'listo';
+    const o: Pedido = {
+      id: uid(), sede, number, dayKey, createdAt: at, updatedAt: at, createdBy: yo(), device: verAjustes().deviceId, _c: hlcNow(),
+      channel: b.channel, items: b.items, subtotal: subtotalDe(b.items), deliveryFee: fee, descuento: b.descuento || undefined, total: totalDe(b.items, fee, b.descuento),
+      customer: limpiarCliente(b.customer), note: b.note?.trim() || undefined, pagaCon: b.pagaCon, source: b.source ?? 'caja',
+      status, statusAt: at, payments: pagos, payStatus: 'pendiente',
+      log: [suceso('preparando', at), ...(status === 'listo' ? [suceso('listo', at + 1)] : []), ...pagos.map((p) => suceso('pago', p.at, detallePago(p)))],
+    };
+    o.payStatus = estadoPago(o);
+    await guardar('orders', o);
+    recordarCliente(o);
+    if (o.payStatus === 'pendiente' && o.channel !== 'domicilio') avisoCobro(o.id, `Falta cobrar el ${o.number}`, `${dinero(saldo(o))} sin confirmar`, n.reminderMinutes);
+    return o;
+  } finally {
+    creando = false;
+  }
+}
+
+/** Cambiar un pedido que ya está en cocina: la cocina ve el aviso y la plata se ajusta sola. */
+export function editarPedido(id: string, b: Borrador) {
+  return mutar('orders', id, (o) => {
+    if (!o || o.status === 'cancelado') return;
+    const at = Date.now();
+    const fee = b.channel === 'domicilio' ? b.deliveryFee : 0;
+    const antes = resumenItems(o.items), ahora = resumenItems(b.items);
+    const mas = unidades(b.items) > unidades(o.items);
+    const vuelve = antes !== ahora && mas && (o.status === 'listo' || o.status === 'entregado') && vaACocina(b.items);
+    const n: Pedido = {
+      ...o, channel: b.channel, items: b.items, subtotal: subtotalDe(b.items), deliveryFee: fee, descuento: b.descuento || undefined, total: totalDe(b.items, fee, b.descuento),
+      customer: limpiarCliente(b.customer), note: b.note?.trim() || undefined, _c: hlcNow(), updatedAt: at, cambios: (o.cambios ?? 0) + 1,
+      ...(vuelve ? { status: 'preparando' as const, statusAt: at, _s: (o._s ?? 0) + 1 } : {}),
+      log: [...o.log, suceso('cambio', at, antes === ahora ? 'Datos del pedido' : ahora)],
+    };
+    n.payStatus = estadoPago(n);
+    return n;
+  });
+}
+
+export async function avanzar(id: string, a?: Estado) {
+  return mutar('orders', id, (o) => {
+    const s = o && (a ?? siguiente(o));
+    if (!o || !s || o.status === s || o.status === 'cancelado') return;
+    const at = Date.now();
+    return { ...o, status: s, statusAt: at, updatedAt: at, lastNudgeAt: undefined, log: [...o.log, suceso(s, at)] };
+  });
+}
+
+/** Deshacer un toque por error. Sube _s para que el regreso también gane en los otros equipos. */
+export async function devolver(id: string, a: Estado) {
+  return mutar('orders', id, (o) => {
+    if (!o || o.status === a) return;
+    const at = Date.now();
+    return { ...o, status: a, statusAt: a === 'preparando' ? o.createdAt : at, _s: (o._s ?? 0) + 1, updatedAt: at, log: [...o.log, suceso(a, at, 'Corregido')] };
+  });
+}
+
+export async function pagar(id: string, pagos: Pago[]) {
+  const o = await mutar('orders', id, (c) => {
+    if (!c || !pagos.length) return;
+    const n: Pedido = { ...c, payments: [...c.payments, ...pagos], updatedAt: Date.now(), lastNudgeAt: undefined, log: [...c.log, ...pagos.map((p) => suceso('pago', p.at, detallePago(p)))] };
+    n.payStatus = estadoPago(n);
+    return n;
+  });
+  if (o?.payStatus === 'pagado') quitarAvisoCobro(id);
+  return o;
+}
+
+export function anularPago(id: string, pagoId: string, motivo: string) {
+  return mutar('orders', id, (o) => {
+    const p = o?.payments.find((x) => x.id === pagoId && !x.anulado);
+    if (!o || !p) return;
+    const at = Date.now();
+    const n: Pedido = { ...o, payments: o.payments.map((x) => (x.id === pagoId ? { ...x, anulado: { at, by: yo(), motivo } } : x)), updatedAt: at, log: [...o.log, suceso('devolucion', at, `${detallePago(p)}, ${motivo}`)] };
+    n.payStatus = estadoPago(n);
+    return n;
+  });
+}
+
+/** Cancelar devuelve lo pagado: la salida de plata queda registrada en la caja. */
+export async function cancelar(id: string, motivo: string) {
+  const o = await mutar('orders', id, (c) => {
+    if (!c || c.status === 'cancelado') return;
+    const at = Date.now();
+    const vivos = pagosVivos(c);
+    const n: Pedido = {
+      ...c, status: 'cancelado', statusAt: at, updatedAt: at, cancelReason: motivo,
+      payments: c.payments.map((p) => (p.anulado ? p : { ...p, anulado: { at, by: yo(), motivo } })),
+      log: [...c.log, ...vivos.map((p) => suceso('devolucion', at, detallePago(p))), suceso('cancelado', at, motivo)],
+    };
+    n.payStatus = estadoPago(n);
+    return n;
+  });
+  quitarAvisoCobro(id);
+  return o;
+}
+
+/** "Después": solo calla el aviso en este equipo. */
+export async function posponer(id: string) {
+  const o = mem.orders.m.get(id);
+  if (!o) return;
+  const n = { ...o, lastNudgeAt: Date.now() };
+  mem.orders.poner([n]);
+  if (!sinDisco) await db.table('orders').update(id, { lastNudgeAt: n.lastNudgeAt });
+}
+
+async function recordarCliente(o: Pedido) {
+  const tel = o.customer?.phone ?? '';
+  if (tel.length < 7) return;
+  await mutar('customers', tel, (c) => ({
+    ...(c ?? { orders: 0, spent: 0 }), id: tel, phone: tel, name: o.customer?.name ?? c?.name, address: o.customer?.address ?? c?.address,
+    orders: (c?.orders ?? 0) + 1, spent: (c?.spent ?? 0) + o.total, lastAt: o.createdAt,
+  }));
+}
+
+// ------------------------------------------------------------------ caja
+export const turnoAbierto = (ts: Turno[], sede: string) => ts.filter((t) => t.sede === sede && !t.closedAt && !t.deleted).sort((a, b) => b.openedAt - a.openedAt)[0];
+export const ultimoCierre = (ts: Turno[], sede: string) => ts.filter((t) => t.sede === sede && t.closedAt && !t.deleted).sort((a, b) => b.closedAt! - a.closedAt!)[0];
+
+export function abrirCaja(base: number) {
+  const n = verNegocio();
+  const sede = verSede().id;
+  const ya = turnoAbierto(mem.turnos.todos(), sede);
+  if (ya) return cambiar('turnos', ya.id, { base });
+  // Cuentan también las ventas hechas hoy antes de abrir la caja: nada queda por fuera
+  const desde = Math.max(inicioDelDia(hoy(), n.dayCutoffHour), ultimoCierre(mem.turnos.todos(), sede)?.closedAt ?? 0);
+  return guardar('turnos', { id: uid(), sede, base, desde, openedAt: Date.now(), openedBy: yo(), moves: [] });
+}
+export const moverCaja = (id: string, monto: number, motivo: string) =>
+  mutar('turnos', id, (t) => t && { ...t, moves: [...t.moves, { id: cortoId(), at: Date.now(), by: yo(), monto, motivo }] });
+export const cerrarCaja = (id: string, c: Pick<Turno, 'cashSales' | 'cashExpenses' | 'expected' | 'counted' | 'diff' | 'conteo' | 'note'>) =>
+  mutar('turnos', id, (t) => (t && !t.closedAt ? { ...t, ...c, closedAt: Date.now(), closedBy: yo() } : undefined));
+
+// ------------------------------------------------------------------ mensajes al cliente
+export function mensajeCliente(o: Pedido, numero: string): string {
+  const s = verSede(o.sede);
+  const quien = o.customer?.name ? ` ${primerNombre(o.customer.name)}` : '';
+  const que: Record<Estado, string> = {
+    preparando: `Hola${quien}, tu pedido *${numero}* de Prenzao ya está en la plancha.`,
+    listo: `Hola${quien}, tu pedido *${numero}* de Prenzao ya está listo.`,
+    enviado: `Hola${quien}, tu pedido *${numero}* de Prenzao va en camino.`,
+    entregado: `Gracias${quien}. Tu pedido *${numero}* fue entregado. ¡Buen provecho!`,
+    cancelado: `Hola${quien}, tu pedido *${numero}* de Prenzao fue cancelado.`,
+  };
+  const items = o.items.map((r) => `• ${r.qty} ${r.name}${r.extras?.length ? ` + ${r.extras.map((e) => e.name).join(' + ')}` : ''}${r.note ? ` (${r.note})` : ''}`).join('\n');
+  const l = [que[o.status], '', items];
+  if (o.deliveryFee) l.push(`Domicilio: ${dinero(o.deliveryFee)}`);
+  if (o.descuento) l.push(`Descuento: ${dinero(o.descuento)}`);
+  const falta = saldo(o);
+  l.push(falta > 0 ? `Total: *${dinero(o.total)}*${pagado(o) ? ` · falta ${dinero(falta)}` : ''}` : `Total: *${dinero(o.total)}* · pagado`);
+  if (o.channel === 'domicilio' && o.customer?.address && o.status === 'preparando') l.push(`Va para: ${o.customer.address}`);
+  if (o.channel !== 'domicilio' && o.status !== 'entregado' && o.status !== 'cancelado' && s.direccion) l.push(`Recoges en: ${s.nombre}, ${s.direccion}`);
+  return l.join('\n');
+}

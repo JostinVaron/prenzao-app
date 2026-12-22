@@ -5,17 +5,17 @@ const config: CapacitorConfig = {
   appName: 'Prenzao',
   webDir: 'dist',
   android: {
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#E65404',
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 600,
-      backgroundColor: '#F2F2F7',
+      launchShowDuration: 300,
+      backgroundColor: '#E65404',
       showSpinner: false,
     },
     LocalNotifications: {
       smallIcon: 'ic_stat_prenzao',
-      iconColor: '#F25C05',
+      iconColor: '#E65404',
     },
   },
 };

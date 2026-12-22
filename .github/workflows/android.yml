@@ -1,10 +1,10 @@
 name: Android APK
 
-# Cada push a main compila un APK firmado (artefacto).
-# Publica un Release descargable si el commit dice [release] o si se lanza a mano (Run workflow).
+# Cada push a main compila un APK firmado y lo publica como Release si el commit dice [release].
+# Las ramas v1-* publican una versión de PRUEBA (prerelease), que no reemplaza a la oficial.
 on:
   push:
-    branches: [main]
+    branches: [main, 'v1-*']
     tags: ['v*']
   workflow_dispatch:
 
@@ -43,7 +43,7 @@ jobs:
       - name: Dependencias
         run: npm ci
 
-      - name: Typecheck + build web
+      - name: Pruebas + build web
         run: npm run build
 
       - name: Sincronizar Capacitor
@@ -82,12 +82,13 @@ jobs:
           retention-days: 3
 
       - name: Publicar Release
-        if: steps.key.outputs.ok == 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]'))
+        if: steps.key.outputs.ok == 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]') || github.ref != 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.PRENZAO_VERSION_NAME }}
-          name: Prenzao ${{ env.PRENZAO_VERSION_NAME }}
+          name: Prenzao ${{ env.PRENZAO_VERSION_NAME }}${{ github.ref != 'refs/heads/main' && ' (prueba)' || '' }}
           target_commitish: ${{ github.sha }}
           files: Prenzao-*.apk
-          make_latest: true
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          make_latest: ${{ github.ref == 'refs/heads/main' }}
           generate_release_notes: true

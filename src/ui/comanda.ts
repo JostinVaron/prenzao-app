@@ -1,0 +1,66 @@
+// El pedido que se está armando. Vive fuera de las pantallas y sobrevive si la app se cierra.
+import { useSyncExternalStore } from 'react';
+import { precioEn } from '../nucleo/carta';
+import { cortoId, mem, PRACTICA, verSede } from '../nucleo/datos';
+import { totalDe } from '../nucleo/cuentas';
+import type { Borrador } from '../nucleo/pedidos';
+import type { Canal, Pedido, Producto, Renglon } from '../nucleo/tipos';
+
+export interface Comanda {
+  channel: Canal;
+  items: Renglon[];
+  name: string; phone: string; address: string; urgent: boolean;
+  fee: number | null; // null = el de la sede
+  descuento: number;
+  note: string;
+  pagaCon?: Pedido['pagaCon'];
+  source?: Pedido['source'];
+  editando?: string;
+}
+const vacia = (channel: Canal = 'aqui'): Comanda => ({ channel, items: [], name: '', phone: '', address: '', urgent: false, fee: null, descuento: 0, note: '' });
+const LLAVE = PRACTICA ? 'pz.comanda.practica' : 'pz.comanda';
+let c: Comanda = (() => {
+  try {
+    return { ...vacia(), ...JSON.parse(localStorage.getItem(LLAVE) ?? '{}') };
+  } catch {
+    return vacia();
+  }
+})();
+const oy = new Set<() => void>();
+export function ponerComanda(x: Partial<Comanda>) {
+  c = { ...c, ...x };
+  try { localStorage.setItem(LLAVE, JSON.stringify(c)); } catch { /* sin almacenamiento */ }
+  oy.forEach((o) => o());
+}
+export const useComanda = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => c);
+export const verComanda = () => c;
+export const limpiarComanda = () => ponerComanda({ ...vacia(c.channel === 'domicilio' ? 'aqui' : c.channel), pagaCon: undefined, source: undefined, editando: undefined });
+
+export const domicilioDe = (x: Comanda) => (x.channel === 'domicilio' ? x.fee ?? verSede().domicilio : 0);
+export const totalComanda = (x: Comanda) => totalDe(x.items, domicilioDe(x), x.descuento);
+export const cuantos = (x: Comanda, id: string) => x.items.reduce((a, r) => a + (r.productId === id ? r.qty : 0), 0);
+
+export function agregar(p: Producto) {
+  const i = c.items.findIndex((r) => r.productId === p.id && !r.note && !r.extras?.length);
+  ponerComanda({ items: i >= 0 ? c.items.map((r, k) => (k === i ? { ...r, qty: r.qty + 1 } : r)) : [...c.items, { id: cortoId(), productId: p.id, name: p.name, price: precioEn(p, verSede().id), qty: 1 }] });
+}
+export const ponerRenglon = (id: string, x: Partial<Renglon>) =>
+  ponerComanda({ items: x.qty === 0 ? c.items.filter((r) => r.id !== id) : c.items.map((r) => (r.id === id ? { ...r, ...x } : r)) });
+
+export const aBorrador = (x: Comanda): Borrador => ({
+  channel: x.channel, items: x.items, deliveryFee: domicilioDe(x), descuento: x.descuento, note: x.note, pagaCon: x.pagaCon, source: x.source,
+  customer: { name: x.name, phone: x.phone, address: x.channel === 'domicilio' ? x.address : '', urgent: x.urgent },
+});
+export function editarEnComanda(o: Pedido) {
+  ponerComanda({
+    editando: o.id, channel: o.channel, items: o.items, name: o.customer?.name ?? '', phone: o.customer?.phone ?? '', address: o.customer?.address ?? '', urgent: !!o.customer?.urgent,
+    fee: o.deliveryFee, descuento: o.descuento ?? 0, note: o.note ?? '', pagaCon: o.pagaCon,
+  });
+}
+
+/** Solo ofrece quitar lo que ese plato lleva según el menú. */
+const QUITABLES: [RegExp, string][] = [
+  [/cebolla/i, 'Sin cebolla'], [/lechuga/i, 'Sin lechuga'], [/tomate/i, 'Sin tomate'], [/ma[ií]z/i, 'Sin maíz'], [/pl[aá]tan/i, 'Sin plátano'], [/jalape/i, 'Sin jalapeños'],
+  [/pi[nñ]a/i, 'Sin piña'], [/tocineta/i, 'Sin tocineta'], [/huevo/i, 'Sin huevo'], [/piment/i, 'Sin pimentón'], [/champi/i, 'Sin champiñones'], [/bbq/i, 'Sin BBQ'], [/salsa|ajo/i, 'Sin salsa de ajo'],
+];
+export const notasDe = (id: string) => [...QUITABLES.filter(([r]) => r.test(mem.products.m.get(id)?.description ?? '')).map(([, t]) => t), 'Salsas aparte', 'Bien tostado'];

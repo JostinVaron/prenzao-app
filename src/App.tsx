@@ -1,180 +1,102 @@
 import { useEffect, useRef, useState } from 'react';
-import { App as CapApp } from '@capacitor/app';
-import { StatusBar, Style } from '@capacitor/status-bar';
+import { App as Cap } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { getDevice } from './lib/db';
-import { sync } from './lib/sync/engine';
-import { isNative, onSharedText, platform, setupNotifications } from './lib/platform';
-import { setSoundEnabled, unlockAudio, sfx } from './lib/sound';
-import { haptic } from './lib/platform';
-import { useActiveOrders, useDeviceSettings, useDueOrders, useMe, useSync } from './lib/hooks';
-import type { Mode, OrderItem } from './lib/types';
-import { Avatar, popBack, Toasts } from './ui/kit';
-import { CelebrationHost } from './ui/celebrate';
-import { Announcer, Nudges } from './ui/alerts';
-import { WhatsAppIntake, readClipboard } from './ui/wa';
-import type { CustomerDraft } from './ui/order';
-import { Onboarding } from './screens/Onboarding';
-import { Who } from './screens/Who';
-import { Vender, emptyCart, type Cart } from './screens/Vender';
-import { Cocina } from './screens/Cocina';
-import { Despacho } from './screens/Despacho';
-import { Caja } from './screens/Caja';
-import { Negocio } from './screens/Negocio';
-import { Pedir } from './screens/Pedir';
-import { toast } from './ui/kit';
-
-const NAV: { id: Mode; label: string; icon: string }[] = [
-  { id: 'vender', label: 'Vender', icon: '🛒' },
-  { id: 'cocina', label: 'Cocina', icon: '🔥' },
-  { id: 'despacho', label: 'Despacho', icon: '🛵' },
-  { id: 'caja', label: 'Caja', icon: '💰' },
-  { id: 'negocio', label: 'Negocio', icon: '📊' },
-];
-
-(window as unknown as { __pz: unknown }).__pz = { sync };
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { Icono } from './marca/Iconos';
+import { Logo } from './marca/Logo';
+import { PRACTICA, sinDisco, useAjustes, useSede, useYo } from './nucleo/datos';
+import { usePedidos } from './nucleo/hooks';
+import { alCompartir, isNative, leerPortapapeles, prepararAvisos, toque } from './nucleo/plataforma';
+import { despertarAudio, sfx, sonidoActivo } from './nucleo/sonido';
+import { useSincro } from './nucleo/sync/estado';
+import type { Vista } from './nucleo/tipos';
+import { Caja } from './pantallas/Caja';
+import { Cocina } from './pantallas/Cocina';
+import { Entregar } from './pantallas/Entregar';
+import { DondeEsta, Inicio } from './pantallas/Inicio';
+import { Negocio } from './pantallas/Negocio';
+import { Quien } from './pantallas/Quien';
+import { Turnos } from './pantallas/Turnos';
+import { Vender } from './pantallas/Vender';
+import { Avisos, BotonIcono, Cara, irAtras, Precio } from './ui/kit';
+import { Prensa } from './ui/prensa';
+import { Anunciador, Recordar } from './ui/recordar';
+import { PedidoWhatsApp } from './ui/whatsapp';
 
 export default function App() {
-  if (location.hash.includes('pedir=')) return <Pedir />;
-  return <Main />;
+  const a = useAjustes();
+  useEffect(() => { document.documentElement.dataset.letra = String(a.letra); }, [a.letra]);
+  useEffect(() => sonidoActivo(a.soundOn), [a.soundOn]);
+  useEffect(() => { addEventListener('pointerdown', despertarAudio, { once: true }); if (isNative) void prepararAvisos(); }, []);
+  return <>{!a.onboarded ? <Inicio /> : !a.sede ? <DondeEsta /> : !a.personId ? <Quien /> : <Trabajo />}<Avisos /></>;
 }
 
-function Main() {
-  const [ready, setReady] = useState(false);
-  const dev = useDeviceSettings();
+const NAV: { v: Vista; t: string }[] = [{ v: 'vender', t: 'Vender' }, { v: 'cocina', t: 'Cocina' }, { v: 'entregar', t: 'Entregar' }, { v: 'caja', t: 'Caja' }, { v: 'negocio', t: 'Negocio' }];
 
+function Trabajo() {
+  const a = useAjustes();
+  const yo = useYo();
+  const sede = useSede();
+  const st = useSincro();
+  const { cocina, listos, camino, porCobrar } = usePedidos();
+  const [vista, setVista] = useState<Vista>(a.vista);
+  const [quien, setQuien] = useState(false);
+  const [wa, setWa] = useState<string | null>(null);
+  const vr = useRef(vista);
+  vr.current = vista;
+  const ir = (v: Vista) => { if (v !== vr.current) { toque.tap(); sfx.tick(); } setVista(v); };
+  useEffect(() => { if (vista === 'negocio' && !yo?.owner) setVista('vender'); }, [yo?.owner, vista]);
   useEffect(() => {
-    (async () => {
-      await getDevice();
-      if (await sync.isPaired()) sync.start();
-      setReady(true);
-    })();
+    const oscuro = vista === 'cocina';
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#30261D' : vista === 'turnos' ? '#E65404' : '#F7F0E2');
+    if (isNative) StatusBar.setStyle({ style: oscuro || vista === 'turnos' ? Style.Dark : Style.Light }).catch(() => {});
+  }, [vista]);
+  useEffect(() => alCompartir((t) => { setVista('vender'); setWa(t); }), []);
+  // Atrás: cierra lo que esté abierto, vuelve a Vender, y nunca saca de la app por accidente
+  useEffect(() => {
+    const atras = () => { if (irAtras()) return true; if (vr.current !== 'vender') { setVista('vender'); return true; } return false; };
     if (isNative) {
-      StatusBar.setStyle({ style: Style.Light }).catch(() => {});
-      setupNotifications();
+      const h = Cap.addListener('backButton', () => { if (!atras()) void Cap.minimizeApp(); });
+      const g = LocalNotifications.addListener('localNotificationActionPerformed', (n) => setVista((n.notification.title ?? '').includes('cobrar') ? 'caja' : 'entregar'));
+      return () => { void h.then((x) => x.remove()); void g.then((x) => x.remove()); };
     }
-    if (platform === 'android') document.documentElement.classList.add('android');
-    const unlock = () => unlockAudio();
-    window.addEventListener('pointerdown', unlock, { once: true });
+    const pop = () => { atras(); history.pushState({ pz: 1 }, ''); };
+    history.pushState({ pz: 1 }, '');
+    addEventListener('popstate', pop);
+    return () => removeEventListener('popstate', pop);
   }, []);
-
-  useEffect(() => setSoundEnabled(dev?.soundOn ?? true), [dev?.soundOn]);
-
-  if (!ready || !dev) return <div className="boot"><div className="logo-mark">P</div></div>;
-  if (!dev.onboarded) return <Onboarding onDone={() => {}} />;
-  if (!dev.personId) return <Who onPick={() => {}} />;
-  return <Shell />;
-}
-
-function Shell() {
-  const me = useMe();
-  const active = useActiveOrders();
-  const due = useDueOrders();
-  const st = useSync();
-  const [mode, setMode] = useState<Mode>(me?.home ?? 'vender');
-  const [who, setWho] = useState(false);
-  const [cart, setCart] = useState<Cart>(emptyCart());
-  const [waText, setWaText] = useState<string | null>(null);
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  const homeRef = useRef<Mode>('vender');
-  homeRef.current = me?.home ?? 'vender';
-
-  useEffect(() => { if (me?.home) setMode(me.home); }, [me?.id]);
-  useEffect(() => {
-    document.body.classList.toggle('theme-dark', mode === 'cocina');
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', mode === 'cocina' ? '#120e0c' : '#f6f1e9');
-    if (isNative) StatusBar.setStyle({ style: mode === 'cocina' ? Style.Dark : Style.Light }).catch(() => {});
-    window.scrollTo(0, 0);
-  }, [mode]);
-
-  // WhatsApp → Compartir → Prenzao
-  useEffect(() => onSharedText((t) => { setMode('vender'); setWaText(t); haptic.success(); sfx.pop(3); }), []);
-
-  // tocar una notificación de cobro lleva a Caja
-  useEffect(() => {
-    if (!isNative) return;
-    const h = LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
-      if ((a.notification.title ?? '').includes('Cobro')) setMode('caja');
-      else setMode('despacho');
-    });
-    return () => { h.then((x) => x.remove()); };
-  }, []);
-
-  // botón atrás: hojas → vista habitual → minimizar (nunca cerrar)
-  useEffect(() => {
-    if (!isNative) return;
-    const h = CapApp.addListener('backButton', () => {
-      if (popBack()) return;
-      if (modeRef.current !== homeRef.current) setMode(homeRef.current);
-      else CapApp.minimizeApp();
-    });
-    return () => { h.then((x) => x.remove()); };
-  }, []);
-
-  const paste = async () => {
-    const t = await readClipboard();
-    if (t) setWaText(t);
-    else toast('Copia primero el mensaje del cliente en WhatsApp', 'warn');
-  };
-  const toCart = (items: OrderItem[], c: CustomerDraft) => {
-    setCart({ channel: c.address ? 'domicilio' : 'mostrador', items, customer: c });
-    setMode('vender');
-  };
-
-  const cooking = active.filter((o) => o.status === 'preparando').length;
-  const ready = active.filter((o) => o.status === 'listo').length;
-  const onWay = active.filter((o) => o.status === 'enviado').length;
-  const okRelays = st.relays.filter((r) => r.ok).length;
-  const syncCls = !st.paired ? 'off' : okRelays === 0 ? 'off' : st.pending > 0 ? 'wait' : 'on';
-  const go = (m: Mode) => { if (m !== mode) { haptic.tap(); sfx.tick(); } setMode(m); };
-
-  const nav = NAV.filter((n) => n.id !== 'negocio' || me?.owner);
-  const badge: Partial<Record<Mode, { n: number; red?: boolean }>> = {
-    cocina: cooking ? { n: cooking } : undefined,
-    despacho: ready + onWay ? { n: ready + onWay } : undefined,
-    caja: due.length ? { n: due.length, red: true } : undefined,
-  };
-
+  const pegar = async () => setWa((await leerPortapapeles()) ?? '');
+  const globos: Partial<Record<Vista, number>> = { cocina: cocina.length, entregar: listos.length + camino.length, caja: porCobrar.filter((o) => o.channel !== 'domicilio').length };
+  const caida = st.vinculado && st.rutas.length > 0 && !st.rutas.some((r) => r.ok);
+  const aviso = sinDisco && !PRACTICA ? 'Este navegador no guarda datos' : caida ? 'Sin conexión' : '';
+  if (vista === 'turnos') return <Turnos salir={() => setVista('entregar')} />;
   return (
-    <div className={`shell ${mode === 'cocina' ? 'theme-dark' : ''}`}>
-      <header className="pulse">
-        <button className="me-btn" onClick={() => setWho(true)}>
-          <Avatar p={me} size={34} />
-          <span className="me-name">{me?.name.split(' ')[0] ?? '¿Quién?'}</span>
-        </button>
-        <div className="pulse-chips">
-          {cooking > 0 && mode !== 'cocina' && <button className="pchip hot" onClick={() => go('cocina')}>🔥 <b>{cooking}</b></button>}
-          {ready > 0 && mode !== 'despacho' && <button className="pchip ready" onClick={() => go('despacho')}>✅ <b>{ready}</b> listos</button>}
-          {due.length > 0 && mode !== 'caja' && <button className="pchip due" onClick={() => go('caja')}>💰 <b>{due.length}</b></button>}
-          <span className="pchip" title={`${okRelays}/${st.relays.length} rutas · ${st.pending} pendientes`}><span className={`sync-dot ${syncCls}`} /></span>
-        </div>
+    <div className={`app ${vista === 'cocina' ? 'oscura' : ''}`}>
+      <header className="cab">
+        <button type="button" className="sede crece" onClick={() => setQuien(true)}><Icono n={sede.id === 'trailer' ? 'trailer' : 'local'} t={30} />{sede.nombre}</button>
+        {aviso && <span className="sincro"><Icono n="sinsenal" t={18} />{aviso}</span>}
+        {vista === 'vender' && <BotonIcono n="chat" etiqueta="Pegar pedido de WhatsApp" className="wa" onClick={() => void pegar()} />}
+        <button type="button" onClick={() => setQuien(true)} aria-label={`${yo?.name ?? 'Elegir persona'}. Cambiar`}><Cara p={yo} /></button>
       </header>
-
-      <main key={mode}>
-        {mode === 'vender' && <Vender cart={cart} setCart={setCart} onPaste={paste} />}
-        {mode === 'cocina' && <Cocina />}
-        {mode === 'despacho' && <Despacho />}
-        {mode === 'caja' && <Caja />}
-        {mode === 'negocio' && me?.owner && <Negocio />}
-      </main>
-
-      <nav className="nav">
-        {nav.map((n) => (
-          <button key={n.id} className={`nav-btn ${mode === n.id ? 'on' : ''}`} onClick={() => go(n.id)}>
-            <span className="nav-ico">{n.icon}</span>
-            <span className="nav-lbl">{n.label}</span>
-            {badge[n.id] && <b className={`nav-badge ${badge[n.id]!.red ? 'red' : ''}`}>{badge[n.id]!.n}</b>}
-          </button>
-        ))}
+      {vista === 'cocina' ? <Cocina /> : (
+        <main className="cuerpo" key={vista}>
+          {PRACTICA && <div className="practica">Modo práctica: nada de esto es de verdad</div>}
+          {(vista === 'entregar' || vista === 'caja') && <Recordar />}
+          {vista === 'vender' && <Vender pegar={() => void pegar()} />}
+          {vista === 'entregar' && <Entregar irA={ir} />}
+          {vista === 'caja' && <Caja irAVender={() => ir('vender')} />}
+          {vista === 'negocio' && yo?.owner && <Negocio />}
+        </main>
+      )}
+      <nav className="nav" aria-label="Pantallas">
+        <div className="marca"><Logo alto={52} /></div>
+        {NAV.filter((n) => n.v !== 'negocio' || yo?.owner).map((n) => <button type="button" key={n.v} aria-current={vista === n.v ? 'page' : undefined} onClick={() => ir(n.v)}><Icono n={n.v} t={28} /><span>{n.t}</span>{!!globos[n.v] && vista !== n.v && <b className="globo">{globos[n.v]}</b>}</button>)}
+        <div className="pie">{aviso && <span title={aviso} style={{ color: 'var(--dorado)' }}><Icono n="sinsenal" t={24} /></span>}<button type="button" onClick={() => setQuien(true)} aria-label={`${yo?.name ?? ''} en ${sede.nombre}. Cambiar`}><Cara p={yo} t={42} /><span>{sede.nombre}</span></button></div>
       </nav>
-
-      {who && <Who inSheet onClose={() => setWho(false)} onPick={(home) => { setWho(false); setMode(home); }} />}
-      <WhatsAppIntake text={waText} onClose={() => setWaText(null)} onToCart={toCart} />
-      <Announcer mode={mode} />
-      <Nudges paused={!!waText || who} />
-      <CelebrationHost />
-      <Toasts />
+      {quien && <Quien hoja cerrar={() => setQuien(false)} />}
+      <PedidoWhatsApp texto={wa} cerrar={() => setWa(null)} alaCarta={() => ir('vender')} />
+      <Anunciador vista={vista} />
+      <Prensa plata={(n) => <Precio llana v={n} />} />
     </div>
   );
 }
