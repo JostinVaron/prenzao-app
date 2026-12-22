@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { agotadoEn, CATEGORIAS, visibleEn } from '../nucleo/carta';
+import { unidades } from '../nucleo/cuentas';
 import { mutar, useCarta, useNegocio, useSede } from '../nucleo/datos';
 import { limpiar, minutos } from '../nucleo/formato';
 import { hlcNow } from '../nucleo/hlc';
@@ -77,7 +78,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
             <section className="foco-w"><div className="foco" key={o.id}>
               <div className="foco-cab">
                 <div className={`reloj ${k >= 1 ? 'tarde' : ''}`} style={{ ['--k' as string]: k }}><Pan /><div className="num" style={{ fontVariationSettings: `'PRNS' ${Math.round(k * 45)}`, fontSize: et(o).length > 2 ? '3.25rem' : undefined }}>{et(o)}</div><Pan aba /></div>
-                <div className="de"><b>{CANAL[o.channel]}</b>{o.customer?.name && <span>{limpiar(o.customer.name)}</span>}<span className={k >= 1 ? 'tarde' : ''}>{min < 1 ? 'Acaba de entrar' : `Lleva ${min} min`}{k >= 1 ? ', va tarde' : ''}</span></div>
+                <div className="de"><b>{CANAL[o.channel]}</b>{unidades(o.items) > 1 && <span>Son {unidades(o.items)} en total</span>}{o.customer?.name && <span>{limpiar(o.customer.name)}</span>}<span className={k >= 1 ? 'tarde' : ''}>{min < 1 ? 'Acaba de entrar' : `Lleva ${min} min`}{k >= 1 ? ', va tarde' : ''}</span></div>
               </div>
               {o.customer?.urgent && <span className="nota-c">Con afán</span>}
               {cambio && <span className="nota-c">Cambió, revísalo otra vez</span>}
