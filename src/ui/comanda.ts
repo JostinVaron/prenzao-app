@@ -61,6 +61,23 @@ export function editarEnComanda(o: Pedido) {
   });
 }
 
+// ---------------- En espera: el cliente que no se decide no detiene la fila ----------------
+export type EnEspera = Comanda & { at: number };
+const LLAVE_E = LLAVE + '.espera';
+let esp: EnEspera[] = (() => { try { return JSON.parse(localStorage.getItem(LLAVE_E) ?? '[]'); } catch { return []; } })();
+const ponerEspera = (l: EnEspera[]) => { esp = l; try { localStorage.setItem(LLAVE_E, JSON.stringify(l)); } catch { /* sin almacenamiento */ } oy.forEach((o) => o()); };
+export const useEspera = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => esp);
+export function dejarEnEspera() { if (!c.items.length || c.editando) return; ponerEspera([...esp, { ...c, at: Date.now() }]); limpiarComanda(); }
+export function retomar(at: number) {
+  const x = esp.find((e) => e.at === at);
+  if (!x) return;
+  const resto = esp.filter((e) => e.at !== at);
+  ponerEspera(c.items.length && !c.editando ? [...resto, { ...c, at: Date.now() }] : resto); // lo que había abierto pasa a espera, no se pierde
+  const { at: _, ...y } = x;
+  void _;
+  ponerComanda({ dudas: undefined, faltan: undefined, pagaCon: undefined, source: undefined, editando: undefined, ...y });
+}
+
 /** Solo ofrece quitar lo que ese plato lleva según el menú. */
 const QUITABLES: [RegExp, string][] = [
   [/cebolla/i, 'Sin cebolla'], [/lechuga/i, 'Sin lechuga'], [/tomate/i, 'Sin tomate'], [/ma[ií]z/i, 'Sin maíz'], [/pl[aá]tan/i, 'Sin plátano'], [/jalape/i, 'Sin jalapeños'],

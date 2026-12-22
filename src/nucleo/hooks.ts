@@ -61,3 +61,7 @@ export function useEtiquetas(): (o: Pick<Pedido, 'id' | 'number'>) => string {
   const m = useMemo(() => etiquetas(todos), [todos]);
   return (o) => m.get(o.id) ?? String(o.number);
 }
+
+/** ¿Cabe la cuenta al lado de la carta? (tablet acostada o computador) */
+const mq = typeof matchMedia === 'undefined' ? null : matchMedia('(min-width: 860px)');
+export const useAncho = () => useSyncExternalStore((o) => { mq?.addEventListener('change', o); return () => mq?.removeEventListener('change', o); }, () => mq?.matches ?? false);

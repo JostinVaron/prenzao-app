@@ -41,13 +41,15 @@ for a, b in {'Prenzao-Bold': 'Prenzao-Bold', 'Prenzao-Regular': 'Prenzao-Regular
 
 # --- menú y fotos (recortadas a su silueta)
 menu = json.loads((MARCA / 'datos/menu.json').read_text())
+(APP / 'public/fotos/mini').mkdir(parents=True, exist_ok=True)
 prods = []
 for i, p in enumerate(menu['productos']):
     im = Image.open(MARCA / p['foto']).convert('RGBA')
     a = im.getchannel('A').point(lambda v: 255 if v > 24 else 0)
     im = im.crop(a.getbbox())
-    im.thumbnail((900, 900), Image.LANCZOS)
-    im.save(APP / f'public/fotos/{p["id"]}.webp', quality=80, method=6)
+    # dos tamaños: la caja muestra 33 platos a la vez y un celular modesto no debe cargar 33 fotos grandes
+    im.thumbnail((480, 480), Image.LANCZOS); im.save(APP / f'public/fotos/{p["id"]}.webp', quality=80, method=6)
+    im.thumbnail((220, 220), Image.LANCZOS); im.save(APP / f'public/fotos/mini/{p["id"]}.webp', quality=78, method=6)
     prods.append(dict(id=p['id'], cat=p['categoria'], nombre=p['nombre_carta'], precio=p['precio_cop'],
                       ingredientes=p['ingredientes_menu_nov'] or p['descripcion_carta_v4_3'], porConfirmar=bool(p['conflicto']),
                       ar=round(im.width / im.height, 3)))

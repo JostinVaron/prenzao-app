@@ -6,7 +6,7 @@
   "precio": 17000,
   "ingredientes": "Pollo, Champiñones, Lechuga, Queso mozzarella, Tomate, Salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.239
+  "ar": 2.222
  },
  {
   "id": "prenzado-mexicano",
@@ -15,7 +15,7 @@
   "precio": 17000,
   "ingredientes": "Lechuga, queso mozzarella, carne de hamburguesa, chorizo mexicano, jalapeños, maíz tierno y salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.261
+  "ar": 2.268
  },
  {
   "id": "prenzado-pollo-teriyaki",
@@ -24,7 +24,7 @@
   "precio": 16500,
   "ingredientes": "Deliciosa pechuga de pollo desmenuzada, salteado de verduras cebolla y pimenton, salsa teriyaki, queso mozzarella, lechuga y salsa de ajo.",
   "porConfirmar": false,
-  "ar": 2.239
+  "ar": 2.245
  },
  {
   "id": "prenzado-pollo-tocineta",
@@ -33,7 +33,7 @@
   "precio": 16500,
   "ingredientes": "Deliciosa pechuga de pollo desmenuzada, tocineta, lechuga, queso mozzarella y salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.267
+  "ar": 2.268
  },
  {
   "id": "prenzado-colombiano",
@@ -42,7 +42,7 @@
   "precio": 16500,
   "ingredientes": "Chorizo cóctel, tocineta, maíz tierno, jamón gram, queso mozzarella lechuga y salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.267
+  "ar": 2.268
  },
  {
   "id": "prenzado-de-la-casa",
@@ -51,7 +51,7 @@
   "precio": 17000,
   "ingredientes": "Jugosa carne de res desmechada, maíz tierno, plátano maduro, chorizo cóctel, tocineta, Lechuga queso mazarella y salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.278
+  "ar": 2.268
  },
  {
   "id": "prenzado-mixto",
@@ -60,7 +60,7 @@
   "precio": 16500,
   "ingredientes": "Jugosa carne desmechada, pollo desmechado, queso mozzarella, lechuga, tomate, salsa de ajo y salsa BBQ.",
   "porConfirmar": false,
-  "ar": 2.314
+  "ar": 2.316
  },
  {
   "id": "prenzado-pollo",
@@ -69,7 +69,7 @@
   "precio": 15500,
   "ingredientes": "Jugoso pollo desmechado, queso mozzarella, lechuga, tomate y salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.256
+  "ar": 2.245
  },
  {
   "id": "prenzado-super-dely",
@@ -78,7 +78,7 @@
   "precio": 16000,
   "ingredientes": "Jamón de cerdo, jamón de cordero, mortadela, salami, tomate, lechuga y salsa de ajo.",
   "porConfirmar": false,
-  "ar": 2.278
+  "ar": 2.268
  },
  {
   "id": "prenzado-pernil-ahumado",
@@ -87,7 +87,7 @@
   "precio": 16000,
   "ingredientes": "Pernil de cerdo ahumado, queso mozzarella, lechuga, tomate y salsa de ajo.",
   "porConfirmar": false,
-  "ar": 2.244
+  "ar": 2.245
  },
  {
   "id": "prenzado-tropical",
@@ -96,7 +96,7 @@
   "precio": 15500,
   "ingredientes": "Jugoso pollo desmechado, piña en trozos, queso mozzarella y salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.25
+  "ar": 2.245
  },
  {
   "id": "prenzado-desmechado",
@@ -105,7 +105,7 @@
   "precio": 16500,
   "ingredientes": "Jugosa carne de res desmechada, tocineta, queso mozzarella, lechuga, cebolla y pimentón salteado, tomate, salsa de ajo y bbq.",
   "porConfirmar": true,
-  "ar": 2.273
+  "ar": 2.268
  },
  {
   "id": "prenzado-ligero",
@@ -114,7 +114,7 @@
   "precio": 13000,
   "ingredientes": "Jamón de cerdo, tocineta, queso mozzarella, tomate, lechuga y salsa de ajo.",
   "porConfirmar": true,
-  "ar": 2.32
+  "ar": 2.316
  },
  {
   "id": "hamburguesa-criolla",
@@ -123,7 +123,7 @@
   "precio": 18000,
   "ingredientes": "Pan artesanal, Lechuga, queso mozzarella, huevo frito, tocineta, cebolla caramelizada, salsa de ajo.",
   "porConfirmar": true,
-  "ar": 1.061
+  "ar": 1.058
  },
  {
   "id": "hamburguesa-especial",
@@ -141,7 +141,7 @@
   "precio": 12000,
   "ingredientes": "150 gramos de carne artesanal cebolla, Lechuga, tomate, queso mozzarella y salsas.",
   "porConfirmar": true,
-  "ar": 1.195
+  "ar": 1.196
  },
  {
   "id": "hamburguesa-de-la-casa",
@@ -159,7 +159,7 @@
   "precio": 12000,
   "ingredientes": "Pan brioche, salchicha americana, queso mozzarella, cebolla, papita chip y salsas.",
   "porConfirmar": false,
-  "ar": 1.576
+  "ar": 1.571
  },
  {
   "id": "hotdog-especial",
@@ -168,7 +168,7 @@
   "precio": 15000,
   "ingredientes": "Pan brioche Salchicha americana, tocineta, cebolla, papita chip huevo de codorniz y salsas.",
   "porConfirmar": true,
-  "ar": 1.42
+  "ar": 1.419
  },
  {
   "id": "hotdog-hawaiano",
@@ -177,7 +177,7 @@
   "precio": 16500,
   "ingredientes": "Pan Bimbo Salchicha americana, queso mozzarella, piña en trozos, jamón de cerdo, papita chip y salsas.",
   "porConfirmar": true,
-  "ar": 1.531
+  "ar": 1.528
  },
  {
   "id": "salchipapa-chiripapa-costeno",
@@ -186,7 +186,7 @@
   "precio": 17000,
   "ingredientes": "Chorizo mexicano, papa francesa, lechuga, queso costeño y salsas.",
   "porConfirmar": true,
-  "ar": 2.069
+  "ar": 2.075
  },
  {
   "id": "salchipapa-de-la-casa",
@@ -195,7 +195,7 @@
   "precio": 25000,
   "ingredientes": "Jugosa carne de res desmechada, pollo desmechado, papa francesa de 250 gramos, queso mozzarella, salchicha americana, huevo de codorniz y salsas.",
   "porConfirmar": true,
-  "ar": 2.055
+  "ar": 2.056
  },
  {
   "id": "salchipapa-sencillo",
@@ -204,7 +204,7 @@
   "precio": 12000,
   "ingredientes": "Salchicha americana, papa francesa de 200 gramos y salsas.",
   "porConfirmar": true,
-  "ar": 2.123
+  "ar": 2.115
  },
  {
   "id": "patacon-mixto",
@@ -213,7 +213,7 @@
   "precio": 20000,
   "ingredientes": "Pechuga de pollo desmenuzada, Carne desmechada, Maíz tierno, Huevo codorniz, Queso mozzarella.",
   "porConfirmar": true,
-  "ar": 2.29
+  "ar": 2.292
  },
  {
   "id": "patacon-sencillo",
@@ -222,7 +222,7 @@
   "precio": 17500,
   "ingredientes": "Pechuga de pollo desmenuzada, Carne desmechada, Queso mozzarella.",
   "porConfirmar": true,
-  "ar": 1.987
+  "ar": 2.0
  },
  {
   "id": "mazorcada",
@@ -231,7 +231,7 @@
   "precio": 20000,
   "ingredientes": "Maíz tierno, chorizo mexicano, pollo desmechado, carne desmechada, tocineta, queso, papita chip y salsas.",
   "porConfirmar": true,
-  "ar": 2.256
+  "ar": 2.245
  },
  {
   "id": "combo-papas-y-gaseosa",
@@ -240,7 +240,7 @@
   "precio": 8000,
   "ingredientes": "Porción de papas a la francesa más gaseosa personal Postobon o Coca-Cola.",
   "porConfirmar": true,
-  "ar": 1.051
+  "ar": 1.053
  },
  {
   "id": "adicional-salsa-de-ajo",
@@ -249,7 +249,7 @@
   "precio": 1000,
   "ingredientes": "Porción de Salsa de Ajo Prenzao.",
   "porConfirmar": false,
-  "ar": 1.142
+  "ar": 1.14
  },
  {
   "id": "prenzado-seitan",
@@ -258,7 +258,7 @@
   "precio": null,
   "ingredientes": "Seitán dorado a la plancha, vegetales frescos, queso fundido y salsa de ajo.",
   "porConfirmar": false,
-  "ar": 2.261
+  "ar": 2.268
  },
  {
   "id": "porcion-papas",
@@ -267,7 +267,7 @@
   "precio": null,
   "ingredientes": "Papas a la francesa doradas y crocantes al momento en empaque kraft.",
   "porConfirmar": false,
-  "ar": 1.075
+  "ar": 1.078
  },
  {
   "id": "limonada-natural",
@@ -276,7 +276,7 @@
   "precio": null,
   "ingredientes": "Exprimida al instante con limón fresco, bien fría en vaso ecológico.",
   "porConfirmar": false,
-  "ar": 0.611
+  "ar": 0.614
  },
  {
   "id": "gaseosa-cola",
@@ -285,7 +285,7 @@
   "precio": null,
   "ingredientes": "Presentación personal bien fría en vaso ecológico PRENZAO.",
   "porConfirmar": false,
-  "ar": 0.519
+  "ar": 0.518
  },
  {
   "id": "gaseosa-manzana",
@@ -294,6 +294,6 @@
   "precio": null,
   "ingredientes": "Presentación personal bien fría en vaso ecológico PRENZAO.",
   "porConfirmar": false,
-  "ar": 0.502
+  "ar": 0.5
  }
 ]

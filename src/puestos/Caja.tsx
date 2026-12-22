@@ -1,29 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
-import { agotadoEn, CATEGORIAS, COMBO, EXTRAS, precioEn, visibleEn } from '../nucleo/carta';
-import { resumenItems, saldo, unidades, valorRenglon } from '../nucleo/cuentas';
-import { mem, useCarta, useSede, useTabla } from '../nucleo/datos';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { pedirPermiso } from '../acceso/Autorizar';
+import { Signo } from '../marca/Signo';
+import { agotadoEn, CATEGORIAS, COMBO, EXTRAS, llano, precioEn, visibleEn } from '../nucleo/carta';
+import { masVendidos, resumenItems, saldo, unidades, valorRenglon } from '../nucleo/cuentas';
+import { mem, useCarta, useNegocio, useSede, useTabla } from '../nucleo/datos';
 import { celular, dinero, hora, limpiar, plural, soloDigitos } from '../nucleo/formato';
-import { useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
+import { useAhora, useAncho, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
 import { leerWhatsApp } from '../nucleo/lector';
 import { avanzar, crearPedido, editarPedido, pagar } from '../nucleo/pedidos';
 import { alCompartir, leerPortapapeles, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import type { Canal, Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { Cobrar, type Cobrado } from '../ui/cobrar';
-import { aBorrador, agregar, cuantos, domicilioDe, editarEnComanda, limpiarComanda, notasDe, ponerComanda, ponerRenglon, totalComanda, useComanda, verComanda } from '../ui/comanda';
+import { aBorrador, agregar, dejarEnEspera, domicilioDe, editarEnComanda, limpiarComanda, notasDe, ponerComanda, ponerRenglon, retomar, totalComanda, useComanda, useEspera, verComanda } from '../ui/comanda';
 import { Foto } from '../ui/foto';
 import { Hecho } from '../ui/hecho';
-import { avisar, Boton, Campo, CampoPlata, Capa, Capas, Contador, Enlace, Fichas, Grupo, Hoja, Interruptor, Pantalla, Precio, Renglon, useRuta, Vacio, type Tono } from '../ui/kit';
+import { avisar, Boton, Campo, CampoPlata, Contador, Enlace, Fichas, Grupo, Hoja, Interruptor, Pantalla, Precio, Renglon, useRuta, Vacio, type Tono } from '../ui/kit';
 import { avanzarConDeshacer, deQuien, estadoCorto, queLleva, VerPedido } from '../ui/pedido';
 import { CajaDelDia } from './CajaDelDia';
 
-type Ruta = { v: 'inicio' | 'carta' | 'cat' | 'revisar' | 'donde' | 'datos' | 'cobrar' | 'hecho' | 'whatsapp' | 'entregar' | 'porcobrar' | 'pedidos' | 'pedido' | 'dia'; id?: string; hecho?: { numero: string; titulo: string; cambio: number; tono: 'naranja' | 'verde' } };
-const FOTO_CAT: Record<string, string> = { prenzados: 'prenzado-de-la-casa', hamburguesas: 'hamburguesa-especial', hotdogs: 'hotdog-especial', salchipapas: 'salchipapa-de-la-casa', patacones: 'patacon-mixto', bebidas: 'limonada-natural', [EXTRAS]: COMBO };
+type Ruta = { v: 'tomar' | 'cuenta' | 'cobrar' | 'hecho' | 'menu' | 'espera' | 'whatsapp' | 'entregar' | 'porcobrar' | 'pedidos' | 'pedido' | 'dia'; id?: string; hecho?: { numero: string; titulo: string; cambio: number; tono: 'naranja' | 'verde' } };
 let compartido: string | null = null;
 alCompartir((t) => { compartido = t; dispatchEvent(new Event('pz:compartido')); });
 
 export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilios: () => void }) {
-  const { r, dir, ir, volver, irA, inicio } = useRuta<Ruta>({ v: 'inicio' });
+  const { r, dir, ir, volver, irA, inicio } = useRuta<Ruta>({ v: 'tomar' });
   const c = useComanda();
   const sede = useSede();
   const et = useEtiquetas();
@@ -34,6 +35,10 @@ export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilio
   const base = { tono: 'naranja' as Tono, dir, nombre: `${r.v}${r.id ?? ''}` };
   const n = unidades(c.items);
   const total = totalComanda(c);
+  const espera = useEspera();
+  const ancho = useAncho();
+  const ahora = useAhora();
+  const neg = useNegocio();
 
   const leer = (t: string) => {
     const l = leerWhatsApp(t, mem.products.todos(), sede.id);
@@ -47,7 +52,7 @@ export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilio
       note: '', source: l.structured ? 'link' : 'whatsapp', editando: undefined, pagaCon: l.payMethod ? { metodo: l.payMethod, cuenta: l.payAccount, billete: l.cashReceived } : undefined,
     });
     if (antes.items.length) avisar('Se cambió el pedido que tenías abierto', 'ok', { t: 'Deshacer', fn: () => ponerComanda({ dudas: undefined, faltan: undefined, ...antes }) });
-    irA({ v: 'carta' }, { v: 'revisar' });
+    ancho ? inicio() : irA({ v: 'cuenta' });
   };
   useEffect(() => {
     const f = () => { if (compartido) { const t = compartido; compartido = null; leer(t); } };
@@ -79,54 +84,56 @@ export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilio
     avisar(o ? `Pedido ${et(o)} cambiado` : 'Ese pedido ya no se puede cambiar', o ? 'ok' : 'ojo');
     inicio();
   };
-  const elegirCanal = (channel: Canal) => {
-    ponerComanda({ channel });
-    if (channel === 'domicilio') ir({ v: 'datos' });
-    else if (c.editando) void guardarCambios();
-    else cobrarONada(channel);
-  };
-  const cobrarONada = (channel: Canal) => (totalComanda({ ...verComanda(), channel }) > 0 ? ir({ v: 'cobrar' }) : void terminar({ pagos: [], cambio: 0 }));
+  const cobrarONada = () => (totalComanda(verComanda()) > 0 ? ir({ v: 'cobrar' }) : void terminar({ pagos: [], cambio: 0 }));
   const cambiar = (o: Pedido) => {
-    if (verComanda().items.length && !verComanda().editando) { avisar('Primero termina el pedido que tienes abierto', 'ojo'); return; }
+    if (verComanda().items.length && !verComanda().editando) dejarEnEspera(); // lo que estaba abierto no se pierde
     editarEnComanda(o);
-    irA({ v: 'carta' }, { v: 'revisar' });
+    ancho ? inicio() : irA({ v: 'cuenta' });
   };
-  const PieCuenta = n > 0 ? <><div className="cuenta-pie"><span>{plural(n, 'producto', 'productos')}</span><Precio v={total} /></div><Boton g onClick={() => ir({ v: 'revisar' })}>Ver pedido</Boton></> : undefined;
+  const borrar = () => { const a = verComanda(); limpiarComanda(); inicio(); avisar(a.editando ? 'Quedó como estaba' : 'Pedido borrado', 'ok', { t: 'Deshacer', fn: () => ponerComanda(a) }); };
+  const LaCuenta = <Cuenta cobrar={cobrarONada} guardar={() => void guardarCambios()} borrar={borrar} espera={() => { dejarEnEspera(); inicio(); avisar('Quedó en espera. Lo retomas arriba'); }} />;
+  const tarde = sueltos.some((o) => ahora - o.createdAt > neg.reminderMinutes * 60000);
+  const ElMenu = <button type="button" className="pend menu" data-g="menu" onClick={() => ir({ v: 'menu' })}>Menú</button>;
+  const Pendientes = <>
+    {mano.length > 0 && <button type="button" className="pend" onClick={() => ir({ v: 'entregar' })}><b className="pr">{mano.length}</b><span><i>por </i>entregar</span></button>}
+    {sueltos.length > 0 && <button type="button" className={`pend ${tarde ? 'tarde' : ''}`} onClick={() => ir({ v: 'porcobrar' })}><b className="pr">{sueltos.length}</b><span><i>por </i>cobrar</span></button>}
+    {espera.length > 0 && <button type="button" className="pend" onClick={() => ir({ v: 'espera' })}><b className="pr">{espera.length}</b><span><i>en </i>espera</span></button>}
+    {ancho && ElMenu}
+  </>;
 
   switch (r.v) {
-    case 'inicio': return (
-      <Pantalla {...base} titulo="Caja" volver={puestos} volverT="Puestos" sangre>
-        <div className="ini">
-          <button type="button" className="ini-pedir" onClick={() => { if (!c.items.length) limpiarComanda(); ir({ v: 'carta' }); }}>
-            <span className="pr">{n ? <>Seguir<br />pedido</> : <>Tomar<br />pedido</>}</span><Foto id="prenzado-de-la-casa" pronto />
-          </button>
-          <div className="ini-filas">
-            <Renglon t="Por entregar" sub={mano.length ? undefined : 'Nada esperando'} hay={mano.length} onClick={() => ir({ v: 'entregar' })} />
-            <Renglon t="Por cobrar" sub={sueltos.length ? undefined : 'Todo está cobrado'} hay={sueltos.length} onClick={() => ir({ v: 'porcobrar' })} />
-            <Renglon t="Llegó por WhatsApp" onClick={() => ir({ v: 'whatsapp' })} />
-            <Renglon t="Pedidos de hoy" onClick={() => ir({ v: 'pedidos' })} />
-            <Renglon t="La plata de hoy" onClick={() => ir({ v: 'dia' })} />
-          </div>
-        </div>
+    case 'tomar': return (
+      <Pantalla {...base} dir="" titulo={c.editando ? 'Cambiar' : 'Caja'} volver={puestos} volverT="Puestos" sangre ayuda="caja" extra={ancho || mano.length || sueltos.length || espera.length ? Pendientes : undefined}
+        pie={!ancho && n > 0 ? <><div className="cuenta-pie"><span>{plural(n, 'producto', 'productos')}</span><Precio v={total} /></div><Boton g data-g="ver-cuenta" onClick={() => ir({ v: 'cuenta' })}>Ver cuenta</Boton></> : undefined}>
+        <div className="tomar"><CartaRapida menu={ancho ? undefined : ElMenu} />{ancho && <aside className="tm-cuenta" data-g="ver-cuenta">{LaCuenta}</aside>}</div>
       </Pantalla>
     );
-    case 'carta': return <Pantalla {...base} titulo={c.editando ? '¿Qué le agregamos?' : '¿Qué va a pedir?'} volver={inicio} volverT="Caja" pie={PieCuenta}><Categorias elegir={(id) => ir({ v: 'cat', id })} /></Pantalla>;
-    case 'cat': return <Pantalla {...base} titulo={CATEGORIAS.find((k) => k.id === r.id)?.nombre} volver={volver} volverT="Carta" pie={PieCuenta}><Platos cat={r.id!} /></Pantalla>;
-    case 'revisar': return <Revisar base={base} volver={() => irA({ v: 'carta' })} seguir={() => (c.editando ? void guardarCambios() : ir({ v: 'donde' }))} cambiarCanal={() => ir({ v: 'donde' })} mas={() => irA({ v: 'carta' })} borrar={() => { const a = verComanda(); limpiarComanda(); inicio(); avisar('Pedido borrado', 'ok', { t: 'Deshacer', fn: () => ponerComanda(a) }); }} />;
-    case 'donde': return (
-      <Pantalla {...base} titulo="¿Para dónde va?" volver={volver} sangre><Capas>
-        {sede.canales.map((k, i) => <Capa key={k} tono={(['ajo', 'dorado', 'espresso'] as Tono[])[i]} x={[46, 34, 58][i]} i={k === 'domicilio' ? 'domicilios' : k} nom={k === 'aqui' ? 'Come aquí' : k === 'llevar' ? 'Para llevar' : 'Domicilio'} que={k === 'domicilio' && sede.domicilio ? `Suma ${dinero(sede.domicilio)}` : undefined} onClick={() => elegirCanal(k)} />)}
-      </Capas></Pantalla>
+    case 'cuenta': return <Pantalla {...base} titulo={c.editando ? '¿Cómo queda?' : 'La cuenta'} volver={inicio} volverT="Carta" sangre ayuda="cuenta">{LaCuenta}</Pantalla>;
+    case 'menu': return (
+      <Pantalla {...base} titulo="Caja" volver={volver} ayuda="caja"><div className="dos"><div>
+        <Renglon t="Por entregar" sub={mano.length ? undefined : 'Nada esperando'} hay={mano.length} onClick={() => ir({ v: 'entregar' })} />
+        <Renglon t="Por cobrar" sub={sueltos.length ? undefined : 'Todo está cobrado'} hay={sueltos.length} onClick={() => ir({ v: 'porcobrar' })} />
+        <Renglon t="En espera" sub={espera.length ? undefined : 'Pedidos a medio tomar'} hay={espera.length} onClick={() => ir({ v: 'espera' })} />
+      </div><div>
+        <Renglon t="Llegó por WhatsApp" sub="Pega el mensaje y se arma solo" onClick={() => ir({ v: 'whatsapp' })} />
+        <Renglon t="Pedidos de hoy" sub="Buscar, cambiar o cancelar" onClick={() => ir({ v: 'pedidos' })} />
+        <Renglon g="plata" t="La plata de hoy" sub="Gastos, pagos y cierre" onClick={() => ir({ v: 'dia' })} />
+      </div></div></Pantalla>
     );
-    case 'datos': return <Datos base={base} volver={volver} seguir={() => (c.editando ? void guardarCambios() : cobrarONada('domicilio'))} />;
+    case 'espera': return (
+      <Pantalla {...base} titulo="¿Cuál retomas?" volver={volver}>
+        {espera.map((x) => <Renglon key={x.at} t={x.name ? limpiar(x.name) : `De las ${hora(x.at)}`} sub={x.items.map((i) => `${i.qty} ${i.name}`).join(', ')} v={dinero(totalComanda(x))} onClick={() => { retomar(x.at); ancho ? inicio() : irA({ v: 'cuenta' }); }} />)}
+        {!espera.length && <Vacio t="Nadie en espera">Si un cliente no se decide, deja su pedido en espera y atiende al siguiente.</Vacio>}
+      </Pantalla>
+    );
     case 'cobrar': {
       const o = r.id ? pedidos.find((x) => x.id === r.id) : undefined;
       return <Cobrar key={r.id ?? 'nuevo'} tono="naranja" total={o ? saldo(o) : total} sugerido={o ? o.pagaCon : c.pagaCon} contraentrega={!o && c.channel === 'domicilio'} despues={!o && c.channel !== 'domicilio'} volver={volver} listo={(x) => void terminar(x)} />;
     }
-    case 'hecho': return <Hecho {...r.hecho!}><Boton g onClick={() => irA({ v: 'carta' })}>Otro pedido</Boton><Enlace onClick={inicio}>Terminar</Enlace></Hecho>;
+    case 'hecho': return <Hecho {...r.hecho!} solo={inicio}><Boton g onClick={inicio}>Otro pedido</Boton></Hecho>;
     case 'whatsapp': return <PegarWhatsApp base={base} volver={volver} leer={leer} />;
     case 'entregar': return (
-      <Pantalla {...base} titulo="¿Cuál entregas?" volver={volver}>
+      <Pantalla {...base} titulo="¿Cuál entregas?" volver={volver} ayuda="entregar">
         {mano.map((o) => <Renglon key={o.id} num={et(o)} t={deQuien(o)} sub={queLleva(o)} onClick={() => ir({ v: 'pedido', id: o.id })}>{saldo(o) > 0 ? <Boton tono="naranja" onClick={() => ir({ v: 'cobrar', id: o.id })}>Cobrar {dinero(saldo(o))}</Boton> : <Boton tono="espresso" onClick={() => void avanzarConDeshacer(o, et(o), 'entregado')}>Entregado</Boton>}</Renglon>)}
         {!mano.length && <Vacio t="Nada por entregar">Cuando la cocina termine un pedido, suena y aparece aquí.</Vacio>}
         {listos.length > mano.length && <Renglon t="Domicilios listos" sub="Se entregan en el puesto de Domicilios" hay={listos.length - mano.length} onClick={aDomicilios} />}
@@ -145,74 +152,98 @@ export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilio
 }
 type Base = { tono: Tono; dir: '' | 'ade' | 'atr'; nombre: string };
 
-function Categorias({ elegir }: { elegir: (id: string) => void }) {
+const Plato = memo(function Plato({ p, q, precio, ag, primero }: { p: Producto; q: number; precio: number; ag: boolean; primero?: boolean }) {
+  return (
+    <div className={`tm-p ${q ? 'lleva' : ''} ${ag ? 'agotado' : ''}`}>
+      <button type="button" disabled={ag} data-g={primero ? 'plato' : undefined} aria-label={`Agregar ${p.name}, ${dinero(precio)}`} onClick={() => { toque.tap(); agregar(p); }}>
+        <span className="f"><Foto id={p.foto} mini /></span><span className="n">{p.short}</span>{!q && <span className="v">{ag ? 'Se acabó' : dinero(precio)}</span>}
+      </button>
+      {q > 0 && <span className="q"><button type="button" aria-label={`Quitar un ${p.name}`} onClick={() => { toque.tap(); quitarUno(p.id); }}><Signo n="menos" t={20} /></button><b className="pr">{q}</b></span>}
+    </div>
+  );
+});
+const quitarUno = (id: string) => { const r = [...verComanda().items].reverse().find((x) => x.productId === id); if (r) ponerRenglon(r.id, { qty: r.qty - 1 }); };
+
+/** Toda la carta a la vista: categorías fijas, buscador y lo más pedido de primero. */
+function CartaRapida({ menu }: { menu?: React.ReactNode }) {
   const sede = useSede();
+  const dia = useHoy();
+  const c = useComanda();
   const carta = useCarta();
-  const c = useComanda();
-  return <div className="mesa cats">{CATEGORIAS.map((k) => {
-    const l = carta.filter((p) => p.category === k.id && visibleEn(p, sede.id));
-    if (!l.length) return null;
-    return <div key={k.id} className={`plato ${k.id === 'prenzados' ? 'doble' : ''} ${l.some((p) => cuantos(c, p.id)) ? 'lleva' : ''}`}><button type="button" className="plato-t" onClick={() => elegir(k.id)}><span className="foto"><Foto pronto id={l.some((p) => p.foto === FOTO_CAT[k.id]) ? FOTO_CAT[k.id] : l.find((p) => p.foto)?.foto} /></span><span className="n pr">{k.nombre}</span></button></div>;
-  })}</div>;
-}
-
-function Platos({ cat }: { cat: string }) {
-  const sede = useSede();
-  const dia = useHoy();
-  const c = useComanda();
-  const l = useCarta().filter((p) => p.category === cat && visibleEn(p, sede.id));
-  const quitar = (p: Producto) => { const r = [...c.items].reverse().find((x) => x.productId === p.id); if (r) ponerRenglon(r.id, { qty: r.qty - 1 }); };
-  return <div className="mesa">{l.map((p) => {
-    const ag = agotadoEn(p, sede.id, dia);
-    const q = cuantos(c, p.id);
-    return (
-      <div key={p.id} className={`plato ${q ? 'lleva' : ''} ${ag ? 'agotado' : ''}`}>
-        <button type="button" className="plato-t" disabled={ag} aria-label={`Agregar ${p.name}`} onClick={() => { toque.tap(); agregar(p); }}><span className="foto"><Foto id={p.foto} /></span><span className="n">{p.short}</span></button>
-        <div className="base">{q ? <Contador valor={q} poner={(x) => (x > q ? agregar(p) : quitar(p))} nombre={p.name} /> : <span className="v">{ag ? 'Se acabó hoy' : dinero(precioEn(p, sede.id))}</span>}</div>
+  const { propios } = usePedidos();
+  const [q, setQ] = useState('');
+  const lista = useRef<HTMLDivElement>(null);
+  const [cat, setCat] = useState('');
+  const venden = useMemo(() => carta.filter((p) => visibleEn(p, sede.id)), [carta, sede]);
+  // se calcula al entrar: si cambiara mientras se toma el pedido, los platos se moverían bajo el dedo
+  const top = useMemo(() => { const l = masVendidos(propios).map((x) => venden.find((p) => p.id === x.id)).filter((p): p is Producto => !!p && p.category !== EXTRAS).slice(0, 6); return l.length >= 3 ? l : []; }, [venden]);
+  const grupos = useMemo(() => {
+    const b = llano(q.trim());
+    if (b) { const n = venden.filter((p) => llano(p.name).includes(b)); const i = venden.filter((p) => !n.includes(p) && llano(p.description).includes(b)); return [{ id: 'busca', nombre: n.length || i.length ? '' : 'Nada con ese nombre', corto: '', l: n }, { id: 'lleva', nombre: i.length ? `Llevan ${q.trim().toLowerCase()}` : '', corto: '', l: i }]; }
+    return [...(top.length ? [{ id: 'top', nombre: 'Lo más pedido', corto: 'Más pedidos', l: top }] : []), ...CATEGORIAS.map((k) => ({ id: k.id, nombre: k.nombre, corto: k.corto ?? k.nombre, l: venden.filter((p) => p.category === k.id) })).filter((g) => g.l.length)];
+  }, [q, venden, top]);
+  const cuenta = useMemo(() => { const m = new Map<string, number>(); c.items.forEach((r) => m.set(r.productId, (m.get(r.productId) ?? 0) + r.qty)); return m; }, [c.items]);
+  const activa = cat || grupos[0]?.id;
+  const ver = (id: string) => { toque.tap(); setQ(''); setCat(id); requestAnimationFrame(() => { const t = lista.current, s = t?.querySelector<HTMLElement>(`[data-cat="${id}"]`); if (s) t!.scrollTop = s.offsetTop; }); };
+  // al deslizar, la categoría marcada es la que se está viendo
+  const alDeslizar = () => {
+    const t = lista.current; if (!t || q) return;
+    let a = grupos[0]?.id;
+    for (const s of t.querySelectorAll<HTMLElement>('[data-cat]')) if (s.offsetTop - t.scrollTop < 90) a = s.dataset.cat!;
+    if (t.scrollTop + t.clientHeight >= t.scrollHeight - 4) a = grupos[grupos.length - 1]?.id;
+    if (a !== activa) setCat(a);
+  };
+  return (
+    <section className="tm-carta">
+      <div className="tm-lado">
+        <div className="buscar" data-g="buscar"><input type="search" enterKeyHint="search" autoComplete="off" placeholder="Buscar" aria-label="Buscar un plato o ingrediente" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />{q && <button type="button" aria-label="Borrar la búsqueda" onClick={() => setQ('')}><Signo n="x" t={20} /></button>}</div>{menu}
+        <nav className="tm-cats" data-g="cats" aria-label="Categorías">{(q ? CATEGORIAS.map((k) => ({ id: k.id, corto: k.corto ?? k.nombre })) : grupos).map((g) => <button type="button" key={g.id} aria-pressed={!q && activa === g.id} onClick={() => ver(g.id)}>{g.corto}</button>)}</nav>
       </div>
-    );
-  })}</div>;
+      <div className="tm-lista" ref={lista} onScroll={alDeslizar}>
+        {grupos.map((g, k) => (g.l.length > 0 || g.nombre) && <section key={g.id} data-cat={g.id}>{g.nombre && <h2>{g.nombre}</h2>}<div className="tm-g">{g.l.map((p, i) => <Plato key={p.id} p={p} q={cuenta.get(p.id) ?? 0} precio={precioEn(p, sede.id)} ag={agotadoEn(p, sede.id, dia)} primero={!k && !i} />)}</div></section>)}
+      </div>
+    </section>
+  );
 }
 
-function Revisar({ base, volver, seguir, cambiarCanal, mas, borrar }: { base: Base; volver: () => void; seguir: () => void; cambiarCanal: () => void; mas: () => void; borrar: () => void }) {
+const DONDE: Record<Canal, string> = { aqui: 'Aquí', llevar: 'Llevar', domicilio: 'Domicilio' };
+/** La cuenta: al lado en la tablet, en su propia pantalla en el celular. */
+function Cuenta({ cobrar, guardar, borrar, espera }: { cobrar: () => void; guardar: () => void; borrar: () => void; espera: () => void }) {
   const c = useComanda();
   const sede = useSede();
-  const dia = useHoy();
   const [ed, setEd] = useState<R | null>(null);
   const [otros, setOtros] = useState(false);
-  const combo = mem.products.m.get(COMBO);
-  const hayCombo = combo && visibleEn(combo, sede.id) && !agotadoEn(combo, sede.id, dia);
+  const [datos, setDatos] = useState<false | 'ver' | 'cobrar'>(false);
   const n = unidades(c.items);
+  const falta = c.channel === 'domicilio' && c.address.trim().length < 5;
+  const sigue = () => (falta ? setDatos('cobrar') : c.editando ? guardar() : cobrar());
   return (
-    <Pantalla {...base} titulo={c.editando ? '¿Cómo queda?' : '¿Está bien así?'} volver={volver} volverT="Carta"
-      pie={<><div className="cuenta-pie"><span>{plural(n, 'producto', 'productos')}</span><Precio v={totalComanda(c)} /></div><Boton g disabled={!n} onClick={seguir}>{c.editando ? 'Guardar' : 'Sí, seguir'}</Boton></>}>
-      <div className="angosto" style={{ maxWidth: '56rem' }}>
+    <div className="cta">
+      {sede.canales.length > 1 && <div className="cta-canal" data-g="canal">{sede.canales.map((k) => <button type="button" key={k} aria-pressed={c.channel === k} onClick={() => { toque.tap(); ponerComanda({ channel: k }); if (k === 'domicilio' && !c.address) setDatos('ver'); }}>{DONDE[k]}</button>)}</div>}
+      <div className="cta-l">
         {!!c.faltan?.length && <div className="ojo">También pidió algo que hoy no se vende: {c.faltan.join(', ')}. Avísale.</div>}
-        {!!c.dudas?.length && c.items.some((x) => c.dudas!.includes(x.id)) && <div className="ojo">Compara con el mensaje lo que está marcado.</div>}
-        {c.items.map((x) => {
-          const p = mem.products.m.get(x.productId);
-          const cocina = p && p.category !== EXTRAS && p.category !== 'bebidas';
-          return (
-            <div className="reng rv" key={x.id}>
-              <Contador valor={x.qty} poner={(qty) => ponerRenglon(x.id, { qty })} nombre={x.name} />
-              <div className="t">
-                <b>{x.name}</b>
-                {x.extras?.map((e) => <small key={e.productId}>Con {e.name.toLowerCase()}</small>)}
-                {x.note && <small><b>{limpiar(x.note)}</b></small>}
-                {c.dudas?.includes(x.id) && <small><b>¿Es este?</b></small>}
-                {cocina && <span className="rv-acc"><Enlace onClick={() => setEd(x)}>Cambiar</Enlace>{hayCombo && !x.extras?.some((e) => e.productId === COMBO) && <Enlace onClick={() => { toque.tap(); ponerRenglon(x.id, { extras: [...(x.extras ?? []), { productId: combo.id, name: combo.name, price: precioEn(combo, sede.id) }] }); }}>Hacerlo combo +{dinero(precioEn(combo, sede.id))}</Enlace>}</span>}
-              </div>
-              <span className="v">{dinero(valorRenglon(x))}</span>
-            </div>
-          );
-        })}
-        {c.channel === 'domicilio' && domicilioDe(c) > 0 && <Renglon t="Domicilio" sub={limpiar(c.address)} v={dinero(domicilioDe(c))} onClick={cambiarCanal} />}
-        {c.descuento > 0 && <Renglon t="Descuento" v={dinero(-c.descuento)} onClick={() => setOtros(true)} />}
-        <div className="acc3"><Boton tono="suave" onClick={mas}>Agregar más</Boton><Boton tono="suave" onClick={() => setOtros(true)}>{c.name ? limpiar(c.name) : 'Nombre o nota'}</Boton><Enlace onClick={borrar}>Borrar todo</Enlace></div>
+        {!!c.dudas?.length && c.items.some((x) => c.dudas!.includes(x.id)) && <div className="ojo">Compara con el mensaje lo marcado.</div>}
+        {c.items.map((x, i) => (
+          <div className="cta-r" key={x.id}>
+            <button type="button" className="t" data-g={i ? undefined : 'renglon'} onClick={() => { toque.tap(); setEd(x); }}>
+              <b>{x.name}</b>
+              {x.extras?.map((e) => <small key={e.productId}>Con {e.name.toLowerCase()}</small>)}
+              {x.note && <small className="nota">{limpiar(x.note)}</small>}
+              {c.dudas?.includes(x.id) && <small className="nota">¿Es este?</small>}
+            </button>
+            <Contador valor={x.qty} poner={(qty) => ponerRenglon(x.id, { qty })} nombre={x.name} /><span className="v">{dinero(valorRenglon(x))}</span>
+          </div>
+        ))}
+        {!n && <div className="cta-nada"><span className="pr">Sin nada aún</span><p>Toca los platos y aparecen aquí.</p></div>}
+        {c.channel === 'domicilio' && <div className="cta-r"><button type="button" className="t" onClick={() => setDatos('ver')}><b>{falta ? 'Falta la dirección' : limpiar(c.address)}</b><small>{c.name ? limpiar(c.name) : 'Domicilio'}</small></button><span className="v">{dinero(domicilioDe(c))}</span></div>}
+        {c.descuento > 0 && <div className="cta-r"><button type="button" className="t" onClick={() => setOtros(true)}><b>Descuento</b></button><span className="v">{dinero(-c.descuento)}</span></div>}
+        {n > 0 && <div className="cta-x"><Enlace onClick={() => setOtros(true)}>{c.name && c.channel !== 'domicilio' ? limpiar(c.name) : 'Nombre o nota'}</Enlace>{!c.editando && <Enlace onClick={espera}>Dejar en espera</Enlace>}<Enlace onClick={borrar}>{c.editando ? 'Dejar como estaba' : 'Borrar todo'}</Enlace></div>}
       </div>
+      <div className="cta-pie"><div className="cuenta-pie"><span>{n ? plural(n, 'producto', 'productos') : 'Total'}</span><Precio v={totalComanda(c)} /></div><Boton g data-g="cobrar" disabled={!n} onClick={sigue}>{c.editando ? 'Guardar' : 'Cobrar'}</Boton></div>
       <Cambiar r={ed} cerrar={() => setEd(null)} />
       <Otros abierta={otros} cerrar={() => setOtros(false)} />
-    </Pantalla>
+      {datos && <Datos cerrar={() => setDatos(false)} seguir={() => { const s = datos; setDatos(false); if (s === 'cobrar') c.editando ? guardar() : cobrar(); }} />}
+    </div>
   );
 }
 
@@ -239,8 +270,9 @@ function Cambiar({ r, cerrar }: { r: R | null; cerrar: () => void }) {
   };
   return (
     <Hoja abierta tono="naranja" cerrar={cerrar} titulo="¿Qué le cambiamos?" sub={r.name} pie={<Boton g onClick={guardar}>Guardar</Boton>}>
+      {extras.some((x) => x.id === COMBO) && <Interruptor on={ex.includes(COMBO)} poner={() => setEx(alterna(ex, COMBO))} sub={`Papas y gaseosa, ${dinero(precioEn(extras.find((x) => x.id === COMBO)!, sede.id))} más`}>¿En combo?</Interruptor>}
       <Grupo t="Para la cocina"><Fichas valor={notas} opciones={notasDe(r.productId)} poner={(v) => setNotas(alterna(notas, v))} /></Grupo>
-      {extras.length > 0 && <Grupo t="Agregarle"><Fichas valor={ex} opciones={extras.map((x) => ({ v: x.id, t: `${x.short} ${dinero(precioEn(x, sede.id))}` }))} poner={(v) => setEx(alterna(ex, v))} /></Grupo>}
+      {extras.length > 1 && <Grupo t="Agregarle"><Fichas valor={ex} opciones={extras.filter((x) => x.id !== COMBO).map((x) => ({ v: x.id, t: `${x.short} ${dinero(precioEn(x, sede.id))}` }))} poner={(v) => setEx(alterna(ex, v))} /></Grupo>}
       <Campo t="Otra indicación"><input className="entrada" autoComplete="off" value={libre} onChange={(e) => setLibre(e.target.value)} /></Campo>
     </Hoja>
   );
@@ -249,33 +281,38 @@ function Cambiar({ r, cerrar }: { r: R | null; cerrar: () => void }) {
 function Otros({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
   const c = useComanda();
   const sub = totalComanda({ ...c, descuento: 0 });
+  const [des, setDes] = useState(0);
+  useEffect(() => { if (abierta) setDes(c.descuento); }, [abierta]);
+  const guardar = async () => {
+    if (des > c.descuento && !(await pedirPermiso(`Descuento de ${dinero(des)}`))) return;
+    ponerComanda({ descuento: des });
+    cerrar();
+  };
   return (
-    <Hoja abierta={abierta} tono="naranja" cerrar={cerrar} titulo="Nombre o nota" pie={<Boton g onClick={cerrar}>Guardar</Boton>}>
+    <Hoja abierta={abierta} tono="naranja" cerrar={cerrar} titulo="Nombre o nota" pie={<Boton g onClick={() => void guardar()}>Guardar</Boton>}>
       <Campo t="Nombre para llamarlo"><input className="entrada" autoComplete="off" value={c.name} onChange={(e) => ponerComanda({ name: limpiar(e.target.value) })} /></Campo>
       <Campo t="Nota para la cocina"><input className="entrada" autoComplete="off" value={c.note} onChange={(e) => ponerComanda({ note: limpiar(e.target.value) })} /></Campo>
-      <Campo t="Descuento" ayuda={`El pedido vale ${dinero(sub)}`}><CampoPlata v={c.descuento} poner={(v) => ponerComanda({ descuento: Math.min(v, sub) })} /></Campo>
+      <Campo t="Descuento" ayuda={`El pedido vale ${dinero(sub)}`}><CampoPlata v={des} poner={(v) => setDes(Math.min(v, sub))} /></Campo>
     </Hoja>
   );
 }
 
 /** Con el celular se llena solo si ya ha pedido antes. */
-function Datos({ base, volver, seguir }: { base: Base; volver: () => void; seguir: () => void }) {
+function Datos({ cerrar, seguir }: { cerrar: () => void; seguir: () => void }) {
   const c = useComanda();
   const clientes = useTabla('customers');
   const tel = soloDigitos(c.phone);
   const lista = useMemo(() => (tel.length < 3 || c.address ? [] : [...clientes].filter((x) => !x.deleted && x.address && x.id.includes(tel)).sort((a, b) => b.lastAt - a.lastAt).slice(0, 3)), [clientes, tel, c.address]);
   const ok = c.address.trim().length >= 5;
   return (
-    <Pantalla {...base} titulo="¿A dónde lo llevamos?" volver={volver} pie={<Boton g disabled={!ok} onClick={seguir}>{ok ? (c.editando ? 'Guardar' : 'Seguir') : 'Falta la dirección'}</Boton>}>
-      <div className="angosto">
+    <Hoja abierta tono="naranja" cerrar={cerrar} titulo="¿A dónde lo llevamos?" pie={<Boton g disabled={!ok} onClick={seguir}>{ok ? 'Seguir' : 'Falta la dirección'}</Boton>}>
         <Campo t="Celular"><input className="entrada" inputMode="tel" autoComplete="off" value={c.phone} onChange={(e) => ponerComanda({ phone: e.target.value })} /></Campo>
         {lista.map((x) => <Renglon key={x.id} t={x.name ?? celular(x.id)} sub={x.address} onClick={() => ponerComanda({ phone: x.phone ?? x.id, name: x.name ?? '', address: x.address ?? '' })} />)}
         <Campo t="Dirección y barrio"><textarea className="entrada" rows={2} value={c.address} onChange={(e) => ponerComanda({ address: limpiar(e.target.value) })} /></Campo>
         <Campo t="Nombre"><input className="entrada" autoComplete="off" value={c.name} onChange={(e) => ponerComanda({ name: limpiar(e.target.value) })} /></Campo>
         <Campo t="Valor del domicilio"><CampoPlata v={domicilioDe(c)} poner={(fee) => ponerComanda({ fee })} /></Campo>
         <Interruptor on={c.urgent} poner={(urgent) => ponerComanda({ urgent })} sub="Sale de primero en la cocina">¿Tiene afán?</Interruptor>
-      </div>
-    </Pantalla>
+    </Hoja>
   );
 }
 
@@ -283,7 +320,7 @@ function PegarWhatsApp({ base, volver, leer }: { base: Base; volver: () => void;
   const [t, setT] = useState('');
   const pegar = async () => { const x = await leerPortapapeles(); if (x) setT(x); else avisar('Mantén oprimido el campo y toca Pegar', 'ojo'); };
   return (
-    <Pantalla {...base} titulo="Pega el mensaje" volver={volver} volverT="Caja" pie={t.trim() ? <Boton g onClick={() => leer(t)}>Leer pedido</Boton> : <Boton g onClick={() => void pegar()}>Pegar</Boton>}>
+    <Pantalla {...base} titulo="Pega el mensaje" volver={volver} ayuda="whatsapp" pie={t.trim() ? <Boton g onClick={() => leer(t)}>Leer pedido</Boton> : <Boton g onClick={() => void pegar()}>Pegar</Boton>}>
       <div className="angosto"><p className="apunte">En WhatsApp mantén oprimido el mensaje, toca Copiar y vuelve aquí.</p>
         <textarea className="entrada" aria-label="Mensaje del cliente" rows={7} value={t} onChange={(e) => setT(e.target.value)} /></div>
     </Pantalla>

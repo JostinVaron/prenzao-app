@@ -1,11 +1,12 @@
+import Dexie from 'dexie';
 import { createRoot } from 'react-dom/client';
+import { pendiente } from './ayuda/lecciones';
 import './estilo/app.css';
 import { Component, type ReactNode } from 'react';
 import App from './App';
 import { Logo } from './marca/Logo';
 import { abrir, PRACTICA } from './nucleo/datos';
 import { arrancarSincro } from './nucleo/sync/estado';
-import { Pedir } from './pantallas/Pedir';
 
 /** Si algo falla, nunca queda la pantalla en blanco: los datos están en disco y se puede volver a abrir. */
 class Red extends Component<{ children: ReactNode }, { e?: Error }> {
@@ -18,10 +19,11 @@ class Red extends Component<{ children: ReactNode }, { e?: Error }> {
 }
 
 const raiz = createRoot(document.getElementById('root')!);
-if (location.hash.includes('pedir=')) raiz.render(<Red><Pedir /></Red>);
+if (location.hash.includes('pedir=')) void import('./pantallas/Pedir').then(({ Pedir }) => raiz.render(<Red><Pedir /></Red>));
 else
   void (async () => {
     try {
+      if (PRACTICA && pendiente()) await Dexie.delete('prenzao-practica'); // cada lección empieza con pedidos frescos
       await abrir();
       if (PRACTICA) await (await import('./nucleo/practica')).sembrarPractica();
       raiz.render(<Red><App /></Red>);

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { pedirPermiso } from '../acceso/Autorizar';
 import { cuentaCaja, saldo } from '../nucleo/cuentas';
-import { cambiar, useSede, useTabla, verNegocio } from '../nucleo/datos';
+import { anotar, cambiar, useSede, useTabla, verNegocio } from '../nucleo/datos';
 import { diaDe, dinero, hora, inicioDelDia } from '../nucleo/formato';
 import { useHoy, usePedidos } from '../nucleo/hooks';
 import { abrirCaja, cerrarCaja, moverCaja, turnoAbierto, ultimoCierre } from '../nucleo/pedidos';
@@ -35,17 +36,17 @@ export function CajaDelDia({ volver }: { volver: () => void }) {
   const dif = contado - c.esperado;
   const p = { tono: 'naranja' as const, dir, nombre: r.v };
   if (r.v === 'abrir') return (
-    <Pantalla {...p} titulo="¿Con cuánto arrancas?" volver={paso} pie={<Boton g onClick={async () => { await abrirCaja(base); toque.success(); avisar(`Caja abierta con ${dinero(base)}`); inicio(); }}>Abrir caja</Boton>}>
+    <Pantalla {...p} titulo="¿Con cuánto arrancas?" volver={paso} pie={<Boton g onClick={async () => { await abrirCaja(base); void anotar('caja', `Abrió la caja con ${dinero(base)}`); toque.success(); avisar(`Caja abierta con ${dinero(base)}`); inicio(); }}>Abrir caja</Boton>}>
       <div className="angosto"><Campo t="La plata para dar vueltas" ayuda={c.ventas > 0 ? `No cuentes los ${dinero(c.ventas)} que ya se vendieron. Se suman solos.` : undefined}><CampoPlata v={base} poner={setBase} auto /></Campo></div>
     </Pantalla>
   );
   if (r.v === 'mover' && t) return (
-    <Pantalla {...p} titulo="Meter o sacar plata" volver={paso} pie={<Boton g disabled={!v} onClick={async () => { await moverCaja(t.id, mov === 'sacar' ? -v : v, por.trim() || (mov === 'sacar' ? 'Retiro' : 'Entrada')); avisar(`${mov === 'sacar' ? 'Salieron' : 'Entraron'} ${dinero(v)}`); inicio(); }}>{mov === 'sacar' ? 'Sacar' : 'Meter'}</Boton>}>
+    <Pantalla {...p} titulo="Meter o sacar plata" volver={paso} pie={<Boton g disabled={!v} onClick={async () => { void anotar('caja', `${mov === 'sacar' ? 'Sacó' : 'Metió'} ${dinero(v)}. ${por}`); await moverCaja(t.id, mov === 'sacar' ? -v : v, por.trim() || (mov === 'sacar' ? 'Retiro' : 'Entrada')); avisar(`${mov === 'sacar' ? 'Salieron' : 'Entraron'} ${dinero(v)}`); inicio(); }}>{mov === 'sacar' ? 'Sacar' : 'Meter'}</Boton>}>
       <div className="angosto"><p className="apunte">No es una compra ni una venta: es plata que cambia de sitio.</p>
         <Grupo t="¿Qué vas a hacer?"><Fichas valor={mov} opciones={[{ v: 'sacar', t: 'Sacar' }, { v: 'meter', t: 'Meter' }]} poner={setMov} /></Grupo>
         <Campo t="¿Cuánto?"><CampoPlata v={v} poner={setV} /></Campo>
         <Campo t="¿Para qué?"><input className="entrada" value={por} onChange={(e) => setPor(e.target.value)} /></Campo>
-        {t.moves.map((x) => <Fila key={x.id} a={`${hora(x.at)}, ${x.motivo}`} b={dinero(x.monto)} />)}</div>
+        {t.moves.map((x) => <Fila key={x.id} a={`${hora(x.at)}, ${x.motivo}`} b={x.monto ? dinero(x.monto) : ''} />)}</div>
     </Pantalla>
   );
   if (r.v === 'contar' && t) return (
@@ -58,7 +59,7 @@ export function CajaDelDia({ volver }: { volver: () => void }) {
   if (r.v === 'cuadre' && t) return (
     <Pantalla {...p} titulo={dif === 0 ? 'Cuadra exacto' : dif > 0 ? 'Sobra plata' : 'Falta plata'} volver={paso} volverT="Contar otra vez" pie={<Boton g onClick={async () => {
       await cerrarCaja(t.id, { cashSales: c.ventas, cashExpenses: c.gastos, expected: c.esperado, counted: contado, diff: dif, conteo: mano ? undefined : n });
-      toque.success(); avisar('Caja cerrada'); setN({}); setMano(0); inicio();
+      void anotar('caja', `Cerró la caja: ${dif ? `${dif > 0 ? 'sobraron' : 'faltaron'} ${dinero(Math.abs(dif))}` : 'cuadró'}`); toque.success(); avisar('Caja cerrada'); setN({}); setMano(0); inicio();
     }}>Cerrar caja</Boton>}>
       <div className="angosto">{dif !== 0 && <div className="van">Diferencia<Precio v={Math.abs(dif)} /></div>}<Fila a="Debía haber" b={dinero(c.esperado)} /><Fila a="Contaste" b={dinero(contado)} /></div>
     </Pantalla>
@@ -70,24 +71,24 @@ export function CajaDelDia({ volver }: { volver: () => void }) {
       <NuevoGasto abierta={gasto} cerrar={() => setGasto(false)} />
       <Hoja abierta={!!ver} tono="naranja" cerrar={() => setVer(null)} titulo={ver?.category} sub={ver ? `${dinero(ver.amount)}. ${hora(ver.createdAt)}${ver.note ? `. ${ver.note}` : ''}` : ''}>
         {ver?.thumb ? <img src={ver.thumb} alt="Factura" style={{ width: '100%' }} /> : <p>Sin foto de factura.</p>}
-        <p style={{ marginTop: '1rem' }}><Enlace onClick={async () => { const id = ver!.id; setVer(null); await cambiar('expenses', id, { deleted: 1 }); avisar('Gasto borrado', 'ok', { t: 'Deshacer', fn: () => void cambiar('expenses', id, { deleted: 0 }) }); }}>Borrar este gasto</Enlace></p>
+        <p style={{ marginTop: '1rem' }}><Enlace onClick={async () => { const id = ver!.id; if (!(await pedirPermiso(`Borrar el gasto de ${dinero(ver!.amount)}`))) return; void anotar('caja', `Borró un gasto de ${dinero(ver!.amount)}, ${ver!.category}`); setVer(null); await cambiar('expenses', id, { deleted: 1 }); avisar('Gasto borrado', 'ok', { t: 'Deshacer', fn: () => void cambiar('expenses', id, { deleted: 0 }) }); }}>Borrar este gasto</Enlace></p>
       </Hoja>
     </Pantalla>
   );
   const vieja = t && diaDe(t.openedAt, verNegocio().dayCutoffHour) !== dia;
   return (
-    <Pantalla {...p} titulo="La plata de hoy" volver={volver} volverT="Caja" pie={t ? undefined : <Boton g onClick={() => { setBase(sede.base); ir({ v: 'abrir' }); }}>Abrir caja</Boton>}>
+    <Pantalla {...p} titulo="La plata de hoy" volver={volver} volverT="Caja" ayuda="plata" pie={t ? undefined : <Boton g onClick={() => { setBase(sede.base); ir({ v: 'abrir' }); }}>Abrir caja</Boton>}>
       {vieja && <div className="ojo">Esta caja está abierta desde otro día. Ciérrala y abre una nueva.</div>}
       <div className="dos">
         <div><div className="van">{t ? 'En la caja debe haber' : 'Caja sin abrir. Se ha vendido en efectivo'}<Precio v={t ? c.esperado : c.ventas} /></div>
           {t && <><Fila a="Con lo que arrancó" b={dinero(c.base)} /><Fila a="Ventas en efectivo" b={dinero(c.ventas)} />{c.gastos > 0 && <Fila a="Gastos" b={dinero(-c.gastos)} />}{c.movimientos !== 0 && <Fila a="Entradas y salidas" b={dinero(c.movimientos)} />}</>}
           <Fila a="Por transferencia, aparte" b={dinero(c.transferencias)} /></div>
         <div>
-          <Renglon t="Anotar un gasto" onClick={() => setGasto(true)} />
+          <Renglon g="gasto" t="Anotar un gasto" onClick={() => setGasto(true)} />
           <Renglon t="Ver los gastos" hay={gastos.length} onClick={() => ir({ v: 'gastos' })} />
-          <Renglon t="Pagarle a alguien" onClick={() => setNomina(true)} />
-          {t && <Renglon t="Meter o sacar plata" onClick={() => { setV(0); setPor(''); ir({ v: 'mover' }); }} />}
-          {t && <Renglon t="Cerrar la caja" onClick={() => ir({ v: 'contar' })} />}
+          <Renglon t="Pagarle a alguien" onClick={async () => { if (await pedirPermiso('Pagarle a alguien')) setNomina(true); }} />
+          {t && <Renglon t="Meter o sacar plata" onClick={async () => { if (!(await pedirPermiso('Meter o sacar plata de la caja'))) return; setV(0); setPor(''); ir({ v: 'mover' }); }} />}
+          {t && <Renglon g="cerrar" t="Cerrar la caja" onClick={() => ir({ v: 'contar' })} />}
         </div>
       </div>
       <NuevoGasto abierta={gasto} cerrar={() => setGasto(false)} />

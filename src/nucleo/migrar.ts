@@ -95,6 +95,7 @@ export function normalizar(tabla: NombreTabla, r: Fila): any {
   if (tabla === 'orders') return pedido(r);
   if (tabla === 'config') return negocio(r);
   if (tabla === 'people') return persona(r);
+  if (tabla === 'registro') return r;
   if (tabla === 'turnos') return Array.isArray(r.moves) ? r : { ...r, moves: [] };
   if (tabla === 'expenses') return r.sede ? r : { ...r, sede: 'trailer' };
   return r;

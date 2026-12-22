@@ -159,7 +159,12 @@ async function recordarCliente(o: Pedido) {
   }));
 }
 
+/** La cocina le habla a la caja, o el domiciliario deja una nota. Queda en la historia del pedido. */
+export const anotarEnPedido = (id: string, detail: string, tipo: 'aviso' | 'nota' = 'nota') =>
+  mutar('orders', id, (o) => o && { ...o, updatedAt: Date.now(), log: [...o.log, suceso(tipo, Date.now(), detail)] });
+
 // ------------------------------------------------------------------ caja
+export const ENTREGO = 'Entregó lo de los domicilios';
 export const turnoAbierto = (ts: Turno[], sede: string) => ts.filter((t) => t.sede === sede && !t.closedAt && !t.deleted).sort((a, b) => b.openedAt - a.openedAt)[0];
 export const ultimoCierre = (ts: Turno[], sede: string) => ts.filter((t) => t.sede === sede && t.closedAt && !t.deleted).sort((a, b) => b.closedAt! - a.closedAt!)[0];
 

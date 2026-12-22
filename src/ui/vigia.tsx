@@ -1,13 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { resumenItems, saldo } from '../nucleo/cuentas';
+import { resumenItems } from '../nucleo/cuentas';
 import { useAjustes, useNegocio } from '../nucleo/datos';
-import { dinero } from '../nucleo/formato';
 import { useAhora, useEtiquetas, usePedidos } from '../nucleo/hooks';
 import { posponer } from '../nucleo/pedidos';
 import { avisarYa, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import type { Pedido, Puesto } from '../nucleo/tipos';
-import { verComanda } from './comanda';
 import { avisar } from './kit';
 
 /** Cada puesto oye solo lo que le toca hacer: la cocina, pedidos nuevos; la caja, lo listo y lo sin cobrar; domicilios, lo que ya puede llevar. */
@@ -25,6 +23,10 @@ export function Vigia({ puesto }: { puesto?: Puesto }) {
     for (const o of activos) {
       const p = prev.m.get(o.id);
       if (puesto === 'cocina' && !p && o.status === 'preparando') void avisarYa(`Pedido ${et(o)}`, resumenItems(o.items), o.id);
+      if (puesto === 'caja' && p) {
+        const nuevo = o.log.filter((e) => e.status === 'aviso' && !p.log.some((x) => x.status === 'aviso' && x.at === e.at)).pop();
+        if (nuevo) { sonar('pendiente'); toque.warn(); avisar(`${et(o)}: ${nuevo.detail}`, 'ojo', { t: 'Visto', fn: () => {} }); }
+      }
       if (p?.status !== 'preparando' || o.status !== 'listo') continue;
       const dom = o.channel === 'domicilio';
       if (puesto !== (dom ? 'domicilios' : 'caja')) continue;
@@ -38,7 +40,6 @@ export function Vigia({ puesto }: { puesto?: Puesto }) {
   useEffect(() => {
     if (!debe) return;
     sonar('pendiente');
-    if (!verComanda().items.length) avisar(`Falta cobrar el ${et(debe)}: ${dinero(saldo(debe))}`, 'ojo');
     void posponer(debe.id);
   }, [debe?.id]);
   return null;

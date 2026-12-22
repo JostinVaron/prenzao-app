@@ -26,6 +26,7 @@ function gana<T>(a: T, b: T, ha = '', hb = ''): T {
 
 export function fusionar<T extends Sinc>(tabla: NombreTabla, a: T | undefined, b: T): T {
   if (!a) return b;
+  if (tabla === 'registro') return canon(b) > canon(a) ? b : a; // nunca se edita
   if (tabla === 'orders') return fusionarPedido(a as never, b as never) as never;
   const out = { ...gana(a, b, a._hlc, b._hlc) };
   if (tabla === 'products') {

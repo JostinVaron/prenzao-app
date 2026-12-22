@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { LogoArmado } from '../marca/Logo';
-import { ajustar, guardar, guardarNegocio, uid, useNegocio, useTabla } from '../nucleo/datos';
+import { ajustar, anotar, guardar, guardarNegocio, uid, useNegocio, useTabla } from '../nucleo/datos';
 import { cuidarDatos, toque } from '../nucleo/plataforma';
 import { despertarAudio } from '../nucleo/sonido';
 import { motor, useSincro } from '../nucleo/sync/estado';
 import { Letra } from '../ui/dinero';
 import { avisar, Boton, Campo, Fichas, Grupo, Renglon } from '../ui/kit';
-import { personaNueva } from '../puestos/Negocio';
+import { personaNueva } from '../puestos/Personas';
 
 const Marco = ({ children, alto = 210 }: { children: React.ReactNode; alto?: number }) => <div className="inicio"><div className="arte"><LogoArmado alto={alto} /></div><div className="cont">{children}</div></div>;
 
@@ -17,7 +17,7 @@ export function Inicio() {
   if (paso === 'unir') return <Unir volver={() => setPaso('hola')} />;
   if (paso === 'crear') return (
     <Marco>
-      <h1>¿Cómo te llamas?</h1><p>Vas a ver la plata del negocio. A los demás los agregas después.</p>
+      <h1>¿Cómo te llamas?</h1><p>Quedas como dueño: ves la plata y decides quién más entra. Ahora vas a crear tu PIN.</p>
       <Campo t="Tu nombre"><input className="entrada" autoFocus autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>
       <Boton g ancho tono="naranja" disabled={!nombre.trim() || ocupado} onClick={async () => {
         setOcupado(true);
@@ -27,6 +27,7 @@ export function Inicio() {
         cuidarDatos();
         
         await ajustar({ onboarded: true, personId: p.id });
+        void anotar('persona', `Empezó Prenzao: ${p.name}, dueño`);
       }}>Seguir</Boton>
       <Boton ancho tono="suave" onClick={() => setPaso('hola')}>Volver</Boton>
     </Marco>

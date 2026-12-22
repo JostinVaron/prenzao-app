@@ -38,6 +38,8 @@ export interface Producto extends Sinc {
   price: number; // 0 = falta definir precio
   description: string;
   porConfirmar?: boolean; // la carta y el menú de noviembre no coinciden
+  receta?: string; // cómo se hace, en palabras de quien cocina
+  minutos?: number; // minutos en la plancha; la cocina avisa al cumplirse
   foto?: string;
   sort: number;
   active: boolean;
@@ -68,7 +70,7 @@ export interface Pago {
 }
 
 export interface Suceso {
-  status: Estado | 'pago' | 'nota' | 'cambio' | 'devolucion';
+  status: Estado | 'pago' | 'nota' | 'cambio' | 'devolucion' | 'aviso'; // aviso = la cocina le habla a la caja
   at: number;
   by?: string;
   detail?: string;
@@ -146,14 +148,30 @@ export interface Turno extends Sinc {
   note?: string;
 }
 
+/** Dueño: todo. Encargado: autoriza devoluciones, descuentos y cierres. Equipo: solo su puesto. */
+export type Rol = 'dueno' | 'encargado' | 'equipo';
 export interface Persona extends Sinc {
   name: string;
   owner: boolean; // ve Negocio
+  rol?: Rol;
+  puestos?: Puesto[]; // a cuáles entra; vacío = caja, cocina y domicilios
+  recHash?: string; // código de recuperación del dueño
   tono: number; // combinación de color de la paleta
   pinHash?: string; // «v2$sal$hash» (PBKDF2)
   dailyRate?: number;
   active: boolean;
   createdAt: number;
+}
+
+/** Lo delicado deja huella: quién, cuándo y qué. No se edita ni se borra. */
+export interface Registro extends Sinc {
+  at: number;
+  by?: string;
+  autorizo?: string;
+  sede?: string;
+  equipo?: string;
+  tipo: 'entrada' | 'autorizacion' | 'cancelacion' | 'devolucion' | 'descuento' | 'precio' | 'caja' | 'persona' | 'seguridad';
+  detalle: string;
 }
 
 export interface Cliente extends Sinc {
@@ -197,6 +215,9 @@ export interface Ajustes {
   fuerte: boolean; // timbre más alto
   letra: 0 | 1 | 2;
   onboarded: boolean;
+  bloqueoMin: number; // minutos sin uso para pedir PIN; 0 = nunca
+  liviano?: boolean; // sin animaciones, para equipos lentos
+  vistas?: string[]; // lecciones terminadas
 }
 
 export interface Tablas {
@@ -208,6 +229,7 @@ export interface Tablas {
   customers: Cliente;
   devices: Equipo;
   config: Negocio;
+  registro: Registro;
 }
 export type NombreTabla = keyof Tablas;
-export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config'];
+export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config', 'registro'];

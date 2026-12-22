@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { billetesProbables, cuentaCaja, estadoPago, etiquetas, saldo, totalDe } from '../src/nucleo/cuentas';
 import { canon, fusionar } from '../src/nucleo/fusion';
-import { CARTA, visibleEn } from '../src/nucleo/carta';
+import { CARTA, ingredientesDe, llano, visibleEn } from '../src/nucleo/carta';
+import { codigoCorrecto, codigoNuevo, hashCodigo, hashPin, pinCorrecto, puedeAutorizar, puestosDe, rolDe } from '../src/nucleo/datos';
 import { normalizar } from '../src/nucleo/migrar';
 import { encodeLinkOrder, leerWhatsApp } from '../src/nucleo/lector';
 import { diaDe, dinero, limpiar } from '../src/nucleo/formato';
-import type { Pago, Pedido, Producto, Turno } from '../src/nucleo/tipos';
+import type { Pago, Pedido, Persona, Producto, Turno } from '../src/nucleo/tipos';
 
 const base = (x: Partial<Pedido> = {}): Pedido => {
   const o: Pedido = {
@@ -143,4 +144,31 @@ it('formato', () => {
   expect(dinero(-900)).toBe('−$900');
   expect(limpiar('Hola 😋 ñandú')).toBe('Hola ñandú');
   expect(diaDe(new Date(2026, 11, 28, 2).getTime(), 4)).toBe('2026-12-27');
+});
+
+describe('quién entra y qué puede', () => {
+  const p = (x: Partial<Persona> = {}): Persona => ({ id: 'p', name: 'Ana', owner: false, tono: 0, active: true, createdAt: 1, ...x }) as Persona;
+  it('quien ya veía la plata queda como dueño; los demás no ven el negocio', () => {
+    expect(rolDe(p({ owner: true }))).toBe('dueno');
+    expect(puestosDe(p({ owner: true }))).toContain('negocio');
+    expect(puestosDe(p())).not.toContain('negocio');
+    expect(puestosDe(p({ puestos: ['cocina'] }))).toEqual(['cocina']);
+    expect([puedeAutorizar(p()), puedeAutorizar(p({ rol: 'encargado' }))]).toEqual([false, true]);
+  });
+  it('el PIN lleva sal: dos personas con el mismo PIN no se parecen', async () => {
+    const [a, b] = await Promise.all([hashPin('2580'), hashPin('2580')]);
+    expect(a).not.toBe(b);
+    expect(await pinCorrecto('2580', p({ pinHash: a }))).toBe(true);
+    expect(await pinCorrecto('2581', p({ pinHash: a }))).toBe(false);
+  });
+  it('el código de recuperación sirve en minúscula y sin guion', async () => {
+    const c = codigoNuevo(), q = p({ recHash: await hashCodigo(c) });
+    expect(await codigoCorrecto(c.toLowerCase().replace('-', ''), q)).toBe(true);
+    expect(await codigoCorrecto('AAAA-AAAA', q)).toBe(false);
+  });
+});
+
+describe('ingredientes', () => {
+  it('separa por comas y por «y», sin adjetivos', () => expect(ingredientesDe({ description: 'Jugoso pollo desmechado, piña en trozos, queso mozzarella y salsa de ajo.' })).toEqual(['Pollo desmechado', 'Piña en trozos', 'Queso mozzarella', 'Salsa de ajo']));
+  it('buscar no depende de tildes', () => expect(llano('Champiñón')).toBe('champinon'));
 });

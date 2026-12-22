@@ -12,7 +12,7 @@ Un solo código para tablet, celular y computador. Funciona sin internet y se si
 | Computador o televisor | La misma dirección en Chrome |
 
 Primer equipo: **Empezar aquí**. Los demás: **Conectar con otro equipo** y escanear el código de *Negocio, Ajustes, Equipos conectados*.
-Para aprender sin tocar la plata de verdad: **Practicar primero**.
+Para aprender: **Aprender a usarla**, en la pantalla de puestos. Cuatro lecciones señalan qué tocar, con pedidos inventados. En cada pantalla el **?** responde las dudas de ese momento.
 
 ## Puestos: cuatro apps en una
 
@@ -20,10 +20,10 @@ Al abrir se elige dónde se trabaja y el equipo lo recuerda. Tocar el logo vuelv
 
 | Puesto | Combinación oficial | En qué se centra |
 |---|---|---|
-| Caja | crema sobre naranja | Tomar el pedido paso a paso: qué pide, si está bien, para dónde va, cómo paga y cuánto devolver |
-| Cocina | crema sobre espresso | Un pedido a la vez, enorme. Los demás esperan al lado. También marca lo que se acabó |
-| Domicilios | espresso sobre dorado | Qué llevar, la siguiente dirección, cuánto cobrar y cuánto cambio cargar |
-| Negocio | naranja sobre crema | Ventas, carta, equipo y ajustes. Solo quien ve la plata |
+| Caja | crema sobre naranja | Toda la carta y la cuenta en una sola pantalla: categorías, buscador por nombre o ingrediente, pedidos en espera y cobro en dos toques |
+| Cocina | crema sobre espresso | Un pedido enorme, todos a la vez o por tandas. Tiempo que queda, qué está en la plancha, qué lleva cada plato, avisos a la caja y se acabó por ingrediente |
+| Domicilios | espresso sobre dorado | Qué llevar, la siguiente parada, ruta completa, mensajes listos, cuánto cambio cargar, no entregados y entrega de la plata |
+| Negocio | naranja sobre crema | Ventas, carta, equipo, registro y ajustes. Solo dueños |
 
 Regla de cada pantalla: **una pregunta arriba, una acción abajo**. Aparte hay una pantalla de turnos hacia el cliente.
 
@@ -44,9 +44,9 @@ git -C ../prenzao-marca lfs pull
 python3 herramientas/marca.py ../prenzao-marca
 ```
 
-- Las formas salen de los glifos (`herramientas/marca.py`): el botón es la **I** acostada, la comida descansa en el **guion**, la portada de Caja es la panza de la **D**, el PIN y la entrada a un puesto usan el hueco de la **O**, y el título, el logo y la acción nacen del borde con la unión de la **N**.
+- Las formas salen de los glifos (`herramientas/marca.py`): el botón es la **I** acostada, la comida descansa en el **guion**, el PIN y la entrada a un puesto usan el hueco de la **O**, y el título, el logo y la acción nacen del borde con la unión de la **N**.
 - Lo que se toca se prensa con el eje `PRNS` de Prenzao Prensa.
-- Íconos (`herramientas/prensados.py`): los panes del logo más letras de Prenzao Bold.
+- Los puestos no llevan ícono: manda la letra. Si Jostin los dibuja, van en `src/marca/iconos/` (ahí está la medida) y aparecen solos. Los signos (más, menos, volver) salen de los glifos con `herramientas/signos.py`.
 - Letra: Bold, Condensed, Precio y Prensa desde 24 px; Sans desde 18 px. Solo los colores de `color/paleta.json`.
 - El logo nunca se deforma: en las animaciones solo se mueven sus piezas.
 
@@ -60,9 +60,11 @@ Se generan con `herramientas/sonidos.py`. Cada uno avisa una cosa y solo suena e
 src/marca      logo, íconos y datos traídos de prenzao-marca
 src/nucleo     lógica sin pantallas: cuentas, fusión, migración, lector de WhatsApp, datos
 src/nucleo/sync  sincronización cifrada (AES-256-GCM) por rutas Nostr
-src/ui         piezas compartidas: pantalla, botones, cobro guiado, comanda, la prensa
+src/ui         piezas compartidas: pantalla, botones, cobro, comanda, la prensa
 src/puestos    Caja, Cocina, Domicilios y Negocio
-src/pantallas  entrada, quién está, turnos y pedido del cliente
+src/acceso     entrar con PIN, permisos y bloqueo
+src/ayuda      textos de ayuda y lecciones guiadas
+src/pantallas  primer arranque, turnos y pedido del cliente
 pruebas        cuentas, fusión y migración (vitest) y recorrido con dos equipos (recorrido.py)
 relay          servidor de enlace propio, opcional
 ```
@@ -77,9 +79,17 @@ npm run build      # tipos + pruebas + build
 
 ## Seguridad
 
-- PIN con PBKDF2 y sal por persona. Los PIN viejos se fortalecen solos al usarlos.
+- Se entra con nombre y PIN. Cada quien crea el suyo la primera vez; el dueño además recibe un código de recuperación.
+- **Dueño** hace todo. **Encargado** autoriza. **Equipo** trabaja en sus puestos y pide permiso ahí mismo para cancelar, devolver, descontar o mover plata.
+- Cinco errores y toca esperar, cada vez más. Sin uso, el equipo se bloquea (5, 10 o 30 minutos). La cocina no se bloquea mientras está en uso.
+- *Negocio, Registro* guarda quién entró, canceló, devolvió, descontó, cambió precios o cerró caja, y quién lo autorizó.
+- PIN con PBKDF2 y sal por persona. Los datos viajan cifrados. En el disco del equipo no van cifrados: los protege el bloqueo de pantalla de Android, así que debe estar activado.
 - Equipo perdido: *Negocio, Ajustes, Equipos conectados, Se perdió o robaron un equipo*. Cambia la llave y ese equipo deja de recibir datos.
 - Si la hora de un equipo está corrida, la app lo avisa.
+
+## Equipos lentos
+
+El *modo liviano* quita las animaciones y se activa solo con poca memoria o procesador (se cambia en *Ajustes, Este equipo*). Lo que no hace falta para vender se carga después.
 
 ## Dominio
 

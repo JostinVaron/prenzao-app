@@ -157,6 +157,13 @@ export function abrirMapa(address: string) {
   window.open(`https://www.google.com/maps/search/?api=1&query=${q}`, '_blank');
 }
 
+/** Varias paradas en un solo recorrido. */
+export function abrirRuta(ds: string[]) {
+  const l = ds.map((d) => encodeURIComponent(`${d}, Bogotá, Colombia`));
+  const fin = l.pop();
+  window.open(`https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${fin}${l.length ? `&waypoints=${l.join('%7C')}` : ''}`, '_blank');
+}
+
 export function llamar(phone: string) {
   window.open(`tel:${phone.replace(/\D/g, '')}`, '_self');
 }

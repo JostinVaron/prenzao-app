@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Logo } from '../marca/Logo';
-import { Prensado } from '../marca/Prensado';
+import { IconoPuesto, Signo } from '../marca/Signo';
 import { dinero, primerNombre } from '../nucleo/formato';
 import { toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
+import { BotonAyuda } from '../ayuda/BotonAyuda';
+import type { Tema } from '../ayuda/textos';
 import type { Persona } from '../nucleo/tipos';
 
 // ---------------- Atrás (Android y navegador) ----------------
@@ -36,16 +38,17 @@ export type Tono = 'naranja' | 'espresso' | 'dorado' | 'ajo';
 let aPuestos: () => void = () => {};
 export const alLogo = (fn: () => void) => { aPuestos = fn; };
 
-export function Pantalla({ tono, titulo, volver, volverT = 'Volver', pie, children, dir = '', sangre, extra, fondo, nombre }: {
-  tono: Tono; titulo: ReactNode; volver?: () => void; volverT?: string; pie?: ReactNode; children: ReactNode; dir?: '' | 'ade' | 'atr'; sangre?: boolean; extra?: ReactNode; fondo?: string; nombre?: string;
+export function Pantalla({ tono, titulo, volver, volverT = 'Volver', pie, children, dir = '', sangre, extra, fondo, nombre, ayuda }: {
+  tono: Tono; titulo: ReactNode; volver?: () => void; volverT?: string; pie?: ReactNode; children: ReactNode; dir?: '' | 'ade' | 'atr'; sangre?: boolean; extra?: ReactNode; fondo?: string; nombre?: string; ayuda?: Tema;
 }) {
   const m = useRef<HTMLElement>(null);
   useEffect(() => { m.current?.scrollTo(0, 0); }, [nombre]);
   return (
     <div className={`pz t-${tono} ${pie ? 'con-pie' : ''} ${sangre ? 'a-sangre' : ''} ${dir ? `entra-${dir}` : ''}`} style={fondo ? { ['--fondo' as string]: fondo } : undefined}>
       <header className="cab">
-        <div className="cab-t">{volver && <button type="button" className="volver" onClick={volver}><Prensado n="atras" t={26} />{volverT}</button>}<h1>{titulo}</h1></div>
-        {extra}
+        <div className="cab-t">{volver && <button type="button" className="volver" onClick={volver}><Signo n="atras" t={24} />{volverT}</button>}<h1>{titulo}</h1></div>
+        {extra && <div className="cab-x">{extra}</div>}
+        {ayuda && <BotonAyuda tema={ayuda} />}
         <button type="button" className="cab-l" aria-label="Prenzao. Cambiar de puesto" onClick={() => aPuestos()}><Logo alto={52} /></button>
       </header>
       <main className="medio" ref={m} key={nombre}>{children}</main>
@@ -76,25 +79,25 @@ export const Enlace = (p: ButtonHTMLAttributes<HTMLButtonElement>) => <button ty
 export const Precio = ({ v, llana }: { v: number; llana?: boolean }) => <span className={`precio ${llana || Math.abs(v) >= 1e6 ? 'llana' : ''}`}>{dinero(v)}</span>;
 
 /** Renglón que se toca: letra grande, una idea y nada más. */
-export function Renglon({ t, sub, hay, v, num, foto, onClick, children, marcado }: { t: ReactNode; sub?: ReactNode; hay?: number; v?: ReactNode; num?: string; foto?: ReactNode; onClick?: () => void; children?: ReactNode; marcado?: boolean }) {
-  const X = <>{foto}{num && <span className="num pr">{num}</span>}<span className="t">{num || foto ? <b>{t}</b> : <span className="pr">{t}</span>}{sub && <small>{sub}</small>}</span>{!!hay && <span className="hay pr">{hay}</span>}{v != null && <span className="v">{v}</span>}{marcado != null && <span className="marca-si"><Prensado n="listo" t={26} /></span>}</>;
-  if (children) return <div className="reng">{onClick ? <button type="button" className="crece" style={{ display: 'flex', alignItems: 'center', gap: '1.125rem' }} onClick={onClick}>{X}</button> : X}{children}</div>;
-  return onClick ? <button type="button" className="reng" aria-pressed={marcado} onClick={() => { toque.tap(); onClick(); }}>{X}</button> : <div className="reng">{X}</div>;
+export function Renglon({ t, sub, hay, v, num, foto, onClick, children, marcado, g }: { t: ReactNode; sub?: ReactNode; hay?: number; v?: ReactNode; num?: string; foto?: ReactNode; onClick?: () => void; children?: ReactNode; marcado?: boolean; g?: string }) {
+  const X = <>{foto}{num && <span className="num pr">{num}</span>}<span className="t">{num || foto ? <b>{t}</b> : <span className="pr">{t}</span>}{sub && <small>{sub}</small>}</span>{!!hay && <span className="hay pr">{hay}</span>}{v != null && <span className="v">{v}</span>}{marcado != null && <span className="marca-si"><Signo n="listo" /></span>}</>;
+  if (children) return <div className="reng" data-g={g}>{onClick ? <button type="button" className="crece" style={{ display: 'flex', alignItems: 'center', gap: '1.125rem' }} onClick={onClick}>{X}</button> : X}{children}</div>;
+  return onClick ? <button type="button" className="reng" data-g={g} aria-pressed={marcado} onClick={() => { toque.tap(); onClick(); }}>{X}</button> : <div className="reng">{X}</div>;
 }
 
 /** Opciones enormes, una encima de otra. */
 export const Capas = ({ children }: { children: ReactNode }) => <div className="capas">{children}</div>;
-export function Capa({ tono, nom, que, i, x, onClick }: { tono: Tono; nom: string; que?: ReactNode; i?: Parameters<typeof Prensado>[0]['n']; x: number; onClick: (e: React.MouseEvent) => void }) {
-  return <button type="button" className={`capa t-${tono}`} style={{ ['--x' as string]: `${x}%` }} onClick={(e) => { toque.tap(); onClick(e); }}>{i && <Prensado n={i} t={68} />}<span className="nom pr">{nom}</span>{que && <span className="que">{que}</span>}</button>;
+export function Capa({ tono, nom, que, i, x, onClick, g }: { tono: Tono; nom: string; que?: ReactNode; i?: string; x: number; g?: string; onClick: (e: React.MouseEvent) => void }) {
+  return <button type="button" className={`capa t-${tono}`} data-g={g} style={{ ['--x' as string]: `${x}%` }} onClick={(e) => { toque.tap(); onClick(e); }}><span className="capa-t">{i && <IconoPuesto n={i} />}<span className="nom pr">{nom}</span>{que && <span className="que">{que}</span>}</span></button>;
 }
 
 // ---------------- Hoja: también es una pantalla completa. Nada flota encima de nada ----------------
-export function Hoja({ abierta, cerrar, titulo, sub, children, pie, tono = 'ajo' }: { abierta: boolean; cerrar: () => void; titulo?: ReactNode; sub?: ReactNode; children: ReactNode; pie?: ReactNode; tono?: Tono }) {
+export function Hoja({ abierta, cerrar, titulo, sub, children, pie, tono = 'ajo', volverT }: { abierta: boolean; cerrar: () => void; titulo?: ReactNode; sub?: ReactNode; children: ReactNode; pie?: ReactNode; tono?: Tono; volverT?: string }) {
   useAtras(abierta, cerrar);
   if (!abierta) return null;
   return createPortal(
     <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 40 }}>
-      <Pantalla tono={tono} titulo={titulo} volver={cerrar} pie={pie} dir="ade"><div className="angosto">{sub && <p className="apunte">{sub}</p>}{children}</div></Pantalla>
+      <Pantalla tono={tono} titulo={titulo} volver={cerrar} volverT={volverT} pie={pie} dir="ade"><div className="angosto">{sub && <p className="apunte">{sub}</p>}{children}</div></Pantalla>
     </div>,
     document.body,
   );
@@ -115,9 +118,9 @@ export function Fichas<T extends string>({ valor, opciones, poner }: { valor?: T
 export function Contador({ valor, poner, min = 0, max = 99, nombre = '' }: { valor: number; poner: (n: number) => void; min?: number; max?: number; nombre?: string }) {
   return (
     <div className="contador">
-      <button type="button" aria-label={`Quitar uno ${nombre}`} disabled={valor <= min} onClick={() => { toque.tap(); poner(valor - 1); }}><Prensado n="menos" t={24} /></button>
+      <button type="button" aria-label={`Quitar uno ${nombre}`} disabled={valor <= min} onClick={() => { toque.tap(); poner(valor - 1); }}><Signo n="menos" t={22} /></button>
       <output>{valor}</output>
-      <button type="button" aria-label={`Agregar uno ${nombre}`} disabled={valor >= max} onClick={() => { toque.tap(); poner(valor + 1); }}><Prensado n="mas" t={24} /></button>
+      <button type="button" aria-label={`Agregar uno ${nombre}`} disabled={valor >= max} onClick={() => { toque.tap(); poner(valor + 1); }}><Signo n="mas" t={22} /></button>
     </div>
   );
 }
@@ -148,26 +151,29 @@ export function Teclado({ v, poner }: { v: number; poner: (n: number) => void })
     </div>
   );
 }
-export function Pin({ titulo, sub, revisar, listo, cancelar }: { titulo: string; sub?: string; revisar?: (p: string) => Promise<boolean>; listo: (p: string) => void; cancelar: () => void }) {
+export function Pin({ titulo, sub, revisar, listo, cancelar, espera, volverT = 'Volver' }: { titulo: string; sub?: string; revisar?: (p: string) => Promise<boolean>; listo: (p: string) => void; cancelar?: () => void; espera?: () => number; volverT?: string }) {
   const [p, setP] = useState('');
   const [mal, setMal] = useState(false);
+  const [falta, setFalta] = useState(espera?.() ?? 0); // tras 5 errores toca esperar
+  useEffect(() => { if (!falta) return; const t = setInterval(() => setFalta(espera?.() ?? 0), 1000); return () => clearInterval(t); }, [falta > 0]);
   const poner = async (d: string) => {
+    if (falta || mal || p.length >= 4) return;
     toque.tap();
     const n = (p + d).slice(0, 4);
     setP(n);
     if (n.length < 4) return;
     if (revisar && !(await revisar(n))) {
       toque.warn(); sonar('no'); setMal(true);
-      setTimeout(() => { setMal(false); setP(''); }, 700);
+      setTimeout(() => { setMal(false); setP(''); setFalta(espera?.() ?? 0); }, 450);
     } else { listo(n); setP(''); }
   };
   return (
     <div className="pin">
-      <h3>{titulo}</h3>{sub && <p>{mal ? 'Ese PIN no es. Intenta otra vez.' : sub}</p>}
+      <h3>{titulo}</h3><p aria-live="polite">{falta ? `Demasiados intentos. Espera ${falta > 90 ? `${Math.ceil(falta / 60)} min` : `${falta} s`}.` : mal ? 'Ese PIN no es. Intenta otra vez.' : sub}</p>
       <div className={`pin-puntos ${mal ? 'mal' : ''}`} aria-label={`${p.length} de 4`}>{[0, 1, 2, 3].map((i) => <i key={i} className={p.length > i ? 'on' : ''} />)}</div>
       <div className="teclado">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button type="button" key={d} onClick={() => void poner(d)}>{d}</button>)}
-        <button type="button" className="txt" onClick={cancelar}>Volver</button>
+        {cancelar ? <button type="button" className="txt" onClick={cancelar}>{volverT}</button> : <span />}
         <button type="button" onClick={() => void poner('0')}>0</button>
         <button type="button" className="txt" onClick={() => setP(p.slice(0, -1))}>Borrar</button>
       </div>

@@ -1,0 +1,109 @@
+// Ayuda de cada pantalla y lecciones guiadas. En palabras de todos los días.
+export type Tema = 'puestos' | 'caja' | 'cuenta' | 'cobrar' | 'plata' | 'cocina' | 'domicilios' | 'negocio' | 'whatsapp' | 'entregar';
+export type Leccion = 'caja' | 'cocina' | 'domicilios' | 'plata';
+
+export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string, string][] }> = {
+  puestos: { titulo: 'Los puestos', l: [
+    ['¿Cuál escojo?', 'El trabajo que vas a hacer ahora. El equipo se acuerda y la próxima vez abre ahí.'],
+    ['¿Cómo cambio de puesto?', 'Toca el logo de Prenzao, arriba a la derecha, en cualquier pantalla.'],
+    ['¿Y si llega otra persona?', 'Toca tu nombre, arriba, y que entre con el suyo. Así queda claro quién hizo cada cosa.'],
+  ] },
+  caja: { titulo: 'Tomar un pedido', leccion: 'caja', l: [
+    ['¿Cómo agrego algo?', 'Tócalo. Cada toque suma uno. El menos quita uno.'],
+    ['¿Cómo lo encuentro rápido?', 'Escribe en Buscar: sirve el nombre o un ingrediente, como «tocineta». O toca una categoría.'],
+    ['¿Sin cebolla, con combo?', 'En la cuenta, toca el nombre del plato.'],
+    ['Llegó otro cliente y este no se decide', 'Toca Dejar en espera. Después lo retomas arriba.'],
+    ['Un plato sale gris', 'Se acabó hoy. Mañana vuelve solo.'],
+  ] },
+  cuenta: { titulo: 'La cuenta', leccion: 'caja', l: [
+    ['¿Cómo cambio un plato?', 'Toca su nombre: ahí quitas ingredientes, agregas combo o escribes una nota.'],
+    ['¿Para dónde va?', 'Toca Aquí, Llevar o Domicilio. El domicilio te pide la dirección.'],
+    ['¿Me equivoqué?', 'Borrar todo se puede deshacer.'],
+  ] },
+  cobrar: { titulo: 'Cobrar', leccion: 'caja', l: [
+    ['En efectivo', 'Toca el billete que te dan. Abajo sale cuánto devolver.'],
+    ['Por transferencia', 'Toca la cuenta, mira en tu celular que la plata llegó y confirma. Si no ha llegado, queda por cobrar y la app te lo recuerda.'],
+    ['Paga una parte y una parte', 'Toca Las dos y escribe cuánto da en efectivo.'],
+  ] },
+  entregar: { titulo: 'Entregar', l: [['¿Cuándo toco Entregado?', 'Cuando el cliente ya lo tiene en la mano.'], ['¿Lo marqué por error?', 'Toca Deshacer en el aviso de abajo.']] },
+  whatsapp: { titulo: 'Pedidos de WhatsApp', l: [['¿Cómo lo traigo?', 'En WhatsApp mantén oprimido el mensaje, toca Copiar, vuelve aquí y toca Pegar.'], ['¿Lee todo bien?', 'Marca con «¿Es este?» lo que no vio claro. Compáralo con el mensaje antes de seguir.']] },
+  plata: { titulo: 'La plata de hoy', leccion: 'plata', l: [
+    ['¿Para qué abrir la caja?', 'Para que la app sepa con cuánto empezaste y al final diga si cuadra.'],
+    ['Compré algo con plata de la caja', 'Toca Anotar un gasto. Si no lo anotas, al cerrar va a faltar.'],
+    ['¿Y al terminar?', 'Toca Cerrar la caja y cuenta billete por billete.'],
+  ] },
+  cocina: { titulo: 'La cocina', leccion: 'cocina', l: [
+    ['Entró un pedido y no para de sonar', 'Toca la pantalla en cualquier parte: así sabe que ya lo viste.'],
+    ['¿Qué pasa si toco un plato?', 'La primera vez queda en la plancha y empieza a contar. La segunda, queda hecho.'],
+    ['¿Qué lleva este plato?', 'Toca «Qué lleva» al lado del plato.'],
+    ['Hay muchos pedidos', 'Toca Tandas: junta los platos iguales para hacerlos de una vez.'],
+    ['Se acabó un ingrediente', 'Toca Se acabó. La caja deja de vender todo lo que lo lleva.'],
+    ['Le di Listo sin querer', 'Toca Deshacer, o búscalo en Ya salieron.'],
+  ] },
+  domicilios: { titulo: 'Los domicilios', leccion: 'domicilios', l: [
+    ['¿Cómo salgo?', 'Marca los que llevas y toca Salir. Mira cuánto cambio cargar.'],
+    ['¿Cómo escojo el orden?', 'Toca en «Después siguen» el que quieras llevar primero. Con varias paradas puedes abrir la ruta completa en el mapa.'],
+    ['No me abren', 'Toca No lo pude entregar. Queda anotado y vuelve a la lista.'],
+    ['¿Y la plata que recibí?', 'Al volver toca Entregar en caja y dásela a quien esté cobrando.'],
+  ] },
+  negocio: { titulo: 'El negocio', l: [
+    ['¿Quién entra aquí?', 'Solo los dueños.'],
+    ['¿Dónde veo quién hizo qué?', 'En Registro: entradas, devoluciones, descuentos y permisos.'],
+    ['Se perdió un celular', 'Ajustes, Equipos conectados, «Se perdió o robaron un equipo».'],
+  ] },
+};
+
+/** en: qué se señala · toca: hay que tocarlo de verdad · hasta: se avanza cuando aparezca eso */
+export interface Paso { en?: string; t: string; d?: string; toca?: boolean; hasta?: string; soloCel?: boolean }
+export const LECCIONES: Record<Leccion, { nombre: string; que: string; pasos: Paso[] }> = {
+  caja: { nombre: 'Tomar y cobrar un pedido', que: 'Dos minutos', pasos: [
+    { t: 'Vamos a vender algo', d: 'Es una práctica: los pedidos son inventados y nada toca tu plata de verdad.' },
+    { en: '[data-g=cats]', t: 'Aquí están las categorías', d: 'Toca una y la carta baja hasta ahí.' },
+    { en: '[data-g=plato]', t: 'Toca este plato', d: 'Cada toque agrega uno.', toca: true },
+    { en: '[data-g=buscar]', t: 'Si no lo ves, búscalo', d: 'Escribe parte del nombre o un ingrediente.' },
+    { en: '[data-g=ver-cuenta]', t: 'Mira la cuenta', toca: true, soloCel: true },
+    { en: '[data-g=renglon]', t: 'Toca el nombre del plato', d: 'Para quitarle o ponerle algo.', toca: true, hasta: '[aria-modal]' },
+    { en: '[aria-modal] .fichas', t: 'Escoge un cambio', d: 'Por ejemplo, sin tomate.', toca: true },
+    { en: '[aria-modal] .pie .btn', t: 'Guárdalo', toca: true },
+    { en: '[data-g=canal]', t: '¿Para dónde va?', d: 'Comer aquí, llevar o domicilio. Déjalo como está.' },
+    { en: '[data-g=cobrar]', t: 'Ahora cobra', toca: true, hasta: '[data-g=metodo]' },
+    { en: '[data-g=metodo]', t: 'Primero, cómo paga', d: 'Déjalo en efectivo.' },
+    { en: '[data-g=billete]', t: 'Toca el billete que te dan', toca: true },
+    { en: '.cuenta-pie', t: 'Aquí dice cuánto devolver' },
+    { en: '[data-g=confirmar]', t: 'Confirma', toca: true, hasta: '.hecho' },
+    { en: '.hecho .sand', t: 'Ese es el número del pedido', d: 'Díselo al cliente. Ya está sonando en la cocina.' },
+  ] },
+  cocina: { nombre: 'Sacar un pedido', que: 'Un minuto', pasos: [
+    { t: 'Esta es la cocina', d: 'Un pedido a la vez, bien grande.' },
+    { en: '.foco-cab', t: 'Cuál es y cuánto tiempo queda', d: 'Si se pasa, cambia de color y avisa.' },
+    { en: '[data-g=cosa]', t: 'Toca el plato cuando lo pongas', d: 'Queda «en la plancha» y empieza a contar.', toca: true },
+    { en: '[data-g=cosa]', t: 'Tócalo otra vez cuando esté hecho', toca: true },
+    { en: '[data-g=lleva]', t: 'Si no recuerdas qué lleva', d: 'Aquí salen los ingredientes.' },
+    { en: '[data-g=vistas]', t: 'Con muchos pedidos', d: 'Todos los muestra a la vez. Tandas junta los platos iguales.' },
+    { en: '[data-g=avisar]', t: 'Habla con la caja sin gritar', d: 'Un toque y le llega el mensaje.' },
+    { en: '[data-g=acabo]', t: 'Si se acaba un ingrediente', d: 'La caja deja de vender lo que lo lleva.' },
+    { en: '[data-g=listo]', t: 'Todo hecho: toca Listo', toca: true },
+    { t: 'La caja ya lo sabe', d: 'Si fue sin querer, toca Deshacer.' },
+  ] },
+  domicilios: { nombre: 'Llevar un domicilio', que: 'Un minuto', pasos: [
+    { t: 'Esta es la ruta', d: 'Siempre ves la siguiente parada.' },
+    { en: '.dir', t: 'A dónde vas' },
+    { en: '[data-g=acciones]', t: 'Mapa, llamada y mensajes', d: 'Los mensajes ya vienen escritos.' },
+    { en: '.cuenta-pie', t: 'Cuánto cobras' },
+    { en: '[data-g=llegue]', t: 'Al llegar, toca aquí', toca: true, hasta: '[data-g=metodo]' },
+    { en: '[data-g=billete]', t: 'Toca el billete que te dan', toca: true },
+    { en: '[data-g=confirmar]', t: 'Confirma', toca: true },
+    { t: 'Entregado y cobrado', d: 'Al volver, entrega la plata en la caja.' },
+  ] },
+  plata: { nombre: 'Cuadrar la caja', que: 'Un minuto', pasos: [
+    { t: 'La plata del día', d: 'Cuánto debe haber en la caja en este momento.' },
+    { en: '[data-g=menu]', t: 'Toca Menú', d: 'Ahí está todo lo demás de la caja.', toca: true },
+    { en: '[data-g=plata]', t: 'Entra a La plata de hoy', toca: true },
+    { en: '.van', t: 'Esto debe haber', d: 'Con lo que arrancó, más lo vendido, menos los gastos.' },
+    { en: '[data-g=gasto]', t: 'Si compras algo, anótalo aquí' },
+    { en: '[data-g=cerrar]', t: 'Al final del día, cierra', toca: true },
+    { en: '.medio .reng', t: 'Cuenta cada billete', d: 'La app suma sola.' },
+    { en: '.pie .btn', t: 'Toca Ya conté', toca: true },
+    { en: '.cab h1', t: 'Te dice si cuadra', d: 'Ya sabes cerrar la caja.' },
+  ] },
+};

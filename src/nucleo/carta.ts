@@ -1,14 +1,14 @@
 import MENU from '../marca/menu.json';
 import type { Producto } from './tipos';
 
-export const CATEGORIAS: { id: string; nombre: string; uno: string; cocina: boolean }[] = [
+export const CATEGORIAS: { id: string; nombre: string; corto?: string; uno: string; cocina: boolean }[] = [
   { id: 'prenzados', nombre: 'Prenzados', uno: 'Prenzado', cocina: true },
   { id: 'hamburguesas', nombre: 'Hamburguesas', uno: 'Hamburguesa', cocina: true },
   { id: 'hotdogs', nombre: 'Hot dogs', uno: 'Hot dog', cocina: true },
   { id: 'salchipapas', nombre: 'Salchipapas', uno: 'Salchipapa', cocina: true },
   { id: 'patacones', nombre: 'Patacones', uno: 'Patacón', cocina: true },
   { id: 'mazorcada', nombre: 'Mazorcada', uno: '', cocina: true },
-  { id: 'combos-y-adicionales', nombre: 'Combos y adicionales', uno: '', cocina: true },
+  { id: 'combos-y-adicionales', nombre: 'Combos y adicionales', corto: 'Extras', uno: '', cocina: true },
   { id: 'bebidas', nombre: 'Bebidas', uno: '', cocina: false },
 ];
 export const EXTRAS = 'combos-y-adicionales';
@@ -50,3 +50,7 @@ export function ordenarCarta(ps: Producto[]) {
   const o = new Map(CATEGORIAS.map((c, i) => [c.id, i]));
   return [...ps].sort((a, b) => (o.get(a.category) ?? 99) - (o.get(b.category) ?? 99) || a.sort - b.sort);
 }
+
+/** Ingredientes sueltos de un plato, tal como están en el menú: «Pollo, Tomate, Salsa de ajo.» → 3 */
+export const ingredientesDe = (p: Pick<Producto, 'description'>) => p.description.replace(/\.\s*$/, '').split(/,| y (?=[a-záéíóú])/i).map((x) => x.trim().replace(/^(deliciosa|delicioso|jugosa|jugoso)\s+/i, '')).filter((x) => x.length > 2 && x.length < 44).map((x) => x[0].toUpperCase() + x.slice(1));
+export const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

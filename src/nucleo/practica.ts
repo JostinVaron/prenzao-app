@@ -21,7 +21,7 @@ export async function sembrarPractica() {
   const abre = Math.max(inicioDelDia(dia) + 60000, ahora - 5.2 * 3600000);
   const venden = CARTA.filter((p) => p.price > 0 && p.category !== 'combos-y-adicionales');
   const gente: Persona[] = [
-    { id: 'p1', name: 'Dueña (práctica)', owner: true, tono: 0, active: true, createdAt: 1 },
+    { id: 'p1', name: 'Dueña (práctica)', owner: true, rol: 'dueno', tono: 0, active: true, createdAt: 1 },
     { id: 'p2', name: 'Cocina (práctica)', owner: false, tono: 1, dailyRate: 60000, active: true, createdAt: 2 },
     { id: 'p3', name: 'Caja (práctica)', owner: false, tono: 2, dailyRate: 60000, active: true, createdAt: 3 },
   ];
@@ -70,5 +70,5 @@ export async function sembrarPractica() {
   mem.expenses.poner(gastos);
   mem.turnos.poner(turnos);
   mem.config.poner([negocio]);
-  await ajustar({ onboarded: true, sede: 'tunal', personId: 'p1' });
+  await ajustar({ onboarded: true, sede: 'tunal', personId: 'p1', bloqueoMin: 0 });
 }
