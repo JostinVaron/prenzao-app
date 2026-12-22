@@ -4,7 +4,8 @@
 export type Canal = 'aqui' | 'llevar' | 'domicilio';
 export type Estado = 'preparando' | 'listo' | 'enviado' | 'entregado' | 'cancelado';
 export type Metodo = 'efectivo' | 'transferencia';
-export type Vista = 'vender' | 'cocina' | 'entregar' | 'caja' | 'negocio' | 'turnos';
+/** Puestos de trabajo: cada uno es una app enfocada en una sola tarea. */
+export type Puesto = 'caja' | 'cocina' | 'domicilios' | 'negocio' | 'turnos';
 
 export interface Sinc {
   id: string;
@@ -149,7 +150,7 @@ export interface Persona extends Sinc {
   name: string;
   owner: boolean; // ve Negocio
   tono: number; // combinación de color de la paleta
-  pinHash?: string;
+  pinHash?: string; // «v2$sal$hash» (PBKDF2)
   dailyRate?: number;
   active: boolean;
   createdAt: number;
@@ -169,7 +170,7 @@ export interface Equipo extends Sinc {
   platform: string;
   personId?: string;
   sede?: string;
-  vista?: Vista;
+  puesto?: Puesto;
   lastSeen: number;
 }
 
@@ -190,10 +191,10 @@ export interface Ajustes {
   deviceId: string;
   deviceName: string;
   sede?: string;
-  vista: Vista;
+  puesto?: Puesto; // con cuál abre; vacío = pregunta
   personId?: string;
   soundOn: boolean;
-  voiceOn: boolean;
+  fuerte: boolean; // timbre más alto
   letra: 0 | 1 | 2;
   onboarded: boolean;
 }

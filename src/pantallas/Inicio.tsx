@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icono } from '../marca/Iconos';
 import { LogoArmado } from '../marca/Logo';
-import { ajustar, guardar, guardarNegocio, uid, useAjustes, useNegocio, useTabla } from '../nucleo/datos';
+import { ajustar, guardar, guardarNegocio, uid, useNegocio, useTabla } from '../nucleo/datos';
 import { cuidarDatos, toque } from '../nucleo/plataforma';
-import { despertarAudio, sfx } from '../nucleo/sonido';
+import { despertarAudio } from '../nucleo/sonido';
 import { motor, useSincro } from '../nucleo/sync/estado';
-import type { Vista } from '../nucleo/tipos';
 import { Letra } from '../ui/dinero';
-import { avisar, Boton, Campo, Fichas, Grupo } from '../ui/kit';
-import { personaNueva, VISTAS } from './Negocio';
+import { avisar, Boton, Campo, Fichas, Grupo, Renglon } from '../ui/kit';
+import { personaNueva } from '../puestos/Negocio';
 
-const Marco = ({ children, alto = 170 }: { children: React.ReactNode; alto?: number }) => <div className="inicio"><div className="arte"><LogoArmado alto={alto} /></div><div className="cont">{children}</div></div>;
+const Marco = ({ children, alto = 210 }: { children: React.ReactNode; alto?: number }) => <div className="inicio"><div className="arte"><LogoArmado alto={alto} /></div><div className="cont">{children}</div></div>;
 
 export function Inicio() {
   const [paso, setPaso] = useState<'hola' | 'crear' | 'unir'>('hola');
@@ -18,16 +16,16 @@ export function Inicio() {
   const [ocupado, setOcupado] = useState(false);
   if (paso === 'unir') return <Unir volver={() => setPaso('hola')} />;
   if (paso === 'crear') return (
-    <Marco alto={110}>
+    <Marco>
       <h1>¿Cómo te llamas?</h1><p>Vas a ver la plata del negocio. A los demás los agregas después.</p>
       <Campo t="Tu nombre"><input className="entrada" autoFocus autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} /></Campo>
-      <Boton tam="g" ancho tono="naranja" disabled={!nombre.trim() || ocupado} onClick={async () => {
+      <Boton g ancho tono="naranja" disabled={!nombre.trim() || ocupado} onClick={async () => {
         setOcupado(true);
         const p = await guardar('people', { ...personaNueva(0, true), id: uid(), name: nombre.trim() });
         await guardarNegocio({});
         await (await motor()).crear('Prenzao');
         cuidarDatos();
-        sfx.done();
+        
         await ajustar({ onboarded: true, personId: p.id });
       }}>Seguir</Boton>
       <Boton ancho tono="suave" onClick={() => setPaso('hola')}>Volver</Boton>
@@ -37,9 +35,9 @@ export function Inicio() {
     <Marco>
       <h1>Todo el negocio, bien prenzao</h1>
       <p>Pedidos, cocina, domicilios y caja del tráiler y de El Tunal. Funciona aunque se vaya el internet.</p>
-      <button type="button" className="opcion" onClick={() => { despertarAudio(); toque.tap(); setPaso('crear'); }}><Icono n="vender" t={40} /><span><b>Empezar aquí</b><small>Si es el primer equipo</small></span></button>
-      <button type="button" className="opcion" onClick={() => { despertarAudio(); toque.tap(); setPaso('unir'); }}><Icono n="qr" t={40} /><span><b>Conectar con otro equipo</b><small>Si ya hay uno con Prenzao</small></span></button>
-      <button type="button" className="opcion" onClick={() => { localStorage.setItem('pz.practica', '1'); location.reload(); }}><Icono n="cocina" t={40} /><span><b>Practicar primero</b><small>Con pedidos inventados</small></span></button>
+      <Renglon t="Empezar aquí" sub="Si es el primer equipo" onClick={() => { despertarAudio(); toque.tap(); setPaso('crear'); }} />
+      <Renglon t="Conectar con otro equipo" sub="Si ya hay uno con Prenzao" onClick={() => { despertarAudio(); toque.tap(); setPaso('unir'); }} />
+      <Renglon t="Practicar primero" sub="Con pedidos inventados" onClick={() => { localStorage.setItem('pz.practica', '1'); location.reload(); }} />
     </Marco>
   );
 }
@@ -47,16 +45,13 @@ export function Inicio() {
 /** ¿Dónde está este equipo y para qué se usa? Se pregunta una vez. */
 export function DondeEsta() {
   const n = useNegocio();
-  const a = useAjustes();
-  const [sede, setSede] = useState(a.sede ?? '');
-  const [vista, setVista] = useState<Vista>(a.vista);
+  const [sede, setSede] = useState('');
   return (
-    <Marco alto={90}>
+    <Marco>
       <h1>¿Dónde está este equipo?</h1>
-      {n.sedes.map((s) => <button type="button" className="opcion" key={s.id} aria-pressed={sede === s.id} onClick={() => { toque.tap(); setSede(s.id); }}><Icono n={s.id === 'trailer' ? 'trailer' : 'local'} t={40} /><span><b>{s.nombre}</b><small>{s.direccion}</small></span></button>)}
-      <Grupo t="¿Con qué pantalla abre?" ayuda="Después puedes cambiar de pantalla con un toque."><Fichas<Vista> valor={vista} opciones={VISTAS} poner={setVista} /></Grupo>
-      <Grupo t="Tamaño de la letra"><Letra /></Grupo>
-      <Boton tam="g" ancho tono="naranja" disabled={!sede} onClick={() => void ajustar({ sede, vista })}>Listo</Boton>
+      <Grupo t="Sede"><Fichas valor={sede} opciones={n.sedes.map((s) => ({ v: s.id, t: s.nombre }))} poner={setSede} /></Grupo>
+      <Grupo t="¿Lees bien esta letra?"><Letra /></Grupo>
+      <Boton g ancho tono="naranja" disabled={!sede} onClick={() => void ajustar({ sede })}>{sede ? 'Seguir' : 'Elige la sede'}</Boton>
     </Marco>
   );
 }
@@ -88,7 +83,7 @@ function Unir({ volver }: { volver: () => void }) {
     const { parsePairCode } = await import('../nucleo/sync/cifrado');
     const p = parsePairCode(c);
     if (!p) return false;
-    toque.success(); sfx.done();
+    toque.success(); 
     setUniendo(true);
     cuidarDatos();
     await (await motor()).unirse(p.secret, p.relays, p.name);
@@ -117,17 +112,17 @@ function Unir({ volver }: { volver: () => void }) {
   }, [uniendo]);
   const listo = gente.length > 0 && st.listo;
   if (uniendo) return (
-    <Marco alto={110}>
+    <Marco>
       <h1>{listo ? 'Conectado' : 'Trayendo el negocio'}</h1>
       <p aria-live="polite">{st.recibidos} datos recibidos por {st.rutas.filter((x) => x.ok).length} rutas.</p>
-      {st.listo && !gente.length && <div className="nota-ojo">Aún no llega nada. Deja el otro equipo prendido, con internet y con el código en pantalla.</div>}
-      <Boton tam="g" ancho tono="naranja" disabled={!listo} onClick={() => void ajustar({ onboarded: true, personId: undefined })}>Seguir</Boton>
+      {st.listo && !gente.length && <div className="ojo">Aún no llega nada. Deja el otro equipo prendido, con internet y con el código en pantalla.</div>}
+      <Boton g ancho tono="naranja" disabled={!listo} onClick={() => void ajustar({ onboarded: true, personId: undefined })}>Seguir</Boton>
     </Marco>
   );
   return (
-    <Marco alto={80}>
-      <h1>Escanea el código</h1><p>En el otro equipo: Negocio, Ajustes, Conectar otro equipo.</p>
-      {sinCamara ? <div className="nota-ojo">No se pudo abrir la cámara. Pega el código que te enviaron.</div> : <div className="camara"><video ref={video} playsInline muted /></div>}
+    <Marco alto={150}>
+      <h1>Escanea el código</h1><p>En el otro equipo: Negocio, Ajustes, Equipos conectados.</p>
+      {sinCamara ? <div className="ojo">No se pudo abrir la cámara. Pega el código que te enviaron.</div> : <div className="camara"><video ref={video} playsInline muted /></div>}
       <Campo t="O pega el código escrito"><input className="entrada" autoComplete="off" value={codigo} onChange={(e) => setCodigo(e.target.value)} /></Campo>
       <Boton ancho disabled={!codigo.trim()} onClick={async () => { if (!(await probar(codigo))) avisar('Ese código no sirve. Pide uno nuevo', 'ojo'); }}>Conectar</Boton>
       <Boton ancho tono="suave" onClick={volver}>Volver</Boton>

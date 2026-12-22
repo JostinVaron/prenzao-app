@@ -16,6 +16,8 @@ export interface Comanda {
   pagaCon?: Pedido['pagaCon'];
   source?: Pedido['source'];
   editando?: string;
+  dudas?: string[]; // renglones que el lector de WhatsApp no vio claros
+  faltan?: string[]; // lo que pidió y hoy no se vende
 }
 const vacia = (channel: Canal = 'aqui'): Comanda => ({ channel, items: [], name: '', phone: '', address: '', urgent: false, fee: null, descuento: 0, note: '' });
 const LLAVE = PRACTICA ? 'pz.comanda.practica' : 'pz.comanda';
@@ -34,7 +36,7 @@ export function ponerComanda(x: Partial<Comanda>) {
 }
 export const useComanda = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => c);
 export const verComanda = () => c;
-export const limpiarComanda = () => ponerComanda({ ...vacia(c.channel === 'domicilio' ? 'aqui' : c.channel), pagaCon: undefined, source: undefined, editando: undefined });
+export const limpiarComanda = () => ponerComanda({ ...vacia(c.channel === 'domicilio' ? 'aqui' : c.channel), pagaCon: undefined, source: undefined, editando: undefined, dudas: undefined, faltan: undefined });
 
 export const domicilioDe = (x: Comanda) => (x.channel === 'domicilio' ? x.fee ?? verSede().domicilio : 0);
 export const totalComanda = (x: Comanda) => totalDe(x.items, domicilioDe(x), x.descuento);
@@ -53,6 +55,7 @@ export const aBorrador = (x: Comanda): Borrador => ({
 });
 export function editarEnComanda(o: Pedido) {
   ponerComanda({
+    dudas: undefined, faltan: undefined, source: o.source,
     editando: o.id, channel: o.channel, items: o.items, name: o.customer?.name ?? '', phone: o.customer?.phone ?? '', address: o.customer?.address ?? '', urgent: !!o.customer?.urgent,
     fee: o.deliveryFee, descuento: o.descuento ?? 0, note: o.note ?? '', pagaCon: o.pagaCon,
   });

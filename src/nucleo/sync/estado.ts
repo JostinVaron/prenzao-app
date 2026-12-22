@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { db, PRACTICA, sinDisco } from '../datos';
 
-export interface EstadoSincro { vinculado: boolean; rutas: { url: string; ok: boolean }[]; pendientes: number; ultimo?: number; listo: boolean; recibidos: number }
+export interface EstadoSincro { vinculado: boolean; rutas: { url: string; ok: boolean }[]; pendientes: number; ultimo?: number; listo: boolean; recibidos: number; relojMalo?: boolean }
 let e: EstadoSincro = { vinculado: false, rutas: [], pendientes: 0, listo: false, recibidos: 0 };
 const oy = new Set<() => void>();
 export function publicar(c: Partial<EstadoSincro>) {

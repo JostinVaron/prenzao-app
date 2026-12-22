@@ -3,7 +3,7 @@ import { billetesProbables, cuentaCaja, estadoPago, etiquetas, saldo, totalDe } 
 import { canon, fusionar } from '../src/nucleo/fusion';
 import { CARTA, visibleEn } from '../src/nucleo/carta';
 import { normalizar } from '../src/nucleo/migrar';
-import { leerWhatsApp } from '../src/nucleo/lector';
+import { encodeLinkOrder, leerWhatsApp } from '../src/nucleo/lector';
 import { diaDe, dinero, limpiar } from '../src/nucleo/formato';
 import type { Pago, Pedido, Producto, Turno } from '../src/nucleo/tipos';
 
@@ -125,6 +125,17 @@ describe('lector de WhatsApp', () => {
     expect(lee('2 patacones mixtos y un chiripapa').items.map((i) => [i.productId, i.qty])).toEqual([['patacon-mixto', 2], ['salchipapa-chiripapa-costeno', 1]]);
     expect(lee('hola, a qué hora abren?').items).toEqual([]);
   });
+});
+
+it('enlace: avisa lo que ya no se puede vender en vez de tragárselo', () => {
+  const carta = CARTA.map((p) => (p.id === 'mazorcada' ? { ...p, active: false } : p));
+  const p = leerWhatsApp(`hola ${encodeLinkOrder({ i: [['prenzado-mixto', 2], ['mazorcada', 1], ['limonada-natural', 1]], n: 'Ana' })}`, carta, 'tunal');
+  expect(p.items.map((i) => [i.productId, i.qty])).toEqual([['prenzado-mixto', 2]]);
+  expect(p.faltan).toEqual(['1 Mazorcada', '1 Limonada Natural']);
+});
+
+it('un pedido dañado no tumba nada', () => {
+  expect(normalizar('orders', { id: 'x', status: 'preparando', total: 0 })).toMatchObject({ items: [], payments: [], log: [] });
 });
 
 it('formato', () => {

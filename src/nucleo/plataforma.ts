@@ -3,7 +3,6 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { TextToSpeech } from '@capacitor-community/text-to-speech';
 
 export const isNative = Capacitor.isNativePlatform();
 export const platform = Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
@@ -30,8 +29,8 @@ export const toque = {
 // ---------------- Notificaciones con sonido y burbuja ----------------
 // Android solo muestra burbuja (heads-up) y suena si el canal es de importancia ALTA.
 // Los canales no se pueden modificar después de creados → id versionado.
-const CH_COBROS = 'cobros_v2';
-const CH_PEDIDOS = 'pedidos_v2';
+const CH_COBROS = 'cobros_v3';
+const CH_PEDIDOS = 'pedidos_v3';
 
 export async function prepararAvisos(): Promise<boolean> {
   if (!isNative) return false;
@@ -45,7 +44,7 @@ export async function prepararAvisos(): Promise<boolean> {
         description: 'Insiste hasta que se confirme el pago',
         importance: 5,
         visibility: 1,
-        sound: 'cobro.wav',
+        sound: 'cobro_pendiente.wav',
         vibration: true,
         lights: true,
         lightColor: '#E65404',
@@ -56,7 +55,7 @@ export async function prepararAvisos(): Promise<boolean> {
         description: 'Pedidos nuevos y listos',
         importance: 5,
         visibility: 1,
-        sound: 'campana.wav',
+        sound: 'pedido_nuevo.wav',
         vibration: true,
       });
     }
@@ -84,7 +83,7 @@ export async function avisoCobro(orderId: string, title: string, body: string, e
         body,
         channelId: CH_COBROS,
         smallIcon: 'ic_stat_prenzao',
-        sound: 'cobro.wav',
+        sound: 'cobro_pendiente.wav',
         schedule: { at: new Date(now + everyMin * 60000 * (i + 1)), allowWhileIdle: true },
         extra: { orderId },
       })),
@@ -109,30 +108,8 @@ export async function avisarYa(title: string, body: string, key: string) {
   if (!isNative || !document.hidden) return;
   try {
     await LocalNotifications.schedule({
-      notifications: [{ id: baseId(key) + 99, title, body, channelId: CH_PEDIDOS, smallIcon: 'ic_stat_prenzao', sound: 'campana.wav', schedule: { at: new Date(Date.now() + 300) } }],
+      notifications: [{ id: baseId(key) + 99, title, body, channelId: CH_PEDIDOS, smallIcon: 'ic_stat_prenzao', sound: 'pedido_nuevo.wav', schedule: { at: new Date(Date.now() + 300) } }],
     });
-  } catch {
-    /* noop */
-  }
-}
-
-// ---------------- Voz (cocina anuncia pedidos) ----------------
-export async function hablar(text: string) {
-  try {
-    if (isNative) {
-      await TextToSpeech.stop().catch(() => {});
-      await TextToSpeech.speak({ text, lang: 'es-CO', rate: 1.02, pitch: 1, volume: 1, category: 'playback' });
-      return;
-    }
-    const s = window.speechSynthesis;
-    if (!s) return;
-    s.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'es-CO';
-    const v = s.getVoices().find((x) => x.lang.startsWith('es'));
-    if (v) u.voice = v;
-    u.rate = 1.03;
-    s.speak(u);
   } catch {
     /* noop */
   }

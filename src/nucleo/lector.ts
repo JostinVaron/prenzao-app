@@ -18,6 +18,7 @@ export interface PedidoLeido {
   cashReceived?: number;
   isDelivery: boolean;
   structured: boolean;
+  faltan?: string[]; // lo que pidió y hoy no se puede vender
   raw: string;
 }
 
@@ -165,7 +166,7 @@ const ADDRESS_RE = /\b(calle|cll|cl|carrera|cra|kra|kr|cr|diagonal|dg|diag|trans
 export function leerWhatsApp(text: string, carta: Producto[], sede?: string): PedidoLeido {
   const products = carta.filter((p) => visibleEn(p, sede)).map((p) => ({ ...p, price: (sede && p.porSede?.[sede]?.price) || p.price }));
   const raw = text.trim();
-  const structured = parseStructured(raw, products);
+  const structured = parseStructured(raw, products, carta);
   if (structured) return structured;
 
   const lines = raw.split(/\n+/);
@@ -285,17 +286,19 @@ export function encodeLinkOrder(o: LinkOrder): string {
   return `PZO1:${b}`;
 }
 
-function parseStructured(raw: string, products: Producto[]): PedidoLeido | null {
+function parseStructured(raw: string, products: Producto[], todos: Producto[]): PedidoLeido | null {
   const m = raw.match(/PZO1:([A-Za-z0-9_-]+)/);
   if (!m) return null;
   try {
     const s = m[1].replace(/-/g, '+').replace(/_/g, '/');
     const o = JSON.parse(decodeURIComponent(escape(atob(s + '==='.slice((s.length + 3) % 4))))) as LinkOrder;
     const byId = new Map(products.map((p) => [p.id, p]));
+    const faltan: string[] = [];
     const items = o.i
       .map(([viejo, qty, note]) => {
         const id = idProducto(viejo);
         const p = byId.get(id);
+        if (!p) faltan.push(`${qty} ${todos.find((x) => x.id === id)?.name ?? 'plato que ya no existe'}`);
         return p ? { id: `w${id}`, productId: p.id, name: p.name, price: p.price, qty: Math.max(1, Math.min(50, Math.round(Number(qty)) || 1)), note: note || undefined, sure: true } : null;
       })
       .filter(Boolean) as PedidoLeido['items'];
@@ -305,8 +308,9 @@ function parseStructured(raw: string, products: Producto[]): PedidoLeido | null 
       payMethod: o.m === 't' ? 'transferencia' : o.m === 'e' ? 'efectivo' : undefined,
       payAccount: o.c,
       cashReceived: o.r,
-      isDelivery: true,
+      isDelivery: !!o.a,
       structured: true,
+      faltan,
       raw,
     };
   } catch {

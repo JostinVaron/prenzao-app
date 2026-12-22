@@ -19,6 +19,8 @@ export const PRACTICA = (() => {
 
 const D3 = 3 * 86400000;
 export const db = new Dexie(PRACTICA ? 'prenzao-practica' : 'prenzao');
+// si otra pestaña abre una versión más nueva, esta suelta la base y se actualiza
+db.on('versionchange', () => { db.close(); location.reload(); });
 db.version(1).stores({ products: 'id, category, sort', orders: 'id, dayKey, createdAt, status, payStatus, synced', expenses: 'id, dayKey, createdAt, category, synced', closes: 'id, dayKey, createdAt', kv: 'key' });
 db.version(2).stores({
   products: 'id, category, sort', orders: 'id, dayKey, createdAt, status, payStatus', expenses: 'id, dayKey, createdAt, category, personId',
@@ -94,7 +96,7 @@ export const cortoId = () => uid().slice(0, 8);
 
 async function migrarAjustes(): Promise<Ajustes> {
   const v = (await db.table('kv').get('device'))?.value as Partial<Ajustes> | undefined;
-  return { deviceId: v?.deviceId ?? uid(), deviceName: v?.deviceName ?? nombreEquipo(), vista: 'vender', soundOn: true, voiceOn: true, letra: 0, onboarded: false, ...v };
+  return { deviceId: v?.deviceId ?? uid(), deviceName: v?.deviceName ?? nombreEquipo(), soundOn: true, fuerte: true, letra: 0, onboarded: false, ...v };
 }
 
 export async function abrir() {
@@ -106,7 +108,7 @@ export async function abrir() {
     if ((e as Error).name === 'VersionError') throw e;
     console.warn('Sin disco:', e);
     sinDisco = true;
-    ajustes = { deviceId: uid(), deviceName: nombreEquipo(), vista: 'vender', soundOn: true, voiceOn: true, letra: 0, onboarded: false };
+    ajustes = { deviceId: uid(), deviceName: nombreEquipo(), soundOn: true, fuerte: true, letra: 0, onboarded: false };
   }
   setHlcNode(ajustes.deviceId);
   if (!sinDisco) {
@@ -255,7 +257,23 @@ export function useCarta(): Producto[] {
   }, [l]);
 }
 
+// PIN: PBKDF2 con sal por persona. Con SHA simple, los 10.000 PIN posibles se probaban en un instante.
+const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map((x) => x.toString(16).padStart(2, '0')).join('');
+async function derivar(pin: string, sal: string) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(sal), iterations: 210000 }, k, 256));
+}
 export async function hashPin(pin: string): Promise<string> {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('prenzao:' + pin));
-  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const sal = hex(crypto.getRandomValues(new Uint8Array(12)));
+  return `v2$${sal}$${await derivar(pin, sal)}`;
+}
+export async function pinCorrecto(pin: string, p: Persona): Promise<boolean> {
+  const g = p.pinHash ?? '';
+  if (g.startsWith('v2$')) {
+    const [, sal, h] = g.split('$');
+    return (await derivar(pin, sal)) === h;
+  }
+  const viejo = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('prenzao:' + pin))) === g;
+  if (viejo) void hashPin(pin).then((pinHash) => cambiar('people', p.id, { pinHash })); // se fortalece solo al usarlo
+  return viejo;
 }

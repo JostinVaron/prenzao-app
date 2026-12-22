@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Trae la marca desde el repo prenzao-marca: letra, fotos, logo e íconos de la app.
 Uso:  python3 herramientas/marca.py ../prenzao-marca
-Nada se redibuja: el logo sale del SVG oficial y las formas de plantillas/lib.py.
+Nada se redibuja: el logo sale del SVG oficial y las formas, de los glifos de Prenzao Bold.
 Necesita: pip install pillow cairosvg   (y `git lfs pull` en prenzao-marca)."""
 import json, re, shutil, sys, io
 from pathlib import Path
@@ -34,7 +34,7 @@ def logo_svg(lado, ancho, tinta, fondo=None, redondo=0):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {lado} {lado}">{f}<g transform="translate({x},{y}) scale({e})"><path fill="{tinta}" fill-rule="evenodd" d="{D}"/></g></svg>'
 
 # --- letra
-for a, b in {'Prenzao-Bold': 'Prenzao-Bold', 'PrenzaoCondensed-Bold': 'PrenzaoCondensed-Bold',
+for a, b in {'Prenzao-Bold': 'Prenzao-Bold', 'Prenzao-Regular': 'Prenzao-Regular', 'PrenzaoCondensed-Bold': 'PrenzaoCondensed-Bold',
              'PrenzaoPrecio-Bold': 'PrenzaoPrecio-Bold', 'PrenzaoPrensa[PRNS]': 'PrenzaoPrensa',
              'PrenzaoSans-Regular': 'PrenzaoSans-Regular', 'PrenzaoSans-Bold': 'PrenzaoSans-Bold'}.items():
     shutil.copy(MARCA / f'tipografia/fuentes/web/{a}.woff2', APP / f'public/letra/{b}.woff2')
@@ -46,7 +46,7 @@ for i, p in enumerate(menu['productos']):
     im = Image.open(MARCA / p['foto']).convert('RGBA')
     a = im.getchannel('A').point(lambda v: 255 if v > 24 else 0)
     im = im.crop(a.getbbox())
-    im.thumbnail((460, 460), Image.LANCZOS)
+    im.thumbnail((900, 900), Image.LANCZOS)
     im.save(APP / f'public/fotos/{p["id"]}.webp', quality=80, method=6)
     prods.append(dict(id=p['id'], cat=p['categoria'], nombre=p['nombre_carta'], precio=p['precio_cop'],
                       ingredientes=p['ingredientes_menu_nov'] or p['descripcion_carta_v4_3'], porConfirmar=bool(p['conflicto']),
@@ -57,11 +57,32 @@ for i, p in enumerate(menu['productos']):
 piezas = [s for s in subs]
 (APP / 'src/marca/logo.json').write_text(json.dumps({'vb': VB, 'd': D, 'piezas': piezas}))
 
-# --- siluetas de botón (9 partes): cápsula I y cápsula O
-def capsula(fn, W, H, **k):
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" preserveAspectRatio="none"><path d="{fn(0,0,W,H,**k)}"/></svg>'
-
-(APP / 'src/marca/capsula.svg').write_text(re.sub(r'(\.\d)\d+', r'\1', capsula(lib.capsula_I, 240, 96, waist_ratio=0.045)))
+# --- formas de la app: salen de los glifos de Prenzao Bold, no de recursos aparte
+from fontTools.ttLib import TTFont
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+_f = TTFont(MARCA / 'tipografia/fuentes/Prenzao-Bold.ttf'); _g = _f.getGlyphSet(); _c = _f.getBestCmap()
+def glifo(c, t):
+    q = SVGPathPen(_g, ntos=lambda v: f'{v:.1f}'.rstrip('0').rstrip('.')); _g[_c[ord(c)]].draw(TransformPen(q, t)); return q.getCommands()
+F = APP / 'src/marca'
+caja = lambda w, h, d: f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" preserveAspectRatio="none">{d}</svg>'
+# botón = la I acostada, con su cintura (704 x 234)
+F.joinpath('capsula.svg').write_text(caja(704, 234, f'<path d="{glifo("I", (0, 1, 1, 0, 4, -47))}"/>'))
+# plato = el guion, donde descansa la comida (382 x 172)
+F.joinpath('guion.svg').write_text(caja(382, 172, f'<path d="{glifo("-", (1, 0, 0, -1, -58, 434))}"/>'))
+# hueco = la contraforma en gota de la O
+hueco = glifo('O', (1, 0, 0, -1, -265, 465)).split('Z')[1] + 'Z'
+F.joinpath('hueco.svg').write_text(caja(128, 234, f'<path d="{hueco}"/>'))
+# costado = la I de pie: el panel de la cocina
+F.joinpath('costado.svg').write_text(caja(234, 704, f'<path d="{glifo("I", (1, 0, 0, -1, -47, 700))}"/>'))
+# bol = la panza de la D: la masa de la portada de Caja
+F.joinpath('bol.svg').write_text(caja(575, 704, f'<path d="{glifo("D", (1, 0, 0, -1, -47, 700)).split("Z")[0]}Z"/>'))
+# lengua = un trazo que nace del borde y se funde con la unión cóncava de la N y la L; termina abierto, como la I
+L = '<path d="M0,100V0C24,7 48,7 72,3C98,-1 130,0 147,36C161,66 186,100 240,100Z"/>'
+for n, t in {'sube-izq': '', 'sube-der': 'translate(240,0) scale(-1,1)', 'baja-izq': 'translate(0,100) scale(1,-1)', 'baja-der': 'translate(240,100) scale(-1,-1)'}.items():
+    F.joinpath(f'lengua-{n}.svg').write_text(caja(240, 100, f'<g transform="{t}">{L}</g>'))
+# renglón = trazo con cintura: grueso en las puntas, delgado en el centro
+F.joinpath('renglon.svg').write_text(caja(400, 8, '<path d="M4,1C40,1 90,3 200,3C310,3 360,1 396,1C401,1 401,7 396,7C360,7 310,5 200,5C90,5 40,7 4,7C-1,7 -1,1 4,1Z"/>'))
 gota = lib.gota_v4(64, 234.67, 1.0)
 (APP / 'src/marca/gota.json').write_text(json.dumps({'vb': [128, 234.67], 'd': gota}))
 

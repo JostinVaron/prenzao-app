@@ -70,5 +70,5 @@ export async function sembrarPractica() {
   mem.expenses.poner(gastos);
   mem.turnos.poner(turnos);
   mem.config.poner([negocio]);
-  await ajustar({ onboarded: true, sede: 'tunal', personId: 'p1', vista: 'vender' });
+  await ajustar({ onboarded: true, sede: 'tunal', personId: 'p1' });
 }

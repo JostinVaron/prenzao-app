@@ -47,6 +47,8 @@ function producto(r: Fila): Producto {
 }
 
 function pedido(r: Fila): Pedido {
+  // un registro dañado nunca debe tumbar la pantalla de la cocina
+  if (!Array.isArray(r.items) || !Array.isArray(r.log)) r = { ...r, items: r.items ?? [], log: r.log ?? [] };
   if (Array.isArray(r.payments) && r.sede) return r as Pedido;
   const { payMethod, payAccount, cashReceived, paidAt, ...o } = r;
   const pago = r.payStatus === 'pagado' && r.status !== 'cancelado';
@@ -93,6 +95,7 @@ export function normalizar(tabla: NombreTabla, r: Fila): any {
   if (tabla === 'orders') return pedido(r);
   if (tabla === 'config') return negocio(r);
   if (tabla === 'people') return persona(r);
+  if (tabla === 'turnos') return Array.isArray(r.moves) ? r : { ...r, moves: [] };
   if (tabla === 'expenses') return r.sede ? r : { ...r, sede: 'trailer' };
   return r;
 }

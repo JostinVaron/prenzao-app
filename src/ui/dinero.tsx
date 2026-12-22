@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Icono } from '../marca/Iconos';
 import { ajustar, cambiar, guardar, historia, hoy, uid, useAjustes, usePersonas, useTabla, verAjustes, verSede } from '../nucleo/datos';
 import { dinero, moverDia, primerNombre } from '../nucleo/formato';
 import { blobToDataURL, compressImage } from '../nucleo/imagen';
 import { toque } from '../nucleo/plataforma';
 import type { Gasto, Metodo, Persona } from '../nucleo/tipos';
-import { avisar, Boton, Campo, CampoPlata, Cara, Contador, Fichas, Fila, Grupo, Hoja, Interruptor, Seg } from './kit';
+import { avisar, Boton, Campo, CampoPlata, Contador, Fichas, Fila, Grupo, Hoja, Interruptor } from './kit';
 
 export const EN_QUE = ['Pan', 'Carnes', 'Verduras', 'Lácteos', 'Bebidas', 'Salsas', 'Empaques', 'Gas', 'Transporte', 'Servicios', 'Arriendo', 'Aseo', 'Otro'];
 
@@ -25,8 +24,8 @@ export function NuevoGasto({ abierta, cerrar }: { abierta: boolean; cerrar: () =
   const guardarlo = async () => {
     let thumb: string | undefined;
     if (foto) {
-      const t = await blobToDataURL(await compressImage(new File([foto], 'f.jpg', { type: 'image/jpeg' }), 420, 0.55)).catch(() => '');
-      if (t && t.length < 60000) thumb = t;
+      const t = await blobToDataURL(await compressImage(new File([foto], 'f.jpg', { type: 'image/jpeg' }), 360, 0.5)).catch(() => '');
+      if (t && t.length < 24000) thumb = t;
     }
     await guardar('expenses', { id: uid(), sede: verSede().id, dayKey: hoy(), createdAt: Date.now(), amount: v, category: cat, kind: 'gasto', supplier: donde.trim() || undefined, method: met, fromCash: met === 'efectivo' && caja, note: nota.trim() || undefined, by: verAjustes().personId, photo: foto, thumb });
     toque.success();
@@ -34,14 +33,14 @@ export function NuevoGasto({ abierta, cerrar }: { abierta: boolean; cerrar: () =
     cerrar();
   };
   return (
-    <Hoja abierta={abierta} cerrar={cerrar} titulo="Anotar un gasto" pie={<Boton tam="g" ancho tono="naranja" disabled={!v || !cat} onClick={() => void guardarlo()}>{!v ? 'Escribe el valor' : !cat ? 'Elige en qué fue' : `Guardar ${dinero(v)}`}</Boton>}>
+    <Hoja abierta={abierta} cerrar={cerrar} tono="naranja" titulo="Anotar un gasto" pie={<Boton g disabled={!v || !cat} onClick={() => void guardarlo()}>{!v ? 'Escribe el valor' : !cat ? 'Elige en qué fue' : `Guardar ${dinero(v)}`}</Boton>}>
       <Campo t="¿Cuánto costó?"><CampoPlata v={v} poner={setV} auto /></Campo>
       <Grupo t="¿En qué fue?"><Fichas valor={cat} opciones={EN_QUE} poner={setCat} /></Grupo>
       <Campo t="¿Dónde se compró?"><input className="entrada" value={donde} onChange={(e) => setDonde(e.target.value)} /></Campo>
       {lugares.length > 0 && <Fichas valor={donde} opciones={lugares} poner={setDonde} />}
-      <Grupo t="¿Cómo se pagó?"><Seg<Metodo> valor={met} poner={setMet} opciones={[{ v: 'efectivo', t: 'Efectivo', i: 'efectivo' }, { v: 'transferencia', t: 'Transferencia', i: 'transferencia' }]} /></Grupo>
+      <Grupo t="¿Cómo se pagó?"><Fichas<Metodo> valor={met} poner={setMet} opciones={[{ v: 'efectivo', t: 'Efectivo' }, { v: 'transferencia', t: 'Transferencia' }]} /></Grupo>
       {met === 'efectivo' && <Interruptor on={caja} poner={setCaja} sub="Se descuenta sola en el cierre">Salió de la caja</Interruptor>}
-      <Grupo t="Foto de la factura">{url ? <button type="button" onClick={() => { setFoto(undefined); setUrl(''); }}><img src={url} alt="Factura. Toca para quitarla" style={{ maxHeight: '12rem', maxWidth: '100%', borderRadius: '1.125rem' }} /></button> : <label className="opcion" style={{ minHeight: '4rem', cursor: 'pointer' }}><Icono n="camara" t={32} /><b>Tomar foto</b><input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const b = await compressImage(f); setFoto(b); setUrl(URL.createObjectURL(b)); }} /></label>}</Grupo>
+      <Grupo t="Foto de la factura">{url ? <button type="button" onClick={() => { setFoto(undefined); setUrl(''); }}><img src={url} alt="Factura. Toca para quitarla" style={{ maxHeight: '12rem', maxWidth: '100%' }} /></button> : <label className="enlace" style={{ cursor: 'pointer' }}>Tomar la foto<input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const b = await compressImage(f); setFoto(b); setUrl(URL.createObjectURL(b)); }} /></label>}</Grupo>
       <Campo t="Nota"><input className="entrada" value={nota} onChange={(e) => setNota(e.target.value)} /></Campo>
     </Hoja>
   );
@@ -79,23 +78,23 @@ export function PagarPersona({ abierta, persona, cerrar }: { abierta: boolean; p
     cerrar();
   };
   return (
-    <Hoja abierta={abierta} cerrar={cerrar} titulo="Pagarle al equipo" pie={<Boton tam="g" ancho tono="naranja" disabled={!p || !total} onClick={() => void pagarlo()}>{!p ? 'Elige a quién' : `Pagar ${dinero(total)}`}</Boton>}>
-      <Seg<'nomina' | 'adelanto'> valor={modo} poner={setModo} opciones={[{ v: 'nomina', t: 'Nómina' }, { v: 'adelanto', t: 'Adelanto' }]} />
-      <Grupo t="¿A quién?"><div className="personas">{gente.map((x) => <button type="button" className="persona" key={x.id} aria-pressed={pid === x.id} onClick={() => { toque.tap(); setPid(x.id); }}><Cara p={x} /><b>{primerNombre(x.name)}</b></button>)}</div></Grupo>
+    <Hoja abierta={abierta} cerrar={cerrar} tono="naranja" titulo="Pagarle a alguien" pie={<Boton g disabled={!p || !total} onClick={() => void pagarlo()}>{!p ? 'Elige a quién' : `Pagar ${dinero(total)}`}</Boton>}>
+      <Grupo t="¿Qué le pagas?"><Fichas<'nomina' | 'adelanto'> valor={modo} poner={setModo} opciones={[{ v: 'nomina', t: 'Nómina' }, { v: 'adelanto', t: 'Adelanto' }]} /></Grupo>
+      <Grupo t="¿A quién?"><Fichas valor={pid} opciones={gente.map((x) => ({ v: x.id, t: primerNombre(x.name) }))} poner={setPid} /></Grupo>
       {p && modo === 'nomina' && <>
-        <div className="fila-kv" style={{ alignItems: 'center' }}><b>Días trabajados</b><Contador valor={dias} poner={setDias} min={1} max={31} /></div>
+        <Grupo t="Días trabajados"><Contador valor={dias} poner={setDias} min={1} max={31} /></Grupo>
         <Campo t="Valor del día"><CampoPlata v={tarifa} poner={setTarifa} /></Campo>
         <Campo t="Extra"><CampoPlata v={extra} poner={setExtra} /></Campo>
-        <div className="tarjeta"><Fila a={`${dias} días a ${dinero(tarifa)}`} b={dinero(dias * tarifa)} />{extra > 0 && <Fila a="Extra" b={dinero(extra)} />}{adelantos > 0 && <Fila a="Adelantos por descontar" b={dinero(-adelantos)} />}<Fila className="total" a="A pagar" b={dinero(total)} /></div>
-        {bruto < adelantos && <div className="nota-ojo">Los adelantos ({dinero(adelantos)}) suman más que lo trabajado. No hay nada por pagar todavía.</div>}
+        <div><Fila a={`${dias} días a ${dinero(tarifa)}`} b={dinero(dias * tarifa)} />{extra > 0 && <Fila a="Extra" b={dinero(extra)} />}{adelantos > 0 && <Fila a="Adelantos por descontar" b={dinero(-adelantos)} />}<Fila total a="A pagar" b={dinero(total)} /></div>
+        {bruto < adelantos && <div className="ojo">Los adelantos ({dinero(adelantos)}) suman más que lo trabajado. No hay nada por pagar todavía.</div>}
       </>}
       {p && modo === 'adelanto' && <Campo t="¿Cuánto?" ayuda="Se descuenta solo en su próxima nómina."><CampoPlata v={monto} poner={setMonto} /></Campo>}
-      {p && <><Seg<Metodo> valor={met} poner={setMet} opciones={[{ v: 'efectivo', t: 'Efectivo', i: 'efectivo' }, { v: 'transferencia', t: 'Transferencia', i: 'transferencia' }]} />{met === 'efectivo' && <Interruptor on={caja} poner={setCaja}>Sale de la caja</Interruptor>}</>}
+      {p && <><Grupo t="¿Cómo le pagas?"><Fichas<Metodo> valor={met} poner={setMet} opciones={[{ v: 'efectivo', t: 'Efectivo' }, { v: 'transferencia', t: 'Transferencia' }]} /></Grupo>{met === 'efectivo' && <Interruptor on={caja} poner={setCaja}>Sale de la caja</Interruptor>}</>}
     </Hoja>
   );
 }
 
 export const Letra = () => {
   const a = useAjustes();
-  return <Seg<'0' | '1' | '2'> valor={String(a.letra) as '0'} poner={(v) => void ajustar({ letra: Number(v) as 0 | 1 | 2 })} opciones={[{ v: '0', t: 'Normal' }, { v: '1', t: 'Grande' }, { v: '2', t: 'Muy grande' }]} />;
+  return <Fichas<'0' | '1' | '2'> valor={String(a.letra) as '0'} poner={(v) => void ajustar({ letra: Number(v) as 0 | 1 | 2 })} opciones={[{ v: '0', t: 'Normal' }, { v: '1', t: 'Grande' }, { v: '2', t: 'Muy grande' }]} />;
 };

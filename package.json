@@ -1,7 +1,7 @@
 {
   "name": "prenzao-app",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "Prenzao: pedidos, cocina, domicilios y caja del tráiler y de El Tunal",
   "scripts": {
@@ -16,7 +16,6 @@
     "demo": "VITE_DEMO=1 vite build --outDir dist-demo"
   },
   "dependencies": {
-    "@capacitor-community/text-to-speech": "^8.0.2",
     "@capacitor/android": "^8.6.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",

@@ -28,6 +28,7 @@ class Motor {
   private limpiezas: (() => void)[] = [];
   private oculto = 0;
   private recibidos = 0;
+  private alDia = false;
 
   async config(): Promise<Config> {
     const fila = (await db.table('kv').get('sync'))?.value as Config | undefined;
@@ -125,7 +126,7 @@ class Motor {
     const desde = this.cfg.lastSeen ? this.cfg.lastSeen - 600 : undefined;
     this.sub = this.pool.subscribeMany(this.cfg.relays, { kinds: [KIND], authors: [this.llaves.pk], ...(desde ? { since: desde } : {}) }, {
       onevent: (e) => void this.alLlegar(e).catch(() => {}),
-      oneose: () => { if (this.cfg.lastSeen) publicar({ listo: true }); },
+      oneose: () => { setTimeout(() => (this.alDia = true), 4000); if (this.cfg.lastSeen) publicar({ listo: true }); },
     });
   }
 
@@ -145,7 +146,7 @@ class Motor {
 
   private latido() {
     const a = verAjustes();
-    return mutar('devices', a.deviceId, (c) => ({ ...(c ?? {}), id: a.deviceId, name: a.deviceName, platform: navigator.platform || 'web', personId: a.personId, sede: a.sede, vista: a.vista, lastSeen: Date.now() }));
+    return mutar('devices', a.deviceId, (c) => ({ ...(c ?? {}), id: a.deviceId, name: a.deviceName, platform: navigator.platform || 'web', personId: a.personId, sede: a.sede, puesto: a.puesto, lastSeen: Date.now() }));
   }
 
   private async estado() {
@@ -170,12 +171,24 @@ class Motor {
       return; // no es nuestro
     }
     if (!TABLAS.includes(p.t as NombreTabla) || !p.r?.id) return;
+    // un reloj corrido desordena el día y la caja: se avisa comparando con lo que mandan los otros equipos
+    if (this.alDia && p.t === 'devices' && p.r.id !== verAjustes().deviceId) publicar({ relojMalo: Math.abs(e.created_at - Date.now() / 1000) > 240 });
     if (await recibir(p.t as NombreTabla, p.r)) this.pronto(1200);
     if (!this.cfg.lastSeen || e.created_at > this.cfg.lastSeen) {
       this.cfg.lastSeen = Math.min(e.created_at, Math.floor(Date.now() / 1000));
       this.guardarPronto();
     }
     publicar({ ultimo: Date.now(), recibidos: ++this.recibidos } as Partial<EstadoSincro>);
+  }
+  /** Se perdió o se robaron un equipo: llave nueva. Los demás quedan por fuera hasta escanear otra vez. */
+  async cambiarLlave() {
+    this.parar();
+    await this.config();
+    this.cfg = { ...this.cfg, secret: b64url(randomSecret()), lastSeen: undefined };
+    this.horas.clear();
+    await this.guardarCfg();
+    await this.iniciar();
+    await this.republicar(3650);
   }
   private recordar(id: string) {
     if (this.vistos.size > 8000) this.vistos = new Set([...this.vistos].slice(-3000));
@@ -192,7 +205,8 @@ class Motor {
     this.enviando = true;
     try {
       // los pedidos primero: la cocina no espera a la contabilidad
-      const cola = (await db.table('outbox').orderBy('at').limit(60).toArray()).sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders'));
+      // lo que ya falló varias veces espera más (hasta 5 min) y no frena lo nuevo
+      const cola = (await db.table('outbox').orderBy('at').limit(300).toArray()).filter((x) => !x.tries || Date.now() - x.ultimo > Math.min(300, 3 * 2 ** x.tries) * 1000).slice(0, 60).sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders'));
       const uno = async () => {
         for (let it = cola.shift(); it; it = cola.shift()) {
           const fila = await db.table(it.table).get(it.id);
@@ -203,6 +217,7 @@ class Motor {
           const ok = await Promise.any(this.pool!.publish(this.cfg.relays, ev, { maxWait: 6000 })).then(() => true, () => false);
           const cur = await db.table('outbox').get(it.key);
           if (ok && cur && cur.at === it.at) await db.table('outbox').delete(it.key);
+          else if (!ok && cur) await db.table('outbox').update(it.key, { tries: (cur.tries ?? 0) + 1, ultimo: Date.now() });
         }
       };
       await Promise.all([uno(), uno(), uno(), uno()]);

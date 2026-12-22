@@ -11,19 +11,21 @@ Un solo código para tablet, celular y computador. Funciona sin internet y se si
 | iPhone y iPad | Safari, https://jostinvaron.github.io/prenzao-app/, Compartir, *Agregar a inicio* |
 | Computador o televisor | La misma dirección en Chrome |
 
-Primer equipo: **Empezar aquí**. Los demás: **Conectar con otro equipo** y escanear el código de *Negocio, Ajustes, Conectar otro equipo*.
+Primer equipo: **Empezar aquí**. Los demás: **Conectar con otro equipo** y escanear el código de *Negocio, Ajustes, Equipos conectados*.
 Para aprender sin tocar la plata de verdad: **Practicar primero**.
 
-## Pantallas
+## Puestos: cuatro apps en una
 
-| Pantalla | Qué hace |
-|---|---|
-| Vender | Carta con fotos y la comanda al lado. Combos, notas según los ingredientes del plato, descuento, WhatsApp |
-| Cocina | Tiquetes grandes sobre fondo Espresso. El número se va prensando a medida que el pedido se demora |
-| Entregar | Listos, en camino y en la plancha. Mapa, llamar, avisar y cobrar al entregar |
-| Caja | Turno con base, entradas, retiros, gastos con foto y cierre contando billetes |
-| Negocio | Por sede o las dos juntas: ventas, carta, equipo, nómina y ajustes. Solo quien ve la plata |
-| Turnos | Para un televisor o tablet hacia el cliente: qué está en la plancha y qué ya puede recoger |
+Al abrir se elige dónde se trabaja y el equipo lo recuerda. Tocar el logo vuelve a los puestos.
+
+| Puesto | Combinación oficial | En qué se centra |
+|---|---|---|
+| Caja | crema sobre naranja | Tomar el pedido paso a paso: qué pide, si está bien, para dónde va, cómo paga y cuánto devolver |
+| Cocina | crema sobre espresso | Un pedido a la vez, enorme. Los demás esperan al lado. También marca lo que se acabó |
+| Domicilios | espresso sobre dorado | Qué llevar, la siguiente dirección, cuánto cobrar y cuánto cambio cargar |
+| Negocio | naranja sobre crema | Ventas, carta, equipo y ajustes. Solo quien ve la plata |
+
+Regla de cada pantalla: **una pregunta arriba, una acción abajo**. Aparte hay una pantalla de turnos hacia el cliente.
 
 ## Reglas que cumple
 
@@ -42,10 +44,15 @@ git -C ../prenzao-marca lfs pull
 python3 herramientas/marca.py ../prenzao-marca
 ```
 
-- Solo la familia Prenzao: Bold y Condensed Bold para títulos, botones y platos; Sans para texto; Precio para totales; Prensa (variable) para los números de pedido.
-- Solo los cinco colores de `color/paleta.json` y sus tramas. Sin `#fff`, sin `#000`, sin rojo.
-- Íconos propios en `src/marca/Iconos.tsx`, macizos y a dos tonos. Cero emojis.
+- Las formas salen de los glifos (`herramientas/marca.py`): el botón es la **I** acostada, la comida descansa en el **guion**, la portada de Caja es la panza de la **D**, el PIN y la entrada a un puesto usan el hueco de la **O**, y el título, el logo y la acción nacen del borde con la unión de la **N**.
+- Lo que se toca se prensa con el eje `PRNS` de Prenzao Prensa.
+- Íconos (`herramientas/prensados.py`): los panes del logo más letras de Prenzao Bold.
+- Letra: Bold, Condensed, Precio y Prensa desde 24 px; Sans desde 18 px. Solo los colores de `color/paleta.json`.
 - El logo nunca se deforma: en las animaciones solo se mueven sus piezas.
+
+## Sonidos
+
+Se generan con `herramientas/sonidos.py`. Cada uno avisa una cosa y solo suena en el puesto que debe actuar: pedido nuevo (cocina, insiste cada 20 s hasta que toquen la pantalla), pedido listo (caja), domicilio listo (domicilios), cobrado, demorado y no se puede. Tocar la pantalla no suena y no hay voz.
 
 ## Código
 
@@ -53,9 +60,10 @@ python3 herramientas/marca.py ../prenzao-marca
 src/marca      logo, íconos y datos traídos de prenzao-marca
 src/nucleo     lógica sin pantallas: cuentas, fusión, migración, lector de WhatsApp, datos
 src/nucleo/sync  sincronización cifrada (AES-256-GCM) por rutas Nostr
-src/ui         piezas compartidas: botones, hojas, cobro, comanda, la prensa
-src/pantallas  una por archivo
-pruebas        cuentas, fusión entre equipos y migración
+src/ui         piezas compartidas: pantalla, botones, cobro guiado, comanda, la prensa
+src/puestos    Caja, Cocina, Domicilios y Negocio
+src/pantallas  entrada, quién está, turnos y pedido del cliente
+pruebas        cuentas, fusión y migración (vitest) y recorrido con dos equipos (recorrido.py)
 relay          servidor de enlace propio, opcional
 ```
 
@@ -66,6 +74,16 @@ npm run build      # tipos + pruebas + build
 ```
 
 **Cómo no se pierde nada:** cada equipo guarda todo en su disco y las pantallas leen de memoria. Si dos equipos cambian el mismo pedido sin señal, se fusiona por partes: el contenido, el estado y los pagos van por separado. Si toman el mismo número, el segundo queda como `12B` en todos.
+
+## Seguridad
+
+- PIN con PBKDF2 y sal por persona. Los PIN viejos se fortalecen solos al usarlos.
+- Equipo perdido: *Negocio, Ajustes, Equipos conectados, Se perdió o robaron un equipo*. Cambia la llave y ese equipo deja de recibir datos.
+- Si la hora de un equipo está corrida, la app lo avisa.
+
+## Dominio
+
+Con `app.prenzao.com` apuntando a GitHub Pages, los enlaces para clientes usan ese dominio solos. Para compilar el APK con él: `VITE_WEB=https://app.prenzao.com/`.
 
 ## Publicar
 

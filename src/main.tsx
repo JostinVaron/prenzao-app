@@ -13,7 +13,7 @@ class Red extends Component<{ children: ReactNode }, { e?: Error }> {
   static getDerivedStateFromError = (e: Error) => ({ e });
   render() {
     if (!this.state.e) return this.props.children;
-    return <div className="inicio"><div className="arte"><Logo alto={110} /></div><div className="cont"><h1>Algo se trabó</h1><p>Tus pedidos están guardados. Toca para volver a abrir.</p><button type="button" className="btn b-naranja t-g ancho" onClick={() => location.reload()}>Volver a abrir</button><p style={{ fontSize: '.9375rem', userSelect: 'text' }}>{this.state.e.message}</p></div></div>;
+    return <div className="inicio"><div className="arte"><Logo alto={190} /></div><div className="cont"><h1>Algo se trabó</h1><p>Tus pedidos están guardados. Toca para volver a abrir.</p><button type="button" className="btn b-naranja g ancho" onClick={() => location.reload()}>Volver a abrir</button><p style={{ userSelect: 'text' }}>{this.state.e.message}</p></div></div>;
   }
 }
 

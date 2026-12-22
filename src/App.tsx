@@ -2,62 +2,63 @@ import { useEffect, useRef, useState } from 'react';
 import { App as Cap } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
-import { Icono } from './marca/Iconos';
 import { Logo } from './marca/Logo';
-import { PRACTICA, sinDisco, useAjustes, useSede, useYo } from './nucleo/datos';
+import { ajustar, PRACTICA, sinDisco, useAjustes, useSede, useYo } from './nucleo/datos';
+import { primerNombre } from './nucleo/formato';
 import { usePedidos } from './nucleo/hooks';
-import { alCompartir, isNative, leerPortapapeles, prepararAvisos, toque } from './nucleo/plataforma';
-import { despertarAudio, sfx, sonidoActivo } from './nucleo/sonido';
+import { isNative, prepararAvisos } from './nucleo/plataforma';
+import { ajustarSonido, despertarAudio } from './nucleo/sonido';
 import { useSincro } from './nucleo/sync/estado';
-import type { Vista } from './nucleo/tipos';
-import { Caja } from './pantallas/Caja';
-import { Cocina } from './pantallas/Cocina';
-import { Entregar } from './pantallas/Entregar';
+import type { Puesto } from './nucleo/tipos';
 import { DondeEsta, Inicio } from './pantallas/Inicio';
-import { Negocio } from './pantallas/Negocio';
 import { Quien } from './pantallas/Quien';
 import { Turnos } from './pantallas/Turnos';
-import { Vender } from './pantallas/Vender';
-import { Avisos, BotonIcono, Cara, irAtras, Precio } from './ui/kit';
-import { Prensa } from './ui/prensa';
-import { Anunciador, Recordar } from './ui/recordar';
-import { PedidoWhatsApp } from './ui/whatsapp';
+import { Caja } from './puestos/Caja';
+import { Cocina } from './puestos/Cocina';
+import { Domicilios } from './puestos/Domicilios';
+import { Negocio } from './puestos/Negocio';
+import { alLogo, Avisos, Capa, Capas, Enlace, irAtras, type Tono } from './ui/kit';
+import { Vigia } from './ui/vigia';
 
 export default function App() {
   const a = useAjustes();
   useEffect(() => { document.documentElement.dataset.letra = String(a.letra); }, [a.letra]);
-  useEffect(() => sonidoActivo(a.soundOn), [a.soundOn]);
-  useEffect(() => { addEventListener('pointerdown', despertarAudio, { once: true }); if (isNative) void prepararAvisos(); }, []);
+  useEffect(() => ajustarSonido(a.soundOn, a.fuerte), [a.soundOn, a.fuerte]);
+  useEffect(() => { addEventListener('pointerdown', despertarAudio); if (isNative) void prepararAvisos(); return () => removeEventListener('pointerdown', despertarAudio); }, []);
   return <>{!a.onboarded ? <Inicio /> : !a.sede ? <DondeEsta /> : !a.personId ? <Quien /> : <Trabajo />}<Avisos /></>;
 }
 
-const NAV: { v: Vista; t: string }[] = [{ v: 'vender', t: 'Vender' }, { v: 'cocina', t: 'Cocina' }, { v: 'entregar', t: 'Entregar' }, { v: 'caja', t: 'Caja' }, { v: 'negocio', t: 'Negocio' }];
+const TONO: Record<Puesto, Tono> = { caja: 'naranja', cocina: 'espresso', domicilios: 'dorado', negocio: 'ajo', turnos: 'naranja' };
+const BARRA: Record<Tono, string> = { naranja: '#E65404', espresso: '#30261D', dorado: '#E1A526', ajo: '#EFDBB4' };
 
 function Trabajo() {
   const a = useAjustes();
   const yo = useYo();
-  const sede = useSede();
-  const st = useSincro();
-  const { cocina, listos, camino, porCobrar } = usePedidos();
-  const [vista, setVista] = useState<Vista>(a.vista);
-  const [quien, setQuien] = useState(false);
-  const [wa, setWa] = useState<string | null>(null);
-  const vr = useRef(vista);
-  vr.current = vista;
-  const ir = (v: Vista) => { if (v !== vr.current) { toque.tap(); sfx.tick(); } setVista(v); };
-  useEffect(() => { if (vista === 'negocio' && !yo?.owner) setVista('vender'); }, [yo?.owner, vista]);
+  const [puesto, setPuesto] = useState<Puesto | undefined>(a.puesto === 'negocio' ? undefined : a.puesto);
+  const [gota, setGota] = useState<{ x: number; y: number; p: Puesto; abierta?: boolean } | null>(null);
+  const [clave, setClave] = useState(false);
+  const pr = useRef(puesto);
+  pr.current = puesto;
+  const salir = () => { setPuesto(undefined); void ajustar({ puesto: undefined }); };
+  const poner = (p: Puesto) => { setPuesto(p); void ajustar({ puesto: p }); };
+  const entrar = (p: Puesto, e: { clientX: number; clientY: number }) => {
+    if (p === 'negocio' && !yo?.owner) return setClave(true);
+    setGota({ x: e.clientX || innerWidth / 2, y: e.clientY || innerHeight / 2, p });
+    setTimeout(() => { poner(p); setGota((g) => g && { ...g, abierta: true }); setTimeout(() => setGota(null), 220); }, 350);
+  };
+  alLogo(salir);
   useEffect(() => {
-    const oscuro = vista === 'cocina';
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', oscuro ? '#30261D' : vista === 'turnos' ? '#E65404' : '#F7F0E2');
-    if (isNative) StatusBar.setStyle({ style: oscuro || vista === 'turnos' ? Style.Dark : Style.Light }).catch(() => {});
-  }, [vista]);
-  useEffect(() => alCompartir((t) => { setVista('vender'); setWa(t); }), []);
-  // Atrás: cierra lo que esté abierto, vuelve a Vender, y nunca saca de la app por accidente
+    document.body.dataset.puesto = puesto ?? '';
+    const t = puesto ? TONO[puesto] : null;
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', t ? BARRA[t] : '#F7F0E2');
+    if (isNative) StatusBar.setStyle({ style: t === 'espresso' || t === 'naranja' ? Style.Dark : Style.Light }).catch(() => {});
+  }, [puesto]);
+  // Atrás: un paso a la vez, luego los puestos, y nunca saca de la app por accidente
   useEffect(() => {
-    const atras = () => { if (irAtras()) return true; if (vr.current !== 'vender') { setVista('vender'); return true; } return false; };
+    const atras = () => { if (irAtras()) return true; if (pr.current) { salir(); return true; } return false; };
     if (isNative) {
       const h = Cap.addListener('backButton', () => { if (!atras()) void Cap.minimizeApp(); });
-      const g = LocalNotifications.addListener('localNotificationActionPerformed', (n) => setVista((n.notification.title ?? '').includes('cobrar') ? 'caja' : 'entregar'));
+      const g = LocalNotifications.addListener('localNotificationActionPerformed', () => poner(pr.current ?? 'caja'));
       return () => { void h.then((x) => x.remove()); void g.then((x) => x.remove()); };
     }
     const pop = () => { atras(); history.pushState({ pz: 1 }, ''); };
@@ -65,38 +66,41 @@ function Trabajo() {
     addEventListener('popstate', pop);
     return () => removeEventListener('popstate', pop);
   }, []);
-  const pegar = async () => setWa((await leerPortapapeles()) ?? '');
-  const globos: Partial<Record<Vista, number>> = { cocina: cocina.length, entregar: listos.length + camino.length, caja: porCobrar.filter((o) => o.channel !== 'domicilio').length };
-  const caida = st.vinculado && st.rutas.length > 0 && !st.rutas.some((r) => r.ok);
-  const aviso = sinDisco && !PRACTICA ? 'Este navegador no guarda datos' : caida ? 'Sin conexión' : '';
-  if (vista === 'turnos') return <Turnos salir={() => setVista('entregar')} />;
   return (
-    <div className={`app ${vista === 'cocina' ? 'oscura' : ''}`}>
-      <header className="cab">
-        <button type="button" className="sede crece" onClick={() => setQuien(true)}><Icono n={sede.id === 'trailer' ? 'trailer' : 'local'} t={30} />{sede.nombre}</button>
-        {aviso && <span className="sincro"><Icono n="sinsenal" t={18} />{aviso}</span>}
-        {vista === 'vender' && <BotonIcono n="chat" etiqueta="Pegar pedido de WhatsApp" className="wa" onClick={() => void pegar()} />}
-        <button type="button" onClick={() => setQuien(true)} aria-label={`${yo?.name ?? 'Elegir persona'}. Cambiar`}><Cara p={yo} /></button>
-      </header>
-      {vista === 'cocina' ? <Cocina /> : (
-        <main className="cuerpo" key={vista}>
-          {PRACTICA && <div className="practica">Modo práctica: nada de esto es de verdad</div>}
-          {(vista === 'entregar' || vista === 'caja') && <Recordar />}
-          {vista === 'vender' && <Vender pegar={() => void pegar()} />}
-          {vista === 'entregar' && <Entregar irA={ir} />}
-          {vista === 'caja' && <Caja irAVender={() => ir('vender')} />}
-          {vista === 'negocio' && yo?.owner && <Negocio />}
-        </main>
-      )}
-      <nav className="nav" aria-label="Pantallas">
-        <div className="marca"><Logo alto={52} /></div>
-        {NAV.filter((n) => n.v !== 'negocio' || yo?.owner).map((n) => <button type="button" key={n.v} aria-current={vista === n.v ? 'page' : undefined} onClick={() => ir(n.v)}><Icono n={n.v} t={28} /><span>{n.t}</span>{!!globos[n.v] && vista !== n.v && <b className="globo">{globos[n.v]}</b>}</button>)}
-        <div className="pie">{aviso && <span title={aviso} style={{ color: 'var(--dorado)' }}><Icono n="sinsenal" t={24} /></span>}<button type="button" onClick={() => setQuien(true)} aria-label={`${yo?.name ?? ''} en ${sede.nombre}. Cambiar`}><Cara p={yo} t={42} /><span>{sede.nombre}</span></button></div>
-      </nav>
+    <>
+      {puesto === 'caja' ? <Caja puestos={salir} aDomicilios={() => poner('domicilios')} /> : puesto === 'cocina' ? <Cocina puestos={salir} /> : puesto === 'domicilios' ? <Domicilios puestos={salir} />
+        : puesto === 'negocio' && yo?.owner ? <Negocio puestos={salir} /> : puesto === 'turnos' ? <Turnos salir={salir} /> : <Puestos entrar={entrar} />}
+      {gota && <div className={`t-${TONO[gota.p]}`}>{gota.abierta ? <div className="telon" /> : <div className="gota" style={{ left: gota.x, top: gota.y }} />}</div>}
+      {clave && <Quien hoja cerrar={() => setClave(false)} soloDuenos={() => { setClave(false); poner('negocio'); }} />}
+      <Vigia puesto={puesto} />
+    </>
+  );
+}
+
+/** Entrada: cuatro puestos, cuatro apps. El equipo recuerda en cuál trabaja. */
+function Puestos({ entrar }: { entrar: (p: Puesto, e: { clientX: number; clientY: number }) => void }) {
+  const yo = useYo();
+  const sede = useSede();
+  const st = useSincro();
+  const [quien, setQuien] = useState(false);
+  const { cocina, listos, camino, porCobrar } = usePedidos();
+  const mano = listos.filter((o) => o.channel !== 'domicilio').length;
+  const dom = listos.length - mano;
+  const cobrar = porCobrar.filter((o) => o.channel !== 'domicilio' || o.status === 'entregado').length;
+  const caida = !PRACTICA && st.vinculado && st.rutas.length > 0 && !st.rutas.some((r) => r.ok);
+  return (
+    <div className="puestos">
+      <header><Logo alto={104} /><h1>¿Dónde vas a trabajar?</h1><button type="button" className="soy" onClick={() => setQuien(true)}>{sede.nombre}<b>{primerNombre(yo?.name)}</b></button></header>
+      {(sinDisco && !PRACTICA) && <div className="ojo" style={{ margin: '0 var(--lado)' }}>Este navegador no guarda datos. Instala la app.</div>}
+      {caida && <div className="ojo" style={{ margin: '0 var(--lado)' }}>Sin internet. Puedes seguir trabajando: se pone al día solo.</div>}
+      <Capas>
+        <Capa tono="naranja" x={42} i="caja" nom="Caja" que={mano ? `${mano} por entregar` : cobrar ? `${cobrar} por cobrar` : 'Tomar pedidos'} onClick={(e) => entrar('caja', e)} />
+        <Capa tono="espresso" x={58} i="cocina" nom="Cocina" que={cocina.length ? `${cocina.length} por hacer` : 'Todo salió'} onClick={(e) => entrar('cocina', e)} />
+        <Capa tono="dorado" x={68} i="domicilios" nom="Domicilios" que={dom ? `${dom} por llevar` : camino.length ? `${camino.length} en camino` : 'Nada por llevar'} onClick={(e) => entrar('domicilios', e)} />
+        <Capa tono="ajo" x={50} i="negocio" nom="Negocio" que="Ventas, carta y equipo" onClick={(e) => entrar('negocio', e)} />
+      </Capas>
+      <div className="pie-p"><Enlace onClick={(e) => entrar('turnos', e)}>Pantalla de turnos para clientes</Enlace>{PRACTICA && <span className="practica">Modo práctica</span>}</div>
       {quien && <Quien hoja cerrar={() => setQuien(false)} />}
-      <PedidoWhatsApp texto={wa} cerrar={() => setWa(null)} alaCarta={() => ir('vender')} />
-      <Anunciador vista={vista} />
-      <Prensa plata={(n) => <Precio llana v={n} />} />
     </div>
   );
 }
