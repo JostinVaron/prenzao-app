@@ -13,8 +13,9 @@ ok(!!pid(), 'la app abre');
 sh('exec-out screencap -p > /tmp/abre.png');
 let n = 0;
 async function js(x) {
-  const s = sh('shell cat /proc/net/unix').match(/webview_devtools_remote_\d+/g)?.pop(); sh(`forward tcp:9222 localabstract:${s}`);
-  const t = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(t.find((y) => y.type === 'page').webSocketDebuggerUrl);
+  // la app puede haber reiniciado: se busca la página del proceso de ahora, con paciencia
+  let g; for (let i = 0; i < 12 && !g; i++) { sh(`forward tcp:9222 localabstract:webview_devtools_remote_${pid()}`); g = await fetch('http://127.0.0.1:9222/json').then((r) => r.json()).then((t) => t.find((y) => y.type === 'page')).catch(() => null); if (!g) await duerme(2); }
+  const w = new WebSocket(g.webSocketDebuggerUrl);
   await new Promise((r, m) => { w.onopen = r; w.onerror = m; });
   const v = await new Promise((r) => { w.onmessage = (e) => { const d = JSON.parse(e.data); if (d.id) r(d.result); }; w.send(JSON.stringify({ id: ++n, method: 'Runtime.evaluate', params: { expression: `(async()=>JSON.stringify(await (${x})))()`, awaitPromise: true, returnByValue: true } })); });
   w.close(); if (v.exceptionDetails) throw new Error(JSON.stringify(v.exceptionDetails).slice(0, 400)); return JSON.parse(v.result.value ?? 'null');
