@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
+import BASE from './base.json';
 import type { MenuWeb, PedidoNuevo, PlatoWeb, Seguimiento, SedeWeb } from '../src/tipos';
 
-export type Sede = SedeWeb & { abierto: boolean; porque: '' | 'pausa' | 'horario' | 'nadie' };
+export type Sede = SedeWeb & { abierto: boolean; porque: '' | 'pausa' | 'horario' | 'nadie'; /** en horario, pero la caja no está conectada: el pedido sale por WhatsApp */ porWa?: boolean };
 export type Menu = Omit<MenuWeb, 'sedes'> & { dia: string; sedes: Sede[] };
 export interface Linea { k: string; id: string; qty: number; sin: string[]; extras: string[]; nota?: string }
 export interface Datos { nombre: string; celular: string; direccion: string }
@@ -30,21 +31,32 @@ async function pedirJson<T>(ruta: string, o?: RequestInit): Promise<T> {
   if (!r.ok) throw Object.assign(new Error(j.error ?? 'Algo falló'), { status: r.status });
   return j as T;
 }
+const aHora = (abre?: string, cierra?: string) => {
+  const d = new Date(Date.now() - 5 * 3600000), m = d.getUTCHours() * 60 + d.getUTCMinutes(), n = (x: string) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5));
+  if (!abre || !cierra) return true;
+  const a = n(abre), c = n(cierra);
+  return a <= c ? m >= a && m < c : m >= a || m < c;
+};
+const conWa = (m: Menu): Menu => ({ ...m, sedes: m.sedes.map((s) => (s.porque === 'nadie' && s.whatsapp ? { ...s, abierto: true, porWa: true } : s)) });
+/** La carta de siempre: el sitio se ve completo aunque el servidor o la caja no respondan. */
+const base = (): Menu => conWa({ ...(BASE as unknown as MenuWeb), dia: new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10), sedes: BASE.sedes.map((s) => { const h = aHora(s.abre, s.cierra); return { ...(s as unknown as SedeWeb), abierto: false, porque: h ? 'nadie' : 'horario' }; }) });
 /** La carta se refresca sola: si algo se acaba o la sede cierra, se ve sin recargar. */
 export function useMenu() {
-  const [m, setM] = useState<Menu | null>(() => null);
-  const [e, setE] = useState('');
+  const [m, setM] = useState<Menu>(() => { const g = memoria.leer<{ at: number; m: Menu } | null>('pz.menu', null); return g && Date.now() - g.at < 600_000 ? g.m : base(); });
   useEffect(() => {
     let vivo = true;
-    const traer = () => pedirJson<Menu>('/api/menu').then((x) => { if (vivo) { setM(x); setE(''); } }).catch((x) => vivo && setE(x.status === 503 ? 'pronto' : 'red'));
+    const traer = () => pedirJson<Menu>('/api/menu').then((x) => { if (!vivo) return; const y = conWa(x); setM(y); memoria.poner('pz.menu', { at: Date.now(), m: y }); }).catch((e) => { if (vivo && e.status === 503) setM(base()); });
     void traer();
     const t = setInterval(() => { if (!document.hidden) void traer(); }, 30000);
     const v = () => { if (!document.hidden) void traer(); };
     document.addEventListener('visibilitychange', v);
     return () => { vivo = false; clearInterval(t); document.removeEventListener('visibilitychange', v); };
   }, []);
-  return { m, e };
+  return m;
 }
+/** Antes de mandar por WhatsApp se pregunta otra vez: puede que la caja ya esté conectada. */
+export const conectada = (sede: string) => pedirJson<Menu>('/api/menu').then((m) => m.sedes.find((s) => s.id === sede)?.abierto ?? false).catch(() => false);
+export const radicar = (x: { nombre: string; contacto: string; tipo: string; texto: string; sede: string }) => pedirJson<{ radicado: string; at: number }>('/api/pqr', { method: 'POST', body: JSON.stringify(x) });
 /** Manda el pedido. Si la red falla a la mitad, reintenta con la misma marca: nunca se duplica. */
 export async function mandar(x: PedidoNuevo): Promise<Seguimiento> {
   for (let i = 0; ; i++) {

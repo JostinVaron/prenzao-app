@@ -248,6 +248,18 @@ export class Puerta extends DurableObject<Env> {
     await this.ctx.storage.put('sala', sala);
     return 'ok';
   }
+  /** Peticiones, quejas y reclamos: el cliente se lleva número y fecha, y el negocio las lee en la app. */
+  async radicar(x: Record<string, string>, ip: string) {
+    const ya = Date.now(), l = (this.golpes.get(ip) ?? []).filter((t) => ya - t < 3600_000);
+    if (l.length >= 5 && this.env.SIN_LIMITE !== '1') return null;
+    this.golpes.set(ip, [...l, ya]);
+    const n = ((await this.ctx.storage.get<number>('pqr')) ?? 0) + 1;
+    const r = { ...x, radicado: `P${bogota(ya).toISOString().slice(2, 10).replace(/-/g, '')}-${n}`, at: ya };
+    await this.ctx.storage.put({ pqr: n, [`q:${String(n).padStart(8, '0')}`]: r });
+    return r;
+  }
+  async peticiones() { return [...(await this.ctx.storage.list({ prefix: 'q:', reverse: true, limit: 60 })).values()]; }
+  private golpes = new Map<string, number[]>();
   async pasar(vieja: string, nueva: string) { if ((await this.ver()) === vieja) await this.ctx.storage.put('sala', nueva); }
 }
 
@@ -272,14 +284,22 @@ export default {
       if (m) return await env.SALA.getByName(m[1]).fetch(req);
       if (u.pathname === '/api/vivo') return json({ ok: true, hora: Date.now() });
       if (u.pathname === '/api/puerta' && req.method === 'POST') {
-        const b = (await req.json()) as { sala: string; clave: string; codigo?: string; nueva?: string };
+        const b = (await req.json()) as { sala: string; clave: string; codigo?: string; nueva?: string; pqr?: 1 };
         if (!/^[a-f0-9]{32}$/.test(b.sala ?? '') || !(await env.SALA.getByName(b.sala).esMia(b.clave ?? ''))) return mal('Sin permiso', 401);
         const p = env.PUERTA.getByName('principal');
+        if (b.pqr) return json({ l: (await p.ver()) === b.sala ? await p.peticiones() : [] });
         if (b.nueva) { if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido'); await p.pasar(b.sala, b.nueva); abierta = null; return json({ ok: true }); }
         if (b.codigo === undefined) { const s = await p.ver(); return json({ estado: !s ? 'libre' : s === b.sala ? 'mia' : 'ocupada' }); }
         const r = await p.abrir(b.sala, b.codigo);
         abierta = null;
         return r === 'ok' ? json({ estado: 'mia' }) : mal(r === 'codigo' ? 'Ese código no es' : 'La página ya está conectada a otro negocio', 403);
+      }
+      if (u.pathname === '/api/pqr' && req.method === 'POST') {
+        const b = JSON.parse((await req.text()).slice(0, 6000)) as Record<string, unknown>, t = (k: string, n: number) => String(b[k] ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+        const x = { nombre: t('nombre', 60), contacto: t('contacto', 80), tipo: t('tipo', 20), texto: t('texto', 1500), sede: t('sede', 24) };
+        if (!x.nombre || x.contacto.length < 7 || x.texto.length < 10) return mal('Faltan datos');
+        const r = await env.PUERTA.getByName('principal').radicar(x, req.headers.get('cf-connecting-ip') ?? 'x');
+        return r ? json({ radicado: r.radicado, at: r.at }, 201) : mal('Ya recibimos varias. Intenta más tarde', 429);
       }
       const s = await salaPublica(env);
       if (u.pathname === '/api/menu') { const v = s && (await s.verMenu()); return v ? json(v) : mal('Aún no recibimos pedidos por aquí', 503); }

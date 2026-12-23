@@ -8,7 +8,7 @@ import { toque } from '../nucleo/plataforma';
 import { motor, useSincro } from '../nucleo/sync/estado';
 import type { Sede } from '../nucleo/tipos';
 import { Foto } from '../ui/foto';
-import { avisar, Boton, Campo, Enlace, Interruptor, Renglon, Vacio } from '../ui/kit';
+import { avisar, Boton, Campo, Enlace, Hoja, Interruptor, Renglon, Vacio } from '../ui/kit';
 import { h12 } from './horas';
 
 export const usePorRevisar = () => useCarta().filter((p) => p.active && p.porConfirmar);
@@ -20,6 +20,8 @@ export function Pagina({ revisar, editar }: { revisar: () => void; editar: (s: S
   const [e, setE] = useState<string>();
   const [c, setC] = useState('');
   const [va, setVa] = useState(false);
+  const [pq, setPq] = useState<Awaited<ReturnType<Awaited<ReturnType<typeof motor>>['peticiones']>>>([]);
+  const [verPq, setVerPq] = useState(false);
   const mirar = async (cod?: string) => {
     if (PRACTICA) return;
     const r = await (await motor()).pagina(cod);
@@ -27,7 +29,7 @@ export function Pagina({ revisar, editar }: { revisar: () => void; editar: (s: S
     if (r.estado === 'mia' && cod !== undefined) { toque.success(); avisar('prenzao.com quedó conectada'); }
     setE((x) => r.estado ?? (r.error && !x ? 'red' : x));
   };
-  useEffect(() => { void mirar(); }, [st.conexion]);
+  useEffect(() => { void mirar(); if (!PRACTICA) void motor().then((m) => m.peticiones()).then(setPq); }, [st.conexion]);
   if (PRACTICA) return <Vacio t="Estás en práctica">Aquí la página no se conecta.</Vacio>;
   return (
     <div className="dos">
@@ -40,8 +42,10 @@ export function Pagina({ revisar, editar }: { revisar: () => void; editar: (s: S
       </div>
       <div>
         <Renglon t="Revisar ingredientes" hay={faltan} sub={faltan ? 'Hasta que los apruebes, la página no los muestra' : 'Todos los platos están revisados'} onClick={faltan ? revisar : undefined} />
+        <Renglon t="Peticiones y quejas" hay={pq.length} sub={pq.length ? 'Se responden en máximo 15 días hábiles' : 'No hay ninguna'} onClick={pq.length ? () => setVerPq(true) : undefined} />
         {n.sedes.map((s) => <Renglon key={s.id} t={`Datos de ${s.nombre}`} sub={[s.domicilio ? '' : 'falta el valor del domicilio', s.llave?.valor ? '' : 'falta la llave Bre-B'].filter(Boolean).join(', ').replace(/^f/, 'F') || 'Horario, domicilio y llave'} onClick={() => editar(s)} />)}
       </div>
+      <Hoja abierta={verPq} cerrar={() => setVerPq(false)} titulo="Peticiones y quejas">{pq.map((q) => <div key={q.radicado} className="pq"><h3>{q.tipo} {q.radicado}</h3><p className="apunte">{new Date(q.at).toLocaleString('es-CO', { timeZone: 'America/Bogota' })}, {q.nombre}, {q.contacto}</p><p>{q.texto}</p></div>)}</Hoja>
     </div>
   );
 }

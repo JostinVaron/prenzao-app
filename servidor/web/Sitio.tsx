@@ -1,0 +1,108 @@
+// Las páginas del sitio que no son el pedido: inicio, sedes, ayuda y textos legales.
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { PlatoWeb } from '../src/tipos';
+import { COMBO, EXTRAS, h12, plata, radicar, type Menu, type Sede } from './datos';
+import { Boton, Foto, Logo, Plato, seArma } from './piezas';
+
+export const wa = (n = '', t = '') => `https://wa.me/57${n.replace(/\D/g, '').slice(-10)}${t ? `?text=${encodeURIComponent(t)}` : ''}`;
+export const tel = (n = '') => n.replace(/\D/g, '').slice(-10).replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
+export const estadoSede = (s: Sede) => (s.abierto ? `Abierto hasta las ${h12(s.cierra)}` : s.porque === 'horario' ? `Abre a las ${h12(s.abre)}` : 'Cerrado por ahora');
+const mapa = (s: Sede) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.direccion}, ${s.id === 'trailer' ? 'Ciudad Bolívar, ' : ''}Bogotá`)}`;
+export type Ir = (r: string) => void;
+export const A = ({ a, ir, children, c }: { a: string; ir: Ir; children: ComponentChildren; c?: string }) => <a href={a} class={c} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); ir(a); }}>{children}</a>;
+
+/** Un prenzado que se arma solo, una y otra vez, con platos de la carta. */
+function SeArma({ m }: { m: Menu }) {
+  const l = m.platos.filter((p) => p.cat === 'prenzados' && seArma(p));
+  const [i, setI] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const [ve, setVe] = useState(false);
+  useEffect(() => { const o = new IntersectionObserver(([e]) => setVe(e.isIntersecting), { threshold: .35 }); if (ref.current) o.observe(ref.current); return () => o.disconnect(); }, []);
+  useEffect(() => { if (!ve || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const t = setInterval(() => setI((x) => x + 1), 4600); return () => clearInterval(t); }, [ve]);
+  const p = l[i % l.length];
+  return <div class="se-arma" ref={ref}>{p && ve && <><div class="ciclo" key={i}><Plato p={p} /></div><p>{p.nombre}</p></>}</div>;
+}
+
+export function Inicio({ m, ir, pedir, abrir, sede }: { m: Menu; ir: Ir; pedir: (canal: 'domicilio' | 'llevar') => void; abrir: (p: PlatoWeb) => void; sede: Sede }) {
+  const cats = m.cats.filter((c) => c.id !== EXTRAS && m.platos.some((p) => p.cat === c.id));
+  const cara: Record<string, string> = { prenzados: 'prenzado-de-la-casa', hamburguesas: 'hamburguesa-criolla', hotdogs: 'hotdog-sencillo', salchipapas: 'salchipapa-de-la-casa', patacones: 'patacon-mixto' };
+  const riel = m.platos.filter((p) => p.cat === 'prenzados' && p.precio[sede.id] > 0);
+  const combo = m.platos.find((p) => p.id === COMBO), listos = m.platos.find((p) => p.cat === 'prenzados' && seArma(p));
+  return (
+    <main>
+      <section class="hero"><img src="/sitio/mesa.webp" alt="Prenzado, hamburguesa y patacón de Prenzao servidos en la mesa" fetchpriority="high" />
+        <div class="hero-t"><h1>Sazón colombiano, bien prenzao</h1><p>Prenzados, hamburguesas, salchipapas y patacones, hechos al momento.</p>
+          <div class="fila"><Boton c="g" onClick={() => pedir('domicilio')}>Pedir a domicilio</Boton><Boton c="g claro" onClick={() => pedir('llevar')}>Pasar por él</Boton></div></div></section>
+      <section class="ancho"><h2>¿De qué te antojas?</h2><div class="cats-i">{cats.map((c) => <A key={c.id} a={`/carta#${c.id}`} ir={ir}><span><Foto id={cara[c.id] ?? m.platos.find((p) => p.cat === c.id)?.foto} pronto /></span>{c.nombre}</A>)}</div></section>
+      <section class="ancho"><div class="tit"><h2>Los prenzados</h2><A a="/carta" ir={ir}>Ver toda la carta</A></div><div class="riel">{riel.map((p) => <Tarjeta key={p.id} p={p} precio={p.precio[sede.id]} abrir={() => abrir(p)} />)}</div></section>
+      <section class="arma-b"><div class="ancho"><SeArma m={m} /><div><h2>Ármalo y míralo pasar por la prensa</h2><p>Quita lo que no te gusta, súmale lo que sí. Lo ves armarse antes de pedirlo, y así mismo llega a la cocina.</p>{listos && <Boton c="g claro" onClick={() => abrir(listos)}>Armar un {listos.corto}</Boton>}</div></div></section>
+      {combo && combo.precio[sede.id] > 0 && <section class="combo"><div class="ancho"><div><h2>En combo sabe mejor</h2><p>Súmale papas y gaseosa a cualquier plato por <b>{plata(combo.precio[sede.id])}</b> más.</p><Boton c="g" onClick={() => ir('/carta')}>Elegir mi plato</Boton></div><Foto id={COMBO} alt="Papas y gaseosa" /></div></section>}
+      <Como ir={ir} />
+      <Sedes m={m} />
+      <section class="ancho estr"><h2>Preguntas frecuentes</h2><Preguntas m={m} /><p><A a="/ayuda" ir={ir}>Más ayuda, peticiones y quejas</A></p></section>
+    </main>
+  );
+}
+export function Tarjeta({ p, precio, abrir, lleva = 0, ag, dice }: { dice?: boolean; p: PlatoWeb; precio: number; abrir: () => void; lleva?: number; ag?: boolean }) {
+  return <button type="button" class={`tarj c-${p.cat} ${ag ? 'ag' : ''}`} disabled={ag} onClick={abrir} aria-label={`${p.nombre}, ${ag ? 'agotado por hoy' : plata(precio)}`}><span class="tarj-f"><Foto id={p.foto} /></span><b>{p.corto}</b>{dice && p.ing && <small>{p.ing.filter((x) => !/^pan\b/i.test(x)).join(', ')}</small>}<span class="tarj-p"><em>{ag ? 'Agotado hoy' : plata(precio)}</em>{!ag && <i class={lleva ? 'n' : ''}>{lleva || '+'}</i>}</span></button>;
+}
+export const Como = ({ ir }: { ir: Ir }) => (
+  <section class="ancho como" id="como"><div class="como-v"><video src="/sitio/como-pedir.mp4" poster="/sitio/como-pedir.webp" controls playsInline preload="none" aria-label="Video: cómo pedir en prenzao.com" /></div>
+    <div><h2>Así se pide</h2><ol class="pasos-c"><li><b>Escanea o entra</b><span>Con el QR de tu mesa o desde prenzao.com. No descargas nada ni creas cuenta.</span></li><li><b>Arma tu plato</b><span>Quita, agrega y mira cómo queda antes de pedirlo.</span></li><li><b>Pide y síguelo</b><span>Te decimos en cuánto está y ves cuándo sale de la plancha.</span></li></ol><A a="/carta" ir={ir} c="btn g">Empezar mi pedido</A></div></section>
+);
+export const Sedes = ({ m }: { m: Menu }) => (
+  <section class="sedes-b" id="sedes"><div class="ancho"><h2>Dónde estamos</h2><div class="sedes">{m.sedes.map((s) => <article key={s.id}><h3>Prenzao {s.nombre}</h3><p class={`est ${s.abierto ? 'si' : ''}`}>{estadoSede(s)}</p><p>{s.direccion}<br />{s.abre && `De ${h12(s.abre)} a ${h12(s.cierra)}`}</p><p class="fila"><a class="btn" href={mapa(s)} target="_blank" rel="noopener">Cómo llegar</a>{s.whatsapp && <a class="btn claro" href={wa(s.whatsapp)} target="_blank" rel="noopener">WhatsApp {tel(s.whatsapp)}</a>}</p></article>)}</div></div></section>
+);
+function Preguntas({ m }: { m: Menu }) {
+  const llave = m.sedes.some((s) => s.llave), dom = m.sedes.filter((s) => s.domicilio > 0);
+  const l: [string, string][] = [
+    ['¿Cómo puedo pagar?', `En efectivo o por transferencia al recibir${llave ? ', o con llave Bre-B desde la página' : ''}. Todavía no recibimos tarjeta ni PSE por la página.`],
+    ['¿Cuánto vale el domicilio?', dom.length === m.sedes.length ? dom.map((s) => `${s.nombre}: ${plata(s.domicilio)}`).join('. ') : 'Depende de la dirección. Te confirmamos el valor apenas recibimos tu pedido, antes de prepararlo.'],
+    ['¿Hasta dónde llevan?', 'Depende de tu dirección y de la sede. Haz el pedido con tu dirección completa y te confirmamos si llegamos antes de prepararlo.'],
+    ['¿Puedo cambiar o cancelar mi pedido?', 'Sí, mientras no hayamos empezado a prepararlo. Escríbenos por WhatsApp con el número de tu pedido.'],
+    ['¿Tengo que crear una cuenta?', 'No. Solo te pedimos tu nombre, y tu celular si es para llevar o a domicilio.'],
+    ['Tengo una alergia, ¿qué hago?', 'Escríbenos antes de pedir. En la cocina se manejan gluten, lácteos, huevo y otros alimentos, y puede haber trazas.'],
+  ];
+  return <div class="preg">{l.map(([q, r]) => <details key={q}><summary>{q}</summary><p>{r}</p></details>)}</div>;
+}
+export function Ayuda({ m, ir }: { m: Menu; ir: Ir }) {
+  const [d, setD] = useState({ nombre: '', contacto: '', tipo: 'Queja', texto: '', sede: 'tunal' });
+  const [r, setR] = useState<{ radicado: string; at: number } | null>(null);
+  const [e, setE] = useState('');
+  const poner = (k: keyof typeof d) => (x: { currentTarget: { value: string } }) => setD({ ...d, [k]: x.currentTarget.value });
+  return (
+    <main class="texto"><h1>Ayuda</h1><Preguntas m={m} />
+      <h2 id="pqr">Peticiones, quejas y reclamos</h2>
+      {r ? <div class="caja"><p><b>La recibimos. Tu número es {r.radicado}.</b></p><p>{new Date(r.at).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long', timeStyle: 'short' }).replace(/\.$/, '')}. Te respondemos en máximo 15 días hábiles. Guarda este número.</p></div>
+        : <form onSubmit={async (x) => { x.preventDefault(); setE(''); try { setR(await radicar(d)); } catch (y) { setE((y as Error).message); } }}>
+          <p>Cuéntanos qué pasó. Al enviarla recibes un número con fecha y hora.</p>
+          <label class="campo"><span>Tipo</span><select value={d.tipo} onChange={poner('tipo')}>{['Petición', 'Queja', 'Reclamo', 'Sugerencia', 'Mis datos personales'].map((t) => <option key={t}>{t}</option>)}</select></label>
+          <label class="campo"><span>Sede</span><select value={d.sede} onChange={poner('sede')}>{m.sedes.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
+          <label class="campo"><span>Tu nombre</span><input required maxLength={60} value={d.nombre} onInput={poner('nombre')} /></label>
+          <label class="campo"><span>Tu celular o correo, para responderte</span><input required minLength={7} maxLength={80} value={d.contacto} onInput={poner('contacto')} /></label>
+          <label class="campo"><span>¿Qué pasó?</span><textarea required minLength={10} maxLength={1500} rows={5} value={d.texto} onInput={poner('texto')} /></label>
+          {e && <p role="alert">{e}</p>}<Boton c="g" type="submit">Enviar</Boton></form>}
+      <p>También puedes acudir a la <a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a>, la autoridad que protege a los consumidores.</p>
+      <p><A a="/carta" ir={ir}>Volver a la carta</A></p></main>
+  );
+}
+export const Terminos = () => (
+  <main class="texto"><h1>Términos del servicio</h1><p>Aplican a los pedidos que haces en prenzao.com. Última actualización: 23 de diciembre de 2026.</p>
+    <h2>Tu pedido</h2><p>Un pedido queda en firme cuando la sede lo acepta. Antes de aceptarlo te confirmamos el tiempo y, si es a domicilio, su valor. Si no podemos prepararlo, te decimos por qué y no se cobra.</p>
+    <h2>Precios</h2><p>Están en pesos colombianos. Pagas el precio que viste al enviar el pedido, más el domicilio si aplica.</p>
+    <h2>Imágenes</h2><p>Son de referencia. El plato puede variar en su presentación.</p>
+    <h2>Cambios, cancelaciones y retracto</h2><p>Puedes cambiar o cancelar mientras no hayamos empezado a prepararlo. Por ser alimentos preparados al momento, después de eso no aplica el derecho de retracto. Si algo llegó mal, incompleto o en mal estado, escríbenos y lo solucionamos.</p>
+    <h2>Pagos</h2><p>Cuando pagas con transferencia o llave Bre-B, el pago se hace en la aplicación de tu banco. Prenzao no recibe ni guarda claves ni datos de tarjetas.</p>
+    <h2>Reclamos</h2><p>Los recibimos en la página de Ayuda, con número y fecha. También puedes acudir a la <a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a>.</p></main>
+);
+export const Privacidad = ({ m }: { m: Menu }) => (
+  <main class="texto"><h1>Tratamiento de datos personales</h1><p>Cómo usamos tu información, según la Ley 1581 de 2012. Última actualización: 23 de diciembre de 2026.</p>
+    <h2>Qué datos pedimos</h2><p>Tu nombre. Si es para llevar o a domicilio, tu celular. Si es a domicilio, tu dirección. Y lo que pediste.</p>
+    <h2>Para qué</h2><p>Para preparar, entregar y cobrar tu pedido, avisarte cómo va, atender reclamos y reconocerte cuando vuelvas a pedir. No los vendemos ni los usamos para publicidad de terceros.</p>
+    <h2>Dónde quedan</h2><p>En los equipos de Prenzao y en un servidor contratado con Cloudflare, que puede estar fuera de Colombia. También quedan en tu propio navegador, para no pedírtelos otra vez.</p>
+    <h2>Tus derechos</h2><p>Puedes conocer, corregir o pedir que borremos tus datos, y retirar tu autorización. Hazlo en la página de Ayuda, con el tipo «Mis datos personales», o por WhatsApp: {m.sedes.map((s) => `${s.nombre} ${tel(s.whatsapp)}`).join(', ')}.</p></main>
+);
+export const Pie = ({ m, ir }: { m: Menu; ir: Ir }) => (
+  <footer class="pie"><div class="ancho"><Logo /><nav aria-label="Prenzao"><b>Prenzao</b><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A></nav><nav aria-label="Ayuda"><b>Ayuda</b><A a="/ayuda" ir={ir}>Preguntas frecuentes</A><A a="/ayuda#pqr" ir={ir}>Peticiones y quejas</A><a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a></nav><nav aria-label="Legal"><b>Legal</b><A a="/terminos" ir={ir}>Términos</A><A a="/datos" ir={ir}>Datos personales</A></nav><nav aria-label="Contacto"><b>Contacto</b>{m.sedes.map((s) => <a key={s.id} href={wa(s.whatsapp)}>{s.nombre} {tel(s.whatsapp)}</a>)}</nav></div><p class="ancho">Prenzao, Bogotá. Imágenes de referencia.</p></footer>
+);

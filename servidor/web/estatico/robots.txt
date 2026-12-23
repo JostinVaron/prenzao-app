@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /app/
+Disallow: /seguir/
+Disallow: /api/
+Sitemap: https://prenzao.com/sitemap.xml
