@@ -45,7 +45,7 @@ function App() {
       <header class={`cab ${ruta === '/' ? 'sobre' : ''}`}><div class="ancho">
         <A a="/" ir={ir} c="cab-l"><Logo /></A>
         <nav aria-label="Principal"><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A><A a="/ayuda" ir={ir}>Ayuda</A></nav>
-        {punto ? <span class="donde"><b>{PUNTO[punto]}</b><small>Prenzao {s.nombre}</small></span> : <button type="button" class="donde" onClick={() => setElige({})}><b>{s.nombre}</b><small>{estadoSede(s)}</small></button>}
+        {punto ? <span class="donde"><b>{PUNTO[punto]}</b><small>Prenzao {s.nombre}</small></span> : <button type="button" class="donde" onClick={() => setElige({})}><b>{s.nombre}</b><small>{s.abierto && !s.para ? `Hasta las ${h12(s.cierra)}` : estadoSede(s)}</small></button>}
         {n ? <button type="button" key={golpe} class="bolsa" onClick={() => ir('/pedido')} aria-label={`Mi pedido, ${n}, ${plata(total)}`}><i>{n}</i><b>{plata(total)}</b></button> : <A a="/carta" ir={ir} c="btn pid">Pedir</A>}
       </div></header>
       {enCurso && !seg && <button type="button" class="curso" onClick={() => ir(`/seguir/${enCurso}`)}>Tienes un pedido en curso. <u>Ver cómo va</u></button>}

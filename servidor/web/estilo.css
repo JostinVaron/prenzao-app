@@ -142,3 +142,4 @@ main > .bloque { margin: clamp(1.25rem, 4vw, 2.5rem) auto; width: calc(100% - 1r
 @media (max-width: 45.99rem) { .como { display: flex; flex-direction: column; } .esc { order: 2; width: 100%; } .como > div:last-child { display: contents; } .como h2 { order: 1; } .pasos-c { order: 3; margin: 0; width: 100%; } .como > div:last-child .btn { order: 4; width: 100%; } .como { gap: 1.25rem; } }
 .cab .ancho:has(.bolsa) .donde small { display: none; } @media (min-width: 46rem) { .cab .ancho:has(.bolsa) .donde small { display: block; } }
 @media (max-width: 45.99rem) { main > .arma-b { padding-top: 4.25rem; } }
+@media (max-width: 45.99rem) { .hero .fila { display: grid; grid-template-columns: 1.2fr 1fr; } .hero .fila .btn { padding-inline: .5rem; font-size: 1.0625rem; } }
