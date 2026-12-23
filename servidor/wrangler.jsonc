@@ -1,6 +1,10 @@
 {
   "name": "prenzao-pedidos",
-  "main": "src/index.js",
+  "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true }
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"], "not_found_handling": "single-page-application" },
+  "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }, { "name": "PUERTA", "class_name": "Puerta" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala", "Puerta"] }],
+  "vars": { "ACTIVACION": "9ed799ac1258330ae771aee1783f7c4859a1b66a0711143a1be424afb955166f" }, // huella del código de activación; el código no se guarda aquí
+  "observability": { "enabled": true }
 }

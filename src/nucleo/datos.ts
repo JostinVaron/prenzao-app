@@ -4,7 +4,7 @@ import Dexie from 'dexie';
 import { useMemo, useSyncExternalStore } from 'react';
 import { CATEGORIAS } from './carta';
 import { diaDe } from './formato';
-import { fusionar, igual } from './fusion';
+import { enOrden, fusionar, igual } from './fusion';
 import { hlcNow, hlcObserve, setHlcNode } from './hlc';
 import { cartaInicial, cierreATurno, NEGOCIO, normalizar } from './migrar';
 import { TABLAS, type Ajustes, type Negocio, type NombreTabla, type Pedido, type Persona, type Producto, type Puesto, type Registro, type Rol, type Sede, type Sinc, type Tablas } from './tipos';
@@ -45,6 +45,7 @@ db.version(3).stores({ turnos: 'id, openedAt' }).upgrade(async (tx) => {
 });
 
 db.version(4).stores({ registro: 'id, at' });
+db.version(5).stores({ jornadas: 'id, inicio' });
 
 // ------------------------------------------------------------------ memoria
 type Oyente = () => void;
@@ -121,7 +122,7 @@ export async function abrir() {
     const [pedA, pedB, pedC, gastos, turnos, ...resto] = await Promise.all([
       db.table('orders').where('createdAt').above(desde).toArray(),
       db.table('orders').where('payStatus').equals('pendiente').toArray(),
-      db.table('orders').where('status').anyOf('preparando', 'listo', 'enviado').toArray(),
+      db.table('orders').where('status').anyOf('nuevo', 'preparando', 'listo', 'enviado').toArray(),
       db.table('expenses').where('createdAt').above(desde).toArray(),
       db.table('turnos').orderBy('openedAt').reverse().limit(80).toArray(),
       ...(['products', 'people', 'devices', 'config'] as const).map((t) => db.table(t).toArray()),
@@ -130,6 +131,8 @@ export async function abrir() {
     mem.expenses.poner(gastos);
     mem.turnos.poner(turnos);
     (['products', 'people', 'devices', 'config'] as const).forEach((t, i) => mem[t].poner(resto[i]));
+    mem.config.poner(mem.config.todos().map((c) => normalizar('config', c)));
+    mem.jornadas.poner(await db.table('jornadas').orderBy('inicio').reverse().limit(400).toArray());
     mem.registro.poner(await db.table('registro').orderBy('at').reverse().limit(300).toArray());
     mem.customers.poner(await db.table('customers').orderBy('lastAt').reverse().limit(400).toArray());
   }
@@ -162,6 +165,9 @@ function podar() {
 }
 
 // ------------------------------------------------------------------ escritura
+// marca única por cambio: dos cambios en el mismo milisegundo no se confunden al confirmar el envío
+let ultima = 0;
+export const marca = () => (ultima = Math.max(Date.now(), ultima + 0.001));
 const canal = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(PRACTICA ? 'pz-practica' : 'pz') : null;
 const alCambiar = new Set<Oyente>();
 export const onCambioLocal = (f: Oyente) => (alCambiar.add(f), () => void alCambiar.delete(f));
@@ -171,7 +177,7 @@ export async function mutar<K extends NombreTabla>(t: K, id: string, fn: (cur: T
   let out: Tablas[K] | undefined;
   const cambiar = (cur: Tablas[K] | undefined) => {
     const n = fn(cur);
-    return n && { ...n, id, _hlc: hlcNow() };
+    return n && ({ ...(t === 'orders' ? enOrden(n as Pedido) : n), id, _hlc: hlcNow() } as Tablas[K]);
   };
   if (sinDisco) out = cambiar(mem[t].m.get(id) as Tablas[K] | undefined);
   else
@@ -179,7 +185,7 @@ export async function mutar<K extends NombreTabla>(t: K, id: string, fn: (cur: T
       out = cambiar(await db.table(t).get(id));
       if (!out) return;
       await db.table(t).put(out);
-      if (!PRACTICA) await db.table('outbox').put({ key: `${t}/${id}`, table: t, id, at: Date.now() });
+      if (!PRACTICA) await db.table('outbox').put({ key: `${t}/${id}`, table: t, id, at: marca() });
     });
   if (out) {
     (mem[t] as unknown as Memoria<Sinc>).poner([out]);
@@ -191,30 +197,22 @@ export async function mutar<K extends NombreTabla>(t: K, id: string, fn: (cur: T
 export const guardar = <K extends NombreTabla>(t: K, fila: Tablas[K]) => mutar(t, fila.id, () => fila) as Promise<Tablas[K]>;
 export const cambiar = <K extends NombreTabla>(t: K, id: string, c: Partial<Tablas[K]>) => mutar(t, id, (cur) => cur && { ...cur, ...c });
 
-/** Aplica un cambio que llegó de otro equipo. Devuelve true si sabemos algo que él no. */
-export async function recibir(t: NombreTabla, cruda: Sinc): Promise<boolean> {
-  const fila = normalizar(t, cruda) as Sinc;
-  hlcObserve(fila._hlc);
-  let final: Sinc | undefined;
-  let sabemosMas = false;
-  await db.transaction('rw', db.table(t), db.table('outbox'), async () => {
-    const local = (await db.table(t).get(fila.id)) as Sinc | undefined;
-    const f = fusionar(t, local, fila);
-    if (!local || !igual(f, local)) {
-      await db.table(t).put(f);
-      final = f;
-    }
-    if (!igual(f, fila)) {
-      sabemosMas = true;
-      await db.table('outbox').put({ key: `${t}/${fila.id}`, table: t, id: fila.id, at: Date.now() });
-    }
+/** Aplica lo que llegó de otros equipos, en una sola escritura por tabla. */
+export async function recibirLote(t: NombreTabla, crudas: Sinc[]) {
+  const nuevas: Sinc[] = [];
+  await db.transaction('rw', db.table(t), async () => {
+    const por = new Map<string, Sinc>();
+    for (const c of crudas) { const f = normalizar(t, c) as Sinc; hlcObserve(f._hlc); const y = por.get(f.id); por.set(f.id, y ? fusionar(t, y, f) : f); }
+    const filas = [...por.values()];
+    const locales = (await db.table(t).bulkGet(filas.map((f) => f.id))) as (Sinc | undefined)[];
+    filas.forEach((f, i) => { const l = locales[i], x = fusionar(t, l, f); if (!l || !igual(x, l)) nuevas.push(x); });
+    if (nuevas.length) await db.table(t).bulkPut(nuevas);
   });
-  if (final) {
-    const viejo = t === 'orders' && (final as Pedido).createdAt < Date.now() - D3 && (final as Pedido).payStatus === 'pagado' && ['entregado', 'cancelado'].includes((final as Pedido).status);
-    if (!viejo) (mem[t] as unknown as Memoria<Sinc>).poner([final]);
-    canal?.postMessage({ t, id: fila.id });
-  }
-  return sabemosMas;
+  if (!nuevas.length) return;
+  const lim = Date.now() - D3;
+  const ver = t !== 'orders' ? nuevas : (nuevas as Pedido[]).filter((o) => o.createdAt >= lim || o.payStatus !== 'pagado' || !['entregado', 'cancelado'].includes(o.status));
+  if (ver.length) (mem[t] as unknown as Memoria<Sinc>).poner(ver);
+  if (nuevas.length < 40) for (const f of nuevas) canal?.postMessage({ t, id: f.id });
 }
 
 export async function ajustar(c: Partial<Ajustes>) {

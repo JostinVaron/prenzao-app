@@ -20,8 +20,11 @@ import { empezar, hechas } from '../ayuda/lecciones';
 import { LECCIONES, type Leccion } from '../ayuda/textos';
 import { avisar, Boton, Campo, CampoPlata, Enlace, Fichas, Fila, Grupo, Hoja, Interruptor, nombreCorto, Pantalla, Precio, Renglon, useRuta, Vacio } from '../ui/kit';
 import { alternarAgotado } from './Cocina';
+import { Pagina, Revisar, usePorRevisar } from './Pagina';
+import { abiertaDe, enHoras, useJornadas } from '../nucleo/jornada';
+import { hayHuella, COMO, ponerHuella, quitarHuella, tieneHuella } from '../acceso/huella';
 
-type V = 'inicio' | 'ventas' | 'carta' | 'cat' | 'equipo' | 'ajustes' | 'este' | 'equipos' | 'sedes' | 'enlace' | 'tiempos' | 'cuentas' | 'datos' | 'registro' | 'seguridad';
+type V = 'inicio' | 'ventas' | 'carta' | 'cat' | 'equipo' | 'ajustes' | 'este' | 'equipos' | 'sedes' | 'enlace' | 'tiempos' | 'cuentas' | 'datos' | 'registro' | 'seguridad' | 'pagina' | 'revisar';
 type Rango = 'hoy' | 'ayer' | '7' | '30';
 
 /** Para quien ve la plata. Primero la cifra que importa; lo demás, a un toque. */
@@ -33,6 +36,7 @@ export function Negocio({ puestos }: { puestos: () => void }) {
   const carta = useCarta();
   const st = useSincro();
   const sede = useSede();
+  const revisar = usePorRevisar().length;
   const p = { tono: 'ajo' as const, dir, nombre: r.v + (r.id ?? ''), volver };
   switch (r.v) {
     case 'ventas': return <Pantalla {...p} titulo="Ventas"><Ventas /></Pantalla>;
@@ -45,6 +49,8 @@ export function Negocio({ puestos }: { puestos: () => void }) {
     case 'enlace': return <Pantalla {...p} titulo="Pedidos por enlace"><EnlaceCliente /></Pantalla>;
     case 'tiempos': return <Pantalla {...p} titulo="Tiempos"><Tiempos /></Pantalla>;
     case 'cuentas': return <Pantalla {...p} titulo="Cuentas para recibir"><Cuentas /></Pantalla>;
+    case 'pagina': return <Pantalla {...p} titulo="prenzao.com"><PaginaWeb ir={() => ir({ v: 'revisar' })} /></Pantalla>;
+    case 'revisar': return <Pantalla {...p} titulo="¿Qué lleva?"><Revisar volver={volver} /></Pantalla>;
     case 'registro': return <Pantalla {...p} titulo="Registro"><Huella /></Pantalla>;
     case 'seguridad': return <Pantalla {...p} titulo="Seguridad"><Seguridad /></Pantalla>;
     case 'datos': return <Pantalla {...p} titulo="Copias y archivos"><Datos /></Pantalla>;
@@ -71,7 +77,8 @@ export function Negocio({ puestos }: { puestos: () => void }) {
             <div style={{ margin: '1rem 0 1.5rem' }}>{n.sedes.map((s) => <Fila key={s.id} a={s.nombre} b={dinero(suma(de(s.id)))} />)}</div></div>
           <div><Renglon t="Ventas" sub="Días, horas y lo más vendido" onClick={() => ir({ v: 'ventas' })} />
             <Renglon t="La carta" sub={faltan ? `${plural(faltan, 'producto', 'productos')} sin precio` : 'Precios y lo que se acabó'} onClick={() => ir({ v: 'carta' })} />
-            <Renglon t="El equipo" sub="Quién entra, a dónde y pagos" onClick={() => ir({ v: 'equipo' })} />
+            <Renglon t="prenzao.com" sub={revisar ? `${plural(revisar, 'plato', 'platos')} por revisar` : 'Pedidos por la página'} onClick={() => ir({ v: 'pagina' })} />
+            <Renglon t="El equipo" sub="Turnos, horas, permisos y pagos" onClick={() => ir({ v: 'equipo' })} />
             <Renglon t="Registro" sub="Quién hizo qué, y cuándo" onClick={() => ir({ v: 'registro' })} />
             <Renglon t="Ajustes" sub="Equipos, sedes y sonidos" onClick={() => ir({ v: 'ajustes' })} /></div>
         </div></Pantalla>
@@ -134,6 +141,11 @@ function Ventas() {
   );
 }
 
+function PaginaWeb({ ir }: { ir: () => void }) {
+  const [s, setS] = useState<Sede | null>(null);
+  return <><Pagina revisar={ir} editar={setS} /><EditarSede s={s} cerrar={() => setS(null)} /></>;
+}
+
 function Productos({ cat }: { cat: string }) {
   const n = useNegocio();
   const dia = useHoy();
@@ -158,9 +170,13 @@ function Equipo({ p }: { p: { tono: 'ajo'; dir: '' | 'ade' | 'atr'; nombre: stri
   const l = usePersonas();
   const [ed, setEd] = useState<Persona | null>(null);
   const [pago, setPago] = useState<{ p?: Persona } | null>(null);
+  const dia = useHoy();
+  const js = useTabla('jornadas');
+  const hoyH = useJornadas(dia), semana = useJornadas(moverDia(dia, -6));
+  const horas = (id: string) => [abiertaDe(js, id) ? 'En turno' : '', hoyH.get(id) ? `hoy ${enHoras(hoyH.get(id)!)}` : '', semana.get(id) ? `7 días ${enHoras(semana.get(id)!)}` : ''].filter(Boolean).join(', ');
   return (
     <Pantalla {...p} titulo="El equipo" pie={<Boton g onClick={() => setEd(personaNueva(l.length))}>Agregar persona</Boton>}>
-      {l.map((x) => <Renglon key={x.id} t={x.name} sub={[ROL[rolDe(x)], x.dailyRate ? `${dinero(x.dailyRate)} al día` : '', x.pinHash || PRACTICA ? '' : 'le falta crear su PIN'].filter(Boolean).join(', ')} onClick={() => setEd(x)}><Boton tono="suave" onClick={() => setPago({ p: x })}>Pagarle</Boton></Renglon>)}
+      {l.map((x) => <Renglon key={x.id} t={x.name} sub={[ROL[rolDe(x)], horas(x.id), x.dailyRate ? `${dinero(x.dailyRate)} al día` : '', x.pinHash || PRACTICA ? '' : 'le falta crear su PIN'].filter(Boolean).join(', ')} onClick={() => setEd(x)}><Boton tono="suave" onClick={() => setPago({ p: x })}>Pagarle</Boton></Renglon>)}
       <EditarPersona p={ed} cerrar={() => setEd(null)} />
       <PagarPersona abierta={!!pago} persona={pago?.p} cerrar={() => setPago(null)} />
     </Pantalla>
@@ -183,12 +199,21 @@ function EsteEquipo() {
     </div>
   );
 }
+function Huellita({ yo }: { yo: Persona }) {
+  const [hay, setHay] = useState(false);
+  useAjustes();
+  useEffect(() => { void hayHuella().then(setHay); }, []);
+  if (!hay) return <p className="apunte">Este equipo no tiene huella ni reconocimiento facial activado.</p>;
+  const on = tieneHuella(yo);
+  return <Interruptor on={on} poner={async (v) => { if (!v) return void quitarHuella(yo); if (await ponerHuella(yo)) avisar('Listo. La próxima vez entras así'); else avisar('No se activó', 'ojo'); }} sub="Úsalo solo en tu propio celular: cualquier huella guardada en este equipo entraría como tú">Entrar con {COMO}</Interruptor>;
+}
 function Seguridad() {
   const a = useAjustes();
   const yo = usePersonas().find((x) => x.id === a.personId);
   return (
     <div className="angosto">
       <Grupo t="Pedir PIN si nadie toca este equipo en" ayuda="La cocina no se bloquea mientras está en uso: pide el PIN al salir de ella."><Fichas valor={String(a.bloqueoMin)} opciones={[{ v: '5', t: '5 min' }, { v: '10', t: '10 min' }, { v: '30', t: '30 min' }, { v: '0', t: 'Nunca' }]} poner={(v) => { void ajustar({ bloqueoMin: Number(v) }); void anotar('seguridad', `Bloqueo en ${v === '0' ? 'nunca' : `${v} min`}`); }} /></Grupo>
+      {yo && !PRACTICA && <Huellita yo={yo} />}
       {yo && !PRACTICA && <Renglon t="Cambiar mi PIN" sub="También te da un código de recuperación nuevo" onClick={async () => { await guardar('people', { ...yo, pinHash: undefined, recHash: undefined }); cerrarSesion(); }} />}
       <p className="apunte" style={{ marginTop: '1.5rem' }}>Lo que viaja entre equipos va cifrado. Lo guardado en cada equipo depende del bloqueo de pantalla de Android: déjalo activado.</p>
     </div>
@@ -217,7 +242,7 @@ function Equipos() {
     <>
       {st.relojMalo && <div className="ojo">La hora de este equipo no coincide con la de los otros. Ponla en automático en los ajustes de Android.</div>}
       {equipos.filter((d) => !d.deleted && ahora - d.lastSeen < 30 * 86400000).sort((x, y) => y.lastSeen - x.lastSeen).map((d) => <Renglon key={d.id} t={`${d.name}${d.id === a.deviceId ? ' (este)' : ''}`} sub={`${n.sedes.find((s) => s.id === d.sede)?.nombre ?? 'Sin sede'}, visto hace ${hace(d.lastSeen, ahora).replace('ahora', 'un momento')}`} />)}
-      <div className="acc3"><Boton tono="naranja" onClick={() => setVer('qr')}>Conectar otro</Boton><Boton tono="suave" onClick={() => setVer('rutas')}>{st.rutas.some((x) => x.ok) ? 'Conexión buena' : 'Sin conexión'}</Boton></div>
+      <div className="acc3"><Boton tono="naranja" onClick={() => setVer('qr')}>Conectar otro</Boton><Boton tono="suave" onClick={() => setVer('rutas')}>{st.conexion === 'enVivo' ? 'Conectado en vivo' : st.conexion === 'respaldo' ? 'Conexión lenta' : 'Sin conexión'}</Boton></div>
       <p style={{ marginTop: '1.5rem' }}><Enlace onClick={() => setVer('sacar')}>Se perdió o robaron un equipo</Enlace></p>
       <Conectar abierta={ver === 'qr'} cerrar={cerrar} /><Rutas abierta={ver === 'rutas'} cerrar={cerrar} />
       <Hoja abierta={ver === 'sacar'} cerrar={cerrar} titulo="Cambiar la llave" pie={<Boton g onClick={async () => { await (await motor()).cambiarLlave(); avisar('Llave nueva lista'); setVer('qr'); }}>Cambiar la llave</Boton>}>
@@ -347,11 +372,15 @@ function EditarSede({ s, cerrar }: { s: Sede | null; cerrar: () => void }) {
   const poner = (c: Partial<Sede>) => setD({ ...d, ...c });
   return (
     <Hoja abierta={!!s} cerrar={cerrar} titulo={d.nombre} pie={<Boton g onClick={async () => { await guardarSede(d.id, { ...d, whatsapp: d.whatsapp?.replace(/\D/g, '') }); avisar('Sede guardada'); cerrar(); }}>Guardar</Boton>}>
-      <Campo t="WhatsApp de esta sede" ayuda="Aquí llegan los pedidos del enlace."><input className="entrada" inputMode="tel" value={d.whatsapp ?? ''} onChange={(e) => poner({ whatsapp: e.target.value })} /></Campo>
+      <Campo t="WhatsApp de esta sede" ayuda="El cliente puede escribir a este número."><input className="entrada" inputMode="tel" value={d.whatsapp ?? ''} onChange={(e) => poner({ whatsapp: e.target.value })} /></Campo>
       <Campo t="Dirección" ayuda="Sale en el mensaje al cliente que recoge."><input className="entrada" value={d.direccion ?? ''} onChange={(e) => poner({ direccion: e.target.value })} /></Campo>
+      <div className="pareja"><Campo t="Abre"><input className="entrada" type="time" value={d.abre ?? ''} onChange={(e) => poner({ abre: e.target.value || undefined })} /></Campo><Campo t="Cierra"><input className="entrada" type="time" value={d.cierra ?? ''} onChange={(e) => poner({ cierra: e.target.value || undefined })} /></Campo></div>
+      <Campo t="Valor del domicilio" ayuda="En cero, la caja lo pone al aceptar cada pedido."><CampoPlata v={d.domicilio} poner={(domicilio) => poner({ domicilio })} /></Campo>
+      <Campo t="Domicilio desde" ayuda="Pedido mínimo para llevarlo. En cero, sin mínimo."><CampoPlata v={d.minimo ?? 0} poner={(v) => poner({ minimo: v || undefined })} /></Campo>
+      <Campo t="Llave Bre-B" ayuda="Con ella el cliente puede pagar desde la página. La caja confirma que llegó."><input className="entrada" autoComplete="off" value={d.llave?.valor ?? ''} onChange={(e) => poner({ llave: { ...d.llave, valor: e.target.value.trim() } })} /></Campo>
+      {d.llave?.valor && <Campo t="¿A nombre de quién?" ayuda="El cliente lo compara antes de enviar la plata."><input className="entrada" value={d.llave.nombre ?? ''} onChange={(e) => poner({ llave: { ...d.llave!, nombre: e.target.value } })} /></Campo>}
       <Campo t="Meta de venta al día" ayuda="En cero no se muestra."><CampoPlata v={d.meta} poner={(meta) => poner({ meta })} /></Campo>
       <Campo t="Base de la caja"><CampoPlata v={d.base} poner={(base) => poner({ base })} /></Campo>
-      <Campo t="Valor del domicilio"><CampoPlata v={d.domicilio} poner={(domicilio) => poner({ domicilio })} /></Campo>
     </Hoja>
   );
 }
@@ -380,14 +409,13 @@ function Conectar({ abierta, cerrar }: { abierta: boolean; cerrar: () => void })
 
 function Rutas({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
   const st = useSincro();
-  const [t, setT] = useState('');
-  useEffect(() => { if (abierta) void motor().then((m) => setT(m.rutas().join('\n'))); }, [abierta]);
+  const QUE = { enVivo: 'En vivo', respaldo: 'Lenta: esta red no deja la conexión directa', sin: 'Sin conexión' };
   return (
-    <Hoja abierta={abierta} cerrar={cerrar} titulo="Conexión" sub="Los cambios viajan cifrados por varias rutas a la vez. Con una que funcione basta." pie={<Boton g onClick={async () => { await (await motor()).cambiarRutas(t.split(/\s+/).filter((u) => /^wss?:\/\//.test(u))); avisar('Rutas guardadas'); cerrar(); }}>Guardar</Boton>}>
-      {st.rutas.map((x) => <Renglon key={x.url} t={x.url.replace(/^wss?:\/\//, '')} sub={x.ok ? 'Conectada' : 'Sin respuesta'} />)}
-      {!st.rutas.length && <Vacio t="Este equipo aún no está conectado" />}
-      <Campo t="Rutas, una por línea" ayuda="Cámbialas solo si montas un servidor propio (carpeta relay del repositorio)."><textarea className="entrada" rows={6} value={t} onChange={(e) => setT(e.target.value)} /></Campo>
-      <Boton tono="suave" onClick={async () => { await (await motor()).republicar(); avisar('Enviando todo otra vez'); }}>Volver a enviar todo</Boton>
+    <Hoja abierta={abierta} cerrar={cerrar} titulo="Conexión" sub="Los equipos hablan por el servidor de Prenzao. Todo viaja cifrado.">
+      <Fila a="Estado" b={QUE[st.conexion]} />
+      {st.demora != null && <Fila a="Un cambio tarda" b={`${(st.demora / 1000).toFixed(2).replace('.', ',')} s`} />}
+      <Fila a="Por enviar" b={st.pendientes} />
+      <div className="acc3"><Boton tono="suave" onClick={async () => { await (await motor()).republicar(); avisar('Enviando todo otra vez'); }}>Volver a enviar todo</Boton></div>
     </Hoja>
   );
 }

@@ -34,7 +34,7 @@ export async function importarRespaldo(f: File): Promise<number> {
     await db.transaction('rw', db.table(t), db.table('outbox'), async () => {
       const locales = await db.table(t).bulkGet(filas.map((r) => r.id));
       await db.table(t).bulkPut(filas.map((r, i) => fusionar(t, locales[i] as Sinc | undefined, r)));
-      await db.table('outbox').bulkPut(filas.map((r) => ({ key: `${t}/${r.id}`, table: t, id: r.id, at: Date.now() })));
+      await db.table('outbox').bulkPut(filas.map((r) => ({ key: `${t}/${r.id}`, table: t, id: r.id, at: 1 })));
     });
     n += filas.length;
   }

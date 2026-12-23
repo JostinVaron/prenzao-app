@@ -2,9 +2,9 @@
 // llegan exactamente al mismo estado. Nadie pisa lo del otro.
 import { estadoPago } from './cuentas';
 import { hlcMax } from './hlc';
-import type { Estado, Movimiento, NombreTabla, Pago, Pedido, PorSede, Producto, Sinc, Suceso, Turno } from './tipos';
+import type { Estado, Jornada, Movimiento, NombreTabla, Pago, Pedido, PorSede, Producto, Sinc, Suceso, Turno } from './tipos';
 
-const RANGO: Record<Estado, number> = { preparando: 1, listo: 2, enviado: 3, entregado: 4, cancelado: 5 };
+const RANGO: Record<Estado, number> = { nuevo: 0, preparando: 1, listo: 2, enviado: 3, entregado: 4, cancelado: 5 };
 
 /** Texto estable de un registro: sirve para comparar y para desempatar igual en todos los equipos. */
 export function canon(v: unknown): string {
@@ -45,6 +45,11 @@ export function fusionar<T extends Sinc>(tabla: NombreTabla, a: T | undefined, b
     base.moves = union<Movimiento>(ta.moves, tb.moves, (m) => m.id);
     Object.assign(out, base);
   }
+  if (tabla === 'jornadas') {
+    // si uno la cerró y otro aún no lo sabía, queda cerrada
+    const ja = a as unknown as Jornada, jb = b as unknown as Jornada;
+    if (!!ja.fin !== !!jb.fin) (out as unknown as Jornada).fin = ja.fin ?? jb.fin;
+  }
   if (tabla === 'expenses') {
     const foto = (a as { photo?: Blob }).photo ?? (b as { photo?: Blob }).photo; // la foto completa no viaja
     if (foto) (out as { photo?: Blob }).photo = foto;
@@ -64,13 +69,16 @@ function union<X extends { at: number }>(a: X[] = [], b: X[] = [], id: (x: X) =>
   return [...m.values()].sort((x, y) => x.at - y.at || (id(x) < id(y) ? -1 : 1));
 }
 
+const deSuceso = (x: Suceso) => `${x.status}|${x.at}|${x.detail ?? ''}|${x.by ?? ''}`;
+/** Un solo orden posible para la historia y los pagos: así todas las copias son iguales letra por letra. */
+export const enOrden = (o: Pedido): Pedido => ({ ...o, log: union<Suceso>(o.log, [], deSuceso), payments: union(o.payments, [], (p) => p.id) });
 const unirPago = (p: Pago, q: Pago): Pago => {
   if (!p.anulado && !q.anulado) return p;
   if (p.anulado && q.anulado) return p.anulado.at <= q.anulado.at ? p : q;
   return p.anulado ? p : q;
 };
 
-const CONTENIDO = ['channel', 'items', 'subtotal', 'deliveryFee', 'descuento', 'total', 'customer', 'note', 'cambios', 'pagaCon', '_c'] as const;
+const CONTENIDO = ['channel', 'items', 'subtotal', 'deliveryFee', 'descuento', 'total', 'customer', 'note', 'cambios', 'pagaCon', 'domPend', 'prometido', '_c'] as const;
 
 function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   const out: Pedido = { ...gana(a, b, a._hlc, b._hlc) };
@@ -87,7 +95,7 @@ function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   // Plata: se suman los pagos de todos; una anulación nunca se deshace
   out.payments = union(a.payments, b.payments, (p) => p.id, unirPago);
   out.payStatus = estadoPago(out);
-  out.log = union<Suceso>(a.log, b.log, (x) => `${x.status}|${x.at}|${x.detail ?? ''}|${x.by ?? ''}`);
+  out.log = union<Suceso>(a.log, b.log, deSuceso);
   out.updatedAt = Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0);
   out.lastNudgeAt = Math.max(a.lastNudgeAt ?? 0, b.lastNudgeAt ?? 0) || undefined;
   out._hlc = hlcMax(a._hlc, b._hlc);

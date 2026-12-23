@@ -7,8 +7,8 @@ import type { Negocio, NombreTabla, Pedido, Persona, Producto, Sede, Turno } fro
 type Fila = Record<string, any>;
 
 export const SEDES: Sede[] = [
-  { id: 'trailer', nombre: 'Tráiler', direccion: 'Parque Bonavista 2', meta: 0, base: 0, domicilio: 0, canales: ['aqui', 'llevar', 'domicilio'] },
-  { id: 'tunal', nombre: 'El Tunal', direccion: 'Cra 26 No. 48C-07 Sur, Local 01', meta: 0, base: 0, domicilio: 0, canales: ['aqui', 'llevar', 'domicilio'] },
+  { id: 'trailer', nombre: 'Express', direccion: 'Parque Bonavista 2', whatsapp: '3206184428', abre: '18:00', cierra: '23:45', web: true, meta: 0, base: 0, domicilio: 0, canales: ['aqui', 'llevar', 'domicilio'] },
+  { id: 'tunal', nombre: 'Tunal', direccion: 'Cra 26 No. 48C-07 Sur, Local 01', whatsapp: '3001629507', abre: '13:00', cierra: '22:00', web: true, meta: 0, base: 0, domicilio: 0, canales: ['aqui', 'llevar', 'domicilio'] },
 ];
 
 export const NEGOCIO: Negocio = {
@@ -67,7 +67,11 @@ function pedido(r: Fila): Pedido {
 }
 
 function negocio(r: Fila): Negocio {
-  if (Array.isArray(r.sedes)) return r as Negocio;
+  if (Array.isArray(r.sedes)) {
+    if (r.sedes.every((s: Fila) => s.abre)) return r as Negocio;
+    // desde la 4.0 cada sede tiene horario, WhatsApp y página: se completa sin tocar lo que ya escribieron
+    return { ...r, sedes: r.sedes.map((s: Fila) => { const f = SEDES.find((x) => x.id === s.id); return f && !s.abre ? { ...f, ...s, abre: f.abre, cierra: f.cierra, web: s.web ?? true, whatsapp: s.whatsapp || f.whatsapp, nombre: ['Tráiler', 'El Tunal'].includes(s.nombre) ? f.nombre : s.nombre } : s; }) } as Negocio;
+  }
   const { whatsapp, cashBase, defaultDeliveryFee, dailyGoal, ...n } = r;
   const sedes = SEDES.map((s) => (s.id === 'trailer' ? { ...s, whatsapp, base: cashBase ?? 0, domicilio: defaultDeliveryFee ?? 0, meta: dailyGoal ?? 0 } : s));
   return { ...NEGOCIO, ...n, sedes } as Negocio;

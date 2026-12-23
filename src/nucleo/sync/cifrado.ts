@@ -1,13 +1,12 @@
 // Cifrado de extremo a extremo. La llave del negocio (32 bytes) solo vive en los
-// dispositivos autorizados. Los relays solo ven texto cifrado e identificadores opacos.
-import { getPublicKey } from 'nostr-tools/pure';
+// dispositivos autorizados. El servidor solo ve texto cifrado e identificadores opacos.
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 export interface BizKeys {
-  sk: Uint8Array; // llave de firma Nostr del negocio
-  pk: string;
+  sala: string; // dónde se reúnen los equipos del negocio
+  clave: string; // con qué se entra a esa sala
   aes: CryptoKey;
   hmac: CryptoKey;
 }
@@ -15,11 +14,13 @@ export interface BizKeys {
 export async function deriveKeys(secret: Uint8Array): Promise<BizKeys> {
   const base = await crypto.subtle.importKey('raw', secret as BufferSource, 'HKDF', false, ['deriveBits', 'deriveKey']);
   const params = (info: string) => ({ name: 'HKDF', hash: 'SHA-256', salt: enc.encode('prenzao-v1'), info: enc.encode(info) });
-  const sk = new Uint8Array(await crypto.subtle.deriveBits(params('nostr-sk'), base, 256));
+  const bits = async (info: string, n: number) => new Uint8Array(await crypto.subtle.deriveBits(params(info), base, n));
+  const sala = [...(await bits('sala', 128))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const clave = b64url(await bits('clave-sala', 256));
   const aes = await crypto.subtle.deriveKey(params('aes-gcm'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const hraw = new Uint8Array(await crypto.subtle.deriveBits(params('d-tag'), base, 256));
   const hmac = await crypto.subtle.importKey('raw', hraw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return { sk, pk: getPublicKey(sk), aes, hmac };
+  return { sala, clave, aes, hmac };
 }
 
 export function randomSecret(): Uint8Array {
@@ -67,7 +68,7 @@ export async function open<T>(keys: BizKeys, content: string): Promise<T> {
   return JSON.parse(dec.decode(data)) as T;
 }
 
-/** Identificador opaco por registro: el relay no puede saber qué es ni de qué tabla. */
+/** Identificador opaco por registro: el servidor no puede saber qué es ni de qué tabla. */
 export async function opaqueId(keys: BizKeys, s: string): Promise<string> {
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', keys.hmac, enc.encode(s)));
   return [...sig.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -76,12 +77,11 @@ export async function opaqueId(keys: BizKeys, s: string): Promise<string> {
 // ---------- Código de vinculación ----------
 export interface PairPayload {
   secret: Uint8Array;
-  relays?: string[];
   name?: string;
 }
 
 export function makePairCode(p: PairPayload): string {
-  const extra = b64url(enc.encode(JSON.stringify({ r: p.relays, n: p.name })));
+  const extra = b64url(enc.encode(JSON.stringify({ n: p.name })));
   return `PZ1.${b64url(p.secret)}.${extra}`;
 }
 
@@ -90,16 +90,14 @@ export function parsePairCode(code: string): PairPayload | null {
   if (!m) return null;
   const secret = fromB64url(m[1]);
   if (secret.length !== 32) return null;
-  let relays: string[] | undefined;
   let name: string | undefined;
   if (m[2]) {
     try {
       const j = JSON.parse(dec.decode(fromB64url(m[2])));
-      relays = Array.isArray(j.r) ? j.r : undefined;
       name = typeof j.n === 'string' ? j.n : undefined;
     } catch {
       /* noop */
     }
   }
-  return { secret, relays, name };
+  return { secret, name };
 }

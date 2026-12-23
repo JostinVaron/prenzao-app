@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShareIntakePlugin.class);
         registerPlugin(PantallaPlugin.class);
+        registerPlugin(HuellaPlugin.class);
         super.onCreate(savedInstanceState);
         handleShare(getIntent(), false);
     }

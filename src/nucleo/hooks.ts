@@ -46,10 +46,11 @@ export function usePedidos(sede?: string) {
     const activos = propios.filter((o) => ACTIVOS.includes(o.status)).sort(porHora);
     return {
       activos,
+      porAceptar: propios.filter((o) => o.status === 'nuevo').sort(porHora),
       cocina: activos.filter((o) => o.status === 'preparando').sort((a, b) => Number(!!b.customer?.urgent) - Number(!!a.customer?.urgent) || porHora(a, b)),
       listos: activos.filter((o) => o.status === 'listo').sort((a, b) => a.statusAt - b.statusAt),
       camino: activos.filter((o) => o.status === 'enviado').sort((a, b) => a.statusAt - b.statusAt),
-      porCobrar: propios.filter((o) => o.status !== 'cancelado' && estadoPago(o) === 'pendiente').sort(porHora),
+      porCobrar: propios.filter((o) => o.status !== 'cancelado' && o.status !== 'nuevo' && estadoPago(o) === 'pendiente').sort(porHora),
       hoy: propios.filter((o) => o.dayKey === dia).sort((a, b) => b.createdAt - a.createdAt),
       propios,
     };

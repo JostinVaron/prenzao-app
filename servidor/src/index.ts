@@ -1,0 +1,301 @@
+// Servidor de Prenzao. Dos trabajos:
+//  1. Sala: todos los equipos del negocio conectados en vivo. Guarda cada registro CIFRADO (no puede leerlo) y
+//     no deja que un cambio pise a otro: si alguien escribió antes, devuelve esa versión para fusionar y reintentar.
+//  2. Página de pedidos: menú, pedidos de clientes y seguimiento.
+import { DurableObject } from 'cloudflare:workers';
+import type { EstadoWeb, MenuWeb, PedidoNuevo, Seguimiento } from './tipos';
+
+interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; ACTIVACION: string; SIN_LIMITE?: string }
+const enc = new TextEncoder();
+const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' };
+const json = (v: unknown, status = 200) => Response.json(v, { status, headers: { ...CORS, 'cache-control': 'no-store' } });
+const mal = (m: string, status = 400) => json({ error: m }, status);
+
+// Bogotá no cambia de hora: siempre UTC−5
+const bogota = (t = Date.now()) => new Date(t - 5 * 3600000);
+const diaDe = (corte: number, t = Date.now()) => bogota(t - corte * 3600000).toISOString().slice(0, 10);
+export function enHorario(abre?: string, cierra?: string, t = Date.now()) {
+  if (!abre || !cierra) return true;
+  const d = bogota(t), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const n = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
+  const a = n(abre), c = n(cierra);
+  return a <= c ? m >= a && m < c : m >= a || m < c;
+}
+
+type Poner = { k: 'poner'; n: number; d: string; base: number; c: string; pub?: { id: string; estado: EstadoWeb; domicilio: number | null; total: number; min?: number; pagado?: boolean; motivo?: string } };
+type Adj = { t: 'equipo'; id: string; sede: string; al?: boolean } | { t: 'cliente'; id: string };
+const PAGINA = 200;
+const VIVO = 150_000; // un equipo cuenta como atendiendo si dio señal hace menos de esto
+
+export class Sala extends DurableObject<Env> {
+  private sql = this.ctx.storage.sql;
+  private seq = 0;
+  private epoca = '';
+  private menu: MenuWeb | null = null;
+  private sondeo = new Map<string, number>(); // sede → última consulta por HTTP
+  private golpes = new Map<string, number[]>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS reg(d TEXT PRIMARY KEY, seq INTEGER NOT NULL, c TEXT NOT NULL) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS reg_seq ON reg(seq);
+      CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS web(id TEXT PRIMARY KEY, at INTEGER NOT NULL, v TEXT NOT NULL) WITHOUT ROWID;`);
+    this.seq = (this.sql.exec('SELECT MAX(seq) m FROM reg').one().m as number) ?? 0;
+    this.epoca = this.leer('epoca') ?? '';
+    const m = this.leer('menu');
+    this.menu = m ? JSON.parse(m) : null;
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'P'));
+  }
+  private leer(k: string): string | undefined { return this.sql.exec('SELECT v FROM kv WHERE k=?', k).toArray()[0]?.v as string | undefined; }
+  private anotar(k: string, v: string) { this.sql.exec('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, v); }
+
+  /** La primera vez que un negocio se conecta, su clave queda fijada. Después solo entra quien la tenga. */
+  private async autorizado(clave: string): Promise<boolean> {
+    if (!/^[A-Za-z0-9_-]{40,50}$/.test(clave)) return false;
+    const h = await sha(clave);
+    const g = this.leer('clave');
+    if (g) return g === h;
+    this.anotar('clave', h);
+    this.epoca = crypto.randomUUID();
+    this.anotar('epoca', this.epoca);
+    return true;
+  }
+  esMia(clave: string) { return this.autorizado(clave); }
+
+  async fetch(req: Request): Promise<Response> {
+    const u = new URL(req.url);
+    const cliente = u.searchParams.get('seguir');
+    if (req.headers.get('upgrade') === 'websocket') {
+      const par = new WebSocketPair();
+      if (cliente) {
+        if (!this.ver(cliente)) return mal('Ese pedido no existe', 404);
+        this.ctx.acceptWebSocket(par[1], [`c:${cliente}`]);
+        par[1].serializeAttachment({ t: 'cliente', id: cliente } satisfies Adj);
+        par[1].send(JSON.stringify(this.ver(cliente)));
+        return new Response(null, { status: 101, webSocket: par[0] });
+      }
+      // la clave viaja como subprotocolo: así no queda escrita en ninguna dirección
+      const clave = (req.headers.get('sec-websocket-protocol') ?? '').split(',').map((x) => x.trim())[1] ?? '';
+      if (!(await this.autorizado(clave))) return mal('Sin permiso', 401);
+      const id = (u.searchParams.get('eq') ?? '').slice(0, 64), sede = (u.searchParams.get('sede') ?? '').slice(0, 24);
+      this.ctx.acceptWebSocket(par[1], ['equipo', `e:${id}`]);
+      par[1].serializeAttachment({ t: 'equipo', id, sede } satisfies Adj);
+      // si el mismo equipo dejó una conexión vieja colgada, se suelta
+      for (const w of this.ctx.getWebSockets(`e:${id}`)) if (w !== par[1]) try { w.close(4000, 'otra'); } catch { /* ya cerrada */ }
+      return new Response(null, { status: 101, webSocket: par[0], headers: { 'sec-websocket-protocol': 'pz' } });
+    }
+    // Camino de respaldo por HTTP, para redes que no dejan pasar conexiones en vivo
+    if (!(await this.autorizado((req.headers.get('authorization') ?? '').replace('Bearer ', '')))) return mal('Sin permiso', 401);
+    const b = (await req.json()) as { desde: number; epoca?: string; poner?: Poner[]; menu?: MenuWeb; sede?: string };
+    if (b.sede) this.sondeo.set(b.sede, Date.now());
+    const r = (b.poner ?? []).slice(0, 100).map((p) => this.poner(p));
+    if (b.menu) this.ponerMenu(b.menu);
+    const desde = b.epoca === this.epoca ? b.desde : 0;
+    const f = this.sql.exec('SELECT d,seq,c FROM reg WHERE seq>? ORDER BY seq LIMIT ?', desde, PAGINA).toArray().map((x) => [x.d, x.seq, x.c]);
+    return json({ epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', r, f, fin: f.length < PAGINA });
+  }
+
+  webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer) {
+    const a = ws.deserializeAttachment() as Adj;
+    if (a?.t !== 'equipo' || typeof msg !== 'string' || msg.length > 900_000) return;
+    let m: any;
+    try { m = JSON.parse(msg); } catch { return; }
+    if (m.k === 'poner') return ws.send(JSON.stringify(this.poner(m, ws)));
+    if (m.k === 'menu') return this.ponerMenu(m.menu);
+    if (m.k === 'hola') {
+      ws.serializeAttachment({ ...a, al: true });
+      const desde = m.epoca === this.epoca ? Number(m.desde) || 0 : 0;
+      ws.send(JSON.stringify({ k: 'hola', epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', hora: Date.now(), desde }));
+      for (let s = desde; ;) {
+        const f = this.sql.exec('SELECT d,seq,c FROM reg WHERE seq>? ORDER BY seq LIMIT ?', s, PAGINA).toArray();
+        const fin = f.length < PAGINA;
+        ws.send(JSON.stringify({ k: 'lote', f: f.map((x) => [x.d, x.seq, x.c]), fin }));
+        if (fin) return;
+        s = f[f.length - 1].seq as number;
+      }
+    }
+  }
+  webSocketClose(ws: WebSocket, code: number) { try { ws.close(code === 1006 ? 1000 : code); } catch { /* ya cerrada */ } }
+  webSocketError() { /* el equipo vuelve a conectarse solo */ }
+
+  private poner(m: Poner, de?: WebSocket) {
+    if (typeof m.d !== 'string' || typeof m.c !== 'string' || m.d.length > 80 || m.d.startsWith('w/')) return { k: 'mal', n: m.n, d: m.d };
+    const cur = this.sql.exec('SELECT seq,c FROM reg WHERE d=?', m.d).toArray()[0];
+    if (cur && cur.c === m.c) return { k: 'ok', n: m.n, d: m.d, seq: cur.seq }; // reintento de algo que ya había llegado
+    if (cur && cur.seq !== m.base) return { k: 'no', n: m.n, d: m.d, seq: cur.seq, c: cur.c };
+    const seq = this.escribir(m.d, m.c, de);
+    if (m.pub) this.publicarEstado(m.pub);
+    return { k: 'ok', n: m.n, d: m.d, seq };
+  }
+  private escribir(d: string, c: string, de?: WebSocket) {
+    const seq = ++this.seq;
+    this.sql.exec('INSERT INTO reg(d,seq,c) VALUES(?,?,?) ON CONFLICT(d) DO UPDATE SET seq=excluded.seq,c=excluded.c', d, seq, c);
+    const t = JSON.stringify({ k: 'f', f: [d, seq, c] });
+    for (const w of this.ctx.getWebSockets('equipo')) if (w !== de && (w.deserializeAttachment() as { al?: boolean })?.al) try { w.send(t); } catch { /* se pondrá al día al volver */ }
+    return seq;
+  }
+  private ponerMenu(m: MenuWeb) {
+    if (!m || typeof m.v !== 'string' || !Array.isArray(m.platos) || m.platos.length > 400 || (this.menu && m.v <= this.menu.v)) return;
+    this.menu = m;
+    this.anotar('menu', JSON.stringify(m));
+  }
+
+  // ------------------------------------------------------------------ página de pedidos
+  private atendida(sede: string) {
+    const ya = Date.now();
+    if (ya - (this.sondeo.get(sede) ?? 0) < VIVO) return true;
+    return this.ctx.getWebSockets('equipo').some((w) => {
+      const a = w.deserializeAttachment() as Adj & { sede?: string; al?: boolean };
+      const t = this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime();
+      return a?.sede === sede && !!a.al && (t === undefined || ya - t < VIVO);
+    });
+  }
+  private porque(id: string): '' | 'pausa' | 'horario' | 'nadie' {
+    const s = this.menu?.sedes.find((x) => x.id === id);
+    if (!s || !s.web) return 'pausa';
+    if (!enHorario(s.abre, s.cierra)) return 'horario';
+    return this.atendida(id) ? '' : 'nadie';
+  }
+  verMenu() {
+    if (!this.menu) return null;
+    return { ...this.menu, dia: diaDe(this.menu.corte), sedes: this.menu.sedes.map((s) => { const p = this.porque(s.id); return { ...s, abierto: !p, porque: p }; }) };
+  }
+  private frenar(ip: string, n: number, ms: number) {
+    if (this.env.SIN_LIMITE === '1') return false;
+    const ya = Date.now(), l = (this.golpes.get(ip) ?? []).filter((t) => ya - t < ms);
+    l.push(ya);
+    this.golpes.set(ip, l);
+    if (this.golpes.size > 5000) this.golpes.clear();
+    return l.length > n;
+  }
+
+  pedir(p: PedidoNuevo, ip: string): { error: string; status?: number } | Seguimiento {
+    const m = this.menu;
+    if (!m) return { error: 'Aún no recibimos pedidos por aquí', status: 503 };
+    if (!/^[A-Za-z0-9-]{16,40}$/.test(p.idem ?? '')) return { error: 'Pedido inválido' };
+    const ya = this.ver(p.idem);
+    if (ya) return ya; // el mismo envío repetido no crea dos pedidos
+    const s = m.sedes.find((x) => x.id === p.sede);
+    if (!s) return { error: 'Elige una sede' };
+    const porque = this.porque(s.id);
+    if (porque) return { error: porque === 'horario' ? 'Ya cerramos por hoy' : 'En este momento no estamos recibiendo pedidos', status: 409 };
+    if (this.frenar(ip, 20, 600_000)) return { error: 'Son muchos pedidos seguidos. Espera unos minutos', status: 429 };
+    const t = (x: unknown, n: number) => String(x ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, n);
+    const nombre = t(p.nombre, 40), celular = String(p.celular ?? '').replace(/\D/g, '').slice(-10), direccion = t(p.direccion, 160);
+    if (!nombre) return { error: 'Falta tu nombre' };
+    if (!s.canales.includes(p.canal)) return { error: 'Esa forma de entrega no está disponible' };
+    if (p.canal !== 'aqui' && !/^3\d{9}$/.test(celular)) return { error: 'Revisa tu celular: son 10 números' };
+    if (p.canal === 'domicilio' && direccion.length < 8) return { error: 'Falta la dirección completa' };
+    if (!['efectivo', 'transferencia', 'llave'].includes(p.pago) || (p.pago === 'llave' && !s.llave)) return { error: 'Elige cómo pagas' };
+    if (!Array.isArray(p.items) || !p.items.length || p.items.length > 30) return { error: 'Tu pedido está vacío' };
+    const dia = diaDe(m.corte);
+    const items: any[] = [];
+    // los precios salen del menú, nunca de lo que mande el celular del cliente
+    for (const i of p.items) {
+      const buscar = (id: string) => { const x = m.platos.find((y) => y.id === id); const ag = x?.ag?.[s.id]; return x && x.precio[s.id] > 0 && ag !== 'siempre' && ag !== dia ? x : null; };
+      const x = buscar(i.id), qty = Math.floor(Number(i.qty));
+      if (!x) return { error: `${m.platos.find((y) => y.id === i.id)?.nombre ?? 'Un producto'} se acabó. Quítalo para seguir`, status: 409 };
+      if (!(qty >= 1 && qty <= 20)) return { error: 'Revisa las cantidades' };
+      const extras = [];
+      for (const e of (i.extras ?? []).slice(0, 6)) { const y = buscar(e); if (!y) return { error: 'Un adicional se acabó. Quítalo para seguir', status: 409 }; extras.push({ productId: y.id, name: y.nombre, price: y.precio[s.id] }); }
+      const sin = (i.sin ?? []).filter((q) => x.ing?.includes(q)).slice(0, 12);
+      const note = [...sin.map((q) => `Sin ${q.toLowerCase()}`), t(i.nota, 80)].filter(Boolean).join(', ');
+      items.push({ id: `r${items.length}`, productId: x.id, name: x.nombre, price: x.precio[s.id], qty, note: note || undefined, extras: extras.length ? extras : undefined });
+    }
+    const valor = (r: any) => (r.price + (r.extras ?? []).reduce((a: number, e: any) => a + e.price, 0)) * r.qty;
+    const subtotal = items.reduce((a, r) => a + valor(r), 0);
+    if (p.canal === 'domicilio' && s.minimo && subtotal < s.minimo) return { error: `El domicilio es desde $${s.minimo.toLocaleString('es-CO')}` };
+    const domicilio = p.canal !== 'domicilio' ? 0 : s.domicilio > 0 ? s.domicilio : null;
+    const k = `num:${s.id}`;
+    const [d0, n0] = (this.leer(k) ?? '|0').split('|');
+    const numero = d0 === dia ? Number(n0) + 1 : 1;
+    this.anotar(k, `${dia}|${numero}`);
+    const at = Date.now(), punto = p.canal === 'aqui' && p.punto && p.punto >= 1 && p.punto <= 6 ? p.punto : undefined;
+    const seg: Seguimiento = {
+      id: p.idem, numero, sede: s.id, canal: p.canal, punto, estado: 'nuevo', at, subtotal, domicilio, total: subtotal + (domicilio ?? 0), pago: p.pago,
+      items: items.map((r) => ({ nombre: r.name, qty: r.qty, valor: valor(r), detalle: [r.note, ...(r.extras ?? []).map((e: any) => `con ${e.name.toLowerCase()}`)].filter(Boolean).join(', ') || undefined })),
+    };
+    this.sql.exec('INSERT INTO web(id,at,v) VALUES(?,?,?)', p.idem, at, JSON.stringify(seg));
+    this.escribir(`w/${p.idem}`, JSON.stringify({ id: p.idem, sede: s.id, numero, dia, at, canal: p.canal, punto, items, subtotal, domicilio, nombre, celular: celular || undefined, direccion: direccion || undefined, nota: t(p.nota, 140) || undefined, pago: p.pago, billete: p.pago === 'efectivo' && Number(p.billete) > 0 ? Math.min(1e6, Math.floor(Number(p.billete))) : undefined }));
+    return seg;
+  }
+  ver(id: string): Seguimiento | null {
+    const f = this.sql.exec('SELECT v FROM web WHERE id=?', id).toArray()[0];
+    return f ? JSON.parse(f.v as string) : null;
+  }
+  private publicarEstado(p: NonNullable<Poner['pub']>) {
+    const s = this.ver(p.id);
+    if (!s) return;
+    const n = JSON.stringify({ ...s, estado: p.estado, domicilio: p.domicilio, total: p.total, min: p.min, pagado: p.pagado, motivo: p.motivo?.slice(0, 80) });
+    this.sql.exec('UPDATE web SET v=? WHERE id=?', n, p.id);
+    for (const w of this.ctx.getWebSockets(`c:${p.id}`)) try { w.send(n); } catch { /* se fue */ }
+  }
+}
+
+/** A cuál negocio llegan los pedidos de prenzao.com. Se fija una sola vez, con el código de activación. */
+export class Puerta extends DurableObject<Env> {
+  async ver() { return (await this.ctx.storage.get<string>("sala")) ?? null; }
+  async abrir(sala: string, codigo: string) {
+    const ya = await this.ver();
+    if (ya) return ya === sala ? 'ok' : 'ocupada';
+    if ((await sha(codigo.toUpperCase().replace(/[^A-Z0-9]/g, ''))) !== this.env.ACTIVACION) { await new Promise((r) => setTimeout(r, 1500)); return 'codigo'; }
+    await this.ctx.storage.put('sala', sala);
+    return 'ok';
+  }
+  async pasar(vieja: string, nueva: string) { if ((await this.ver()) === vieja) await this.ctx.storage.put('sala', nueva); }
+}
+
+let abierta: { sala: string; at: number } | null = null; // memoria corta: evita preguntar en cada visita
+async function salaPublica(env: Env): Promise<DurableObjectStub<Sala> | null> {
+  if (!abierta || Date.now() - abierta.at > 60_000) {
+    const s = await env.PUERTA.getByName('principal').ver();
+    if (!s) return null;
+    abierta = { sala: s, at: Date.now() };
+  }
+  return env.SALA.getByName(abierta.sala);
+}
+const SALA = /^\/api\/sala\/([a-f0-9]{32})$/;
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const u = new URL(req.url);
+    if (!u.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    try {
+      const m = u.pathname.match(SALA);
+      if (m) return await env.SALA.getByName(m[1]).fetch(req);
+      if (u.pathname === '/api/vivo') return json({ ok: true, hora: Date.now() });
+      if (u.pathname === '/api/puerta' && req.method === 'POST') {
+        const b = (await req.json()) as { sala: string; clave: string; codigo?: string; nueva?: string };
+        if (!/^[a-f0-9]{32}$/.test(b.sala ?? '') || !(await env.SALA.getByName(b.sala).esMia(b.clave ?? ''))) return mal('Sin permiso', 401);
+        const p = env.PUERTA.getByName('principal');
+        if (b.nueva) { if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido'); await p.pasar(b.sala, b.nueva); abierta = null; return json({ ok: true }); }
+        if (b.codigo === undefined) { const s = await p.ver(); return json({ estado: !s ? 'libre' : s === b.sala ? 'mia' : 'ocupada' }); }
+        const r = await p.abrir(b.sala, b.codigo);
+        abierta = null;
+        return r === 'ok' ? json({ estado: 'mia' }) : mal(r === 'codigo' ? 'Ese código no es' : 'La página ya está conectada a otro negocio', 403);
+      }
+      const s = await salaPublica(env);
+      if (u.pathname === '/api/menu') { const v = s && (await s.verMenu()); return v ? json(v) : mal('Aún no recibimos pedidos por aquí', 503); }
+      if (!s) return mal('Aún no recibimos pedidos por aquí', 503);
+      if (u.pathname === '/api/pedido' && req.method === 'POST') {
+        const t = await req.text();
+        if (t.length > 20_000) return mal('Pedido demasiado grande', 413);
+        const r = await s.pedir(JSON.parse(t), req.headers.get('cf-connecting-ip') ?? 'x');
+        return 'error' in r ? mal(r.error, r.status) : json(r, 201);
+      }
+      const q = u.pathname.match(/^\/api\/pedido\/([A-Za-z0-9-]{16,40})$/);
+      if (q) {
+        if (req.headers.get('upgrade') === 'websocket') { u.searchParams.set('seguir', q[1]); return await s.fetch(new Request(u, req)); }
+        const v = await s.ver(q[1]);
+        return v ? json(v) : mal('Ese pedido no existe', 404);
+      }
+      return mal('No existe', 404);
+    } catch (e) {
+      console.error(e);
+      return mal('Algo falló de nuestro lado. Intenta otra vez', 500);
+    }
+  },
+} satisfies ExportedHandler<Env>;

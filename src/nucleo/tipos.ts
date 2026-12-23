@@ -2,7 +2,8 @@
 // Los nombres de tablas y campos base se conservan de la v0.2 para no perder datos.
 
 export type Canal = 'aqui' | 'llevar' | 'domicilio';
-export type Estado = 'preparando' | 'listo' | 'enviado' | 'entregado' | 'cancelado';
+/** nuevo = lo pidió un cliente en la página y nadie lo ha aceptado todavía. */
+export type Estado = 'nuevo' | 'preparando' | 'listo' | 'enviado' | 'entregado' | 'cancelado';
 export type Metodo = 'efectivo' | 'transferencia';
 /** Puestos de trabajo: cada uno es una app enfocada en una sola tarea. */
 export type Puesto = 'caja' | 'cocina' | 'domicilios' | 'negocio' | 'turnos';
@@ -22,6 +23,20 @@ export interface Sede {
   base: number; // con cuánto suele abrir la caja
   domicilio: number;
   canales: Canal[];
+  abre?: string; // «13:00»
+  cierra?: string;
+  web?: boolean; // recibe pedidos por prenzao.com
+  minimo?: number; // desde cuánto se lleva a domicilio
+  llave?: { valor: string; banco?: string; nombre?: string };
+}
+
+/** Turno de trabajo de una persona: cuándo entró y cuándo salió. */
+export interface Jornada extends Sinc {
+  personId: string;
+  sede: string;
+  dayKey: string;
+  inicio: number;
+  fin?: number;
 }
 
 export interface PorSede {
@@ -104,7 +119,10 @@ export interface Pedido extends Sinc {
   payments: Pago[];
   payStatus: 'pagado' | 'pendiente';
   pagaCon?: { metodo?: Metodo; cuenta?: string; billete?: number }; // lo que dijo el cliente
-  source?: 'caja' | 'whatsapp' | 'link';
+  source?: 'caja' | 'whatsapp' | 'link' | 'web';
+  punto?: number; // QR desde donde pidió: 1 a 3 mesas, 4 caja, 5 y 6 barra
+  domPend?: boolean; // falta decirle al cliente cuánto vale el domicilio
+  prometido?: number; // minutos que se le dijeron al cliente
   log: Suceso[];
   lastNudgeAt?: number; // solo de este equipo
 }
@@ -218,6 +236,7 @@ export interface Ajustes {
   bloqueoMin: number; // minutos sin uso para pedir PIN; 0 = nunca
   liviano?: boolean; // sin animaciones, para equipos lentos
   vistas?: string[]; // lecciones terminadas
+  huella?: Record<string, string>; // persona → con qué se reconoce en ESTE equipo
 }
 
 export interface Tablas {
@@ -230,6 +249,7 @@ export interface Tablas {
   devices: Equipo;
   config: Negocio;
   registro: Registro;
+  jornadas: Jornada;
 }
 export type NombreTabla = keyof Tablas;
-export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config', 'registro'];
+export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config', 'registro', 'jornadas'];

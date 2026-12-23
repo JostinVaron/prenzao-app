@@ -6,7 +6,7 @@ import { hlcNow } from './hlc';
 import { avisoCobro, quitarAvisoCobro } from './plataforma';
 import type { Canal, Estado, Metodo, Pago, Pedido, Renglon, Suceso, Turno } from './tipos';
 
-export const ESTADO: Record<Estado, string> = { preparando: 'En la plancha', listo: 'Listo', enviado: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
+export const ESTADO: Record<Estado, string> = { nuevo: 'Por aceptar', preparando: 'En la plancha', listo: 'Listo', enviado: 'En camino', entregado: 'Entregado', cancelado: 'Cancelado' };
 export const CANAL: Record<Canal, string> = { aqui: 'Comer aquí', llevar: 'Para llevar', domicilio: 'Domicilio' };
 export const siguiente = (o: Pick<Pedido, 'status' | 'channel'>): Estado | null =>
   o.status === 'preparando' ? 'listo' : o.status === 'listo' ? (o.channel === 'domicilio' ? 'enviado' : 'entregado') : o.status === 'enviado' ? 'entregado' : null;
@@ -43,7 +43,7 @@ export async function crearPedido(b: Borrador, pagos: Pago[] = []): Promise<Pedi
     const sede = verSede().id;
     const at = Date.now();
     const dayKey = diaDe(at, n.dayCutoffHour);
-    const number = mem.orders.todos().reduce((m, o) => (o.sede === sede && o.dayKey === dayKey ? Math.max(m, o.number) : m), 0) + 1;
+    const number = mem.orders.todos().reduce((m, o) => (o.sede === sede && o.dayKey === dayKey && o.source !== 'web' ? Math.max(m, o.number) : m), 0) + 1;
     const fee = b.channel === 'domicilio' ? b.deliveryFee : 0;
     const status: Estado = vaACocina(b.items) ? 'preparando' : 'listo';
     const o: Pedido = {
@@ -81,6 +81,21 @@ export function editarPedido(id: string, b: Borrador) {
     n.payStatus = estadoPago(n);
     return n;
   });
+}
+
+/** Aceptar un pedido de la página: entra a la cocina y el cliente ve el tiempo y el total en su celular. */
+export async function aceptar(id: string, x: { domicilio?: number; minutos: number }) {
+  const o = await mutar('orders', id, (c) => {
+    if (!c || c.status !== 'nuevo') return;
+    const at = Date.now();
+    const fee = c.channel === 'domicilio' ? x.domicilio ?? c.deliveryFee : 0;
+    const status: Estado = vaACocina(c.items) ? 'preparando' : 'listo';
+    const n: Pedido = { ...c, status, statusAt: at, updatedAt: at, deliveryFee: fee, domPend: undefined, prometido: x.minutos, total: totalDe(c.items, fee, c.descuento), _c: hlcNow(), log: [...c.log, suceso('preparando', at, 'Aceptado'), ...(status === 'listo' ? [suceso('listo', at + 1)] : [])] };
+    n.payStatus = estadoPago(n);
+    return n;
+  });
+  if (o) void recordarCliente(o);
+  return o;
 }
 
 export async function avanzar(id: string, a?: Estado) {
@@ -187,6 +202,7 @@ export function mensajeCliente(o: Pedido, numero: string): string {
   const s = verSede(o.sede);
   const quien = o.customer?.name ? ` ${primerNombre(o.customer.name)}` : '';
   const que: Record<Estado, string> = {
+    nuevo: `Hola${quien}, recibimos tu pedido *${numero}* de Prenzao.`,
     preparando: `Hola${quien}, tu pedido *${numero}* de Prenzao ya está en la plancha.`,
     listo: `Hola${quien}, tu pedido *${numero}* de Prenzao ya está listo.`,
     enviado: `Hola${quien}, tu pedido *${numero}* de Prenzao va en camino.`,

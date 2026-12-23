@@ -27,7 +27,8 @@ else
       await abrir();
       if (PRACTICA) await (await import('./nucleo/practica')).sembrarPractica();
       raiz.render(<Red><App /></Red>);
-      setTimeout(() => void arrancarSincro(), 300);
+      if (import.meta.env.VITE_PRUEBA) await import('./prueba');
+      setTimeout(() => void arrancarSincro(), 100);
     } catch (e) {
       const X = () => { throw e; };
       raiz.render(<Red><X /></Red>);

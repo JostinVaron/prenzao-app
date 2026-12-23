@@ -35,7 +35,7 @@ export function Inicio() {
   return (
     <Marco>
       <h1>Todo el negocio, bien prenzao</h1>
-      <p>Pedidos, cocina, domicilios y caja del tráiler y de El Tunal. Funciona aunque se vaya el internet.</p>
+      <p>Pedidos, cocina, domicilios y caja de Express y de Tunal. Funciona aunque se vaya el internet.</p>
       <Renglon t="Empezar aquí" sub="Si es el primer equipo" onClick={() => { despertarAudio(); toque.tap(); setPaso('crear'); }} />
       <Renglon t="Conectar con otro equipo" sub="Si ya hay uno con Prenzao" onClick={() => { despertarAudio(); toque.tap(); setPaso('unir'); }} />
       <Renglon t="Practicar primero" sub="Con pedidos inventados" onClick={() => { localStorage.setItem('pz.practica', '1'); location.reload(); }} />
@@ -87,7 +87,7 @@ function Unir({ volver }: { volver: () => void }) {
     toque.success(); 
     setUniendo(true);
     cuidarDatos();
-    await (await motor()).unirse(p.secret, p.relays, p.name);
+    await (await motor()).unirse(p.secret, p.name);
     return true;
   };
   useEffect(() => {
@@ -115,7 +115,7 @@ function Unir({ volver }: { volver: () => void }) {
   if (uniendo) return (
     <Marco>
       <h1>{listo ? 'Conectado' : 'Trayendo el negocio'}</h1>
-      <p aria-live="polite">{st.recibidos} datos recibidos por {st.rutas.filter((x) => x.ok).length} rutas.</p>
+      <p aria-live="polite">{st.recibidos ? `${st.recibidos} datos recibidos.` : st.conexion === 'sin' ? 'Buscando la conexión.' : 'Conectado. Esperando los datos.'}</p>
       {st.listo && !gente.length && <div className="ojo">Aún no llega nada. Deja el otro equipo prendido, con internet y con el código en pantalla.</div>}
       <Boton g ancho tono="naranja" disabled={!listo} onClick={() => void ajustar({ onboarded: true, personId: undefined })}>Seguir</Boton>
     </Marco>

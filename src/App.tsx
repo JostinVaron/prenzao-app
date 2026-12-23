@@ -8,12 +8,10 @@ import { noBloquear, useSesion } from './acceso/sesion';
 import { arrancar, empezar, hechas, pendiente } from './ayuda/lecciones';
 import { LECCIONES, type Leccion } from './ayuda/textos';
 import { Logo } from './marca/Logo';
-import { ajustar, PRACTICA, puestosDe, sinDisco, useAjustes, useNegocio, useSede, useYo } from './nucleo/datos';
+import { ajustar, PRACTICA, puestosDe, sinDisco, useAjustes, useNegocio, useSede, useTabla, useYo, verNegocio } from './nucleo/datos';
 import { primerNombre } from './nucleo/formato';
-import { usePedidos } from './nucleo/hooks';
 import { isNative, prepararAvisos } from './nucleo/plataforma';
 import { ajustarSonido, despertarAudio } from './nucleo/sonido';
-import { useSincro } from './nucleo/sync/estado';
 import type { Puesto } from './nucleo/tipos';
 import { DondeEsta, Inicio } from './pantallas/Inicio';
 import { Caja } from './puestos/Caja';
@@ -21,6 +19,12 @@ import { Cocina } from './puestos/Cocina';
 import { Domicilios } from './puestos/Domicilios';
 import { alLogo, Avisos, Capa, Capas, Enlace, Hoja, irAtras, Renglon, type Tono } from './ui/kit';
 import { BotonAyuda } from './ayuda/BotonAyuda';
+import { EmpezarTurno, TerminarTurno } from './pantallas/Turno';
+import { enHoras, minutosDe, useMiJornada } from './nucleo/jornada';
+import { useAhora, usePedidos } from './nucleo/hooks';
+import { turnoAbierto } from './nucleo/pedidos';
+import { diaDe, hora } from './nucleo/formato';
+import { Arriba } from './ui/arriba';
 import { Vigia } from './ui/vigia';
 
 // lo que no hace falta para vender se carga después: el primer arranque pesa menos
@@ -31,18 +35,29 @@ const Guia = lazy(() => import('./ayuda/Guia').then((m) => ({ default: m.Guia })
 export default function App() {
   const a = useAjustes();
   const dentro = useSesion();
+  useEffect(() => { if (!dentro) mirando = false; }, [dentro]);
   useEffect(() => { document.documentElement.dataset.letra = String(a.letra); }, [a.letra]);
   useEffect(() => { document.documentElement.classList.toggle('liviano', !!a.liviano); }, [a.liviano]);
   useEffect(() => ajustarSonido(a.soundOn, a.fuerte), [a.soundOn, a.fuerte]);
   useEffect(() => { addEventListener('pointerdown', despertarAudio); if (isNative) void prepararAvisos(); return () => removeEventListener('pointerdown', despertarAudio); }, []);
-  return <>{!a.onboarded ? <Inicio /> : !a.sede ? <DondeEsta /> : !dentro || !a.personId ? <Entrar /> : <Trabajo />}<Autorizaciones /><Avisos />{PRACTICA && <Suspense><Guia /></Suspense>}</>;
+  return <>{!a.onboarded ? <Inicio /> : !a.sede ? <DondeEsta /> : !dentro || !a.personId ? <Entrar /> : <Jornada />}<Autorizaciones /><Avisos />{PRACTICA && <Suspense><Guia /></Suspense>}</>;
 }
 
 const TONO: Record<Puesto, Tono> = { caja: 'naranja', cocina: 'espresso', domicilios: 'dorado', negocio: 'ajo', turnos: 'naranja' };
 const BARRA: Record<Tono, string> = { naranja: '#E65404', espresso: '#30261D', dorado: '#E1A526', ajo: '#EFDBB4' };
 
+/** Primero el turno, después el trabajo. */
+let mirando = false; // «solo vengo a mirar»: vale hasta cerrar sesión
+function Jornada() {
+  const j = useMiJornada();
+  const [paso, setPaso] = useState(() => PRACTICA || mirando || (!!j && diaDe(j.inicio, verNegocio().dayCutoffHour) === diaDe(Date.now(), verNegocio().dayCutoffHour)));
+  if (!paso) return <EmpezarTurno listo={() => setPaso(true)} mirar={() => { mirando = true; setPaso(true); }} />;
+  return <Trabajo empezar={() => { mirando = false; setPaso(false); }} />;
+}
+
 const LEC: Record<string, Puesto> = { caja: 'caja', plata: 'caja', cocina: 'cocina', domicilios: 'domicilios' };
-function Trabajo() {
+function Trabajo({ empezar }: { empezar: () => void }) {
+  const [plata, setPlata] = useState(false);
   const a = useAjustes();
   const yo = useYo();
   const mios = puestosDe(yo);
@@ -52,7 +67,7 @@ function Trabajo() {
   const [otro, setOtro] = useState(false);
   const pr = useRef(puesto);
   pr.current = puesto;
-  const salir = () => { setPuesto(undefined); void ajustar({ puesto: undefined }); };
+  const salir = () => { setPlata(false); setPuesto(undefined); void ajustar({ puesto: undefined }); };
   const poner = (p: Puesto) => { setPuesto(p); void ajustar({ puesto: p }); };
   const entrar = (p: Puesto, e: { clientX: number; clientY: number }) => {
     if (a.liviano) return poner(p);
@@ -83,21 +98,25 @@ function Trabajo() {
   }, []);
   if (otro) return <Entrar cambiando cerrar={() => setOtro(false)} />;
   return (
-    <>
-      {puesto === 'caja' ? <Caja puestos={salir} aDomicilios={() => poner('domicilios')} /> : puesto === 'cocina' ? <Cocina puestos={salir} /> : puesto === 'domicilios' ? <Domicilios puestos={salir} />
-        : puesto === 'negocio' && mios.includes('negocio') ? <Suspense><Negocio puestos={salir} /></Suspense> : puesto === 'turnos' ? <Suspense><Turnos salir={salir} /></Suspense> : <Puestos mios={mios} entrar={entrar} otro={() => setOtro(true)} />}
+    <div className="todo">
+      {puesto !== 'turnos' && <Arriba />}<div className="cuerpo">
+      {puesto === 'caja' ? <Caja aLaPlata={plata} puestos={salir} aDomicilios={() => poner('domicilios')} /> : puesto === 'cocina' ? <Cocina puestos={salir} /> : puesto === 'domicilios' ? <Domicilios puestos={salir} />
+        : puesto === 'negocio' && mios.includes('negocio') ? <Suspense><Negocio puestos={salir} /></Suspense> : puesto === 'turnos' ? <Suspense><Turnos salir={salir} /></Suspense> : <Puestos mios={mios} entrar={entrar} otro={() => setOtro(true)} empezar={empezar} aCaja={(p) => { setPlata(!!p); poner('caja'); }} />}</div>
       {gota && <div className={`t-${TONO[gota.p]}`}>{gota.abierta ? <div className="telon" /> : <div className="gota" style={{ left: gota.x, top: gota.y }} />}</div>}
       <Vigia puesto={puesto} />
-    </>
+    </div>
   );
 }
 
 /** Entrada: cada quien ve solo los puestos donde trabaja. El equipo recuerda en cuál. */
-function Puestos({ mios, entrar, otro }: { mios: Puesto[]; otro: () => void; entrar: (p: Puesto, e: { clientX: number; clientY: number }) => void }) {
+function Puestos({ mios, entrar, otro, empezar: aEmpezar, aCaja }: { mios: Puesto[]; otro: () => void; empezar: () => void; aCaja: (plata?: boolean) => void; entrar: (p: Puesto, e: { clientX: number; clientY: number }) => void }) {
   const yo = useYo();
   const sede = useSede();
   const n = useNegocio();
-  const st = useSincro();
+  const ahora = useAhora();
+  const j = useMiJornada();
+  const turno = turnoAbierto(useTabla('turnos'), sede.id);
+  const [terminar, setTerminar] = useState(false);
   const [donde, setDonde] = useState(false);
   const [aprender, setAprender] = useState(false);
   const mias = (Object.keys(LECCIONES) as Leccion[]).filter((k) => mios.includes(LEC[k]));
@@ -105,7 +124,16 @@ function Puestos({ mios, entrar, otro }: { mios: Puesto[]; otro: () => void; ent
   const mano = listos.filter((o) => o.channel !== 'domicilio').length;
   const dom = listos.length - mano;
   const cobrar = porCobrar.filter((o) => o.channel !== 'domicilio' || o.status === 'entregado').length;
-  const caida = !PRACTICA && st.vinculado && st.rutas.length > 0 && !st.rutas.some((r) => r.ok);
+  // lo primero que hay que hacer ahora, en una frase y con su botón
+  const vieja = turno && diaDe(turno.openedAt, n.dayCutoffHour) !== diaDe(ahora, n.dayCutoffHour);
+  const cajero = mios.includes('caja');
+  const sigue: { t: string; b: string; fn: (e: React.MouseEvent) => void } | null = PRACTICA ? null
+    : !j ? { t: 'Estás mirando, sin turno', b: 'Empezar turno', fn: aEmpezar }
+    : cajero && vieja ? { t: 'La caja de otro día sigue abierta', b: 'Cerrarla', fn: () => aCaja(true) }
+    : cajero && !turno ? { t: 'La caja está sin abrir', b: 'Abrirla', fn: () => aCaja(true) }
+    : cajero && mano ? { t: `${mano} ${mano === 1 ? 'pedido listo' : 'pedidos listos'} por entregar`, b: 'Entregar', fn: (e) => entrar('caja', e) }
+    : mios.includes('domicilios') && dom ? { t: `${dom} ${dom === 1 ? 'domicilio listo' : 'domicilios listos'} para llevar`, b: 'Llevar', fn: (e) => entrar('domicilios', e) }
+    : mios.includes('cocina') && cocina.length ? { t: `${cocina.length} ${cocina.length === 1 ? 'pedido' : 'pedidos'} en cocina`, b: 'Ver', fn: (e) => entrar('cocina', e) } : null;
   const T: { p: Puesto; x: number; nom: string; que: string }[] = [
     { p: 'caja', x: 42, nom: 'Caja', que: mano ? `${mano} por entregar` : cobrar ? `${cobrar} por cobrar` : 'Tomar pedidos' },
     { p: 'cocina', x: 58, nom: 'Cocina', que: cocina.length ? `${cocina.length} por hacer` : 'Nada pendiente' },
@@ -117,9 +145,10 @@ function Puestos({ mios, entrar, otro }: { mios: Puesto[]; otro: () => void; ent
       <header><Logo alto={92} /><h1>¿Dónde vas a trabajar?</h1>
         <div className="soy"><button type="button" onClick={() => setDonde(true)}>{sede.nombre}</button><button type="button" onClick={otro}><b>{primerNombre(yo?.name)}</b></button></div><BotonAyuda tema="puestos" /></header>
       {(sinDisco && !PRACTICA) && <div className="ojo" style={{ margin: '0 var(--lado)' }}>Este navegador no guarda datos. Instala la app.</div>}
-      {caida && <div className="ojo" style={{ margin: '0 var(--lado)' }}>Sin internet. Puedes seguir trabajando: se pone al día solo.</div>}
+      {sigue && <div className="sigue"><span><small>Ahora</small>{sigue.t}</span><button type="button" className="btn b-espresso" onClick={sigue.fn}><span>{sigue.b}</span></button></div>}
       <Capas>{T.filter((t) => mios.includes(t.p)).map((t) => <Capa key={t.p} tono={TONO[t.p]} x={t.x} i={t.p} nom={t.nom} que={t.que} onClick={(e) => entrar(t.p, e)} />)}</Capas>
-      <div className="pie-p"><Enlace onClick={() => setAprender(true)}>Aprender a usarla</Enlace><Enlace onClick={(e) => entrar('turnos', e)}>Turnos</Enlace>{PRACTICA && <span className="practica">Práctica</span>}</div>
+      <div className="pie-p">{j && !PRACTICA && <Enlace onClick={() => setTerminar(true)}>Terminar turno <small>{enHoras(minutosDe(j, ahora))}, desde las {hora(j.inicio)}</small></Enlace>}<Enlace onClick={() => setAprender(true)}>Aprender a usarla</Enlace><Enlace onClick={(e) => entrar('turnos', e)}>Pantalla del cliente</Enlace>{PRACTICA && <span className="practica">Práctica</span>}</div>
+      <TerminarTurno abierta={terminar} cerrar={() => setTerminar(false)} aCaja={() => aCaja(true)} />
       <Hoja abierta={aprender} cerrar={() => setAprender(false)} titulo="Aprender a usarla" sub="Con pedidos inventados. La app te señala qué tocar y no puedes dañar nada.">{mias.map((k) => <Renglon key={k} t={LECCIONES[k].nombre} sub={hechas().includes(k) ? 'Ya la hiciste. Puedes repetirla' : LECCIONES[k].que} onClick={() => empezar(k)} />)}</Hoja>
       <Hoja abierta={donde} cerrar={() => setDonde(false)} titulo="¿En qué sede estás?" sub="Los pedidos y la caja de cada sede van aparte.">{n.sedes.map((s) => <Renglon key={s.id} t={s.nombre} sub={s.id === sede.id ? 'Aquí está este equipo' : undefined} onClick={() => { void ajustar({ sede: s.id }); setDonde(false); }} />)}</Hoja>
     </div>

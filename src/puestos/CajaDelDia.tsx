@@ -11,8 +11,8 @@ import { NuevoGasto, PagarPersona } from '../ui/dinero';
 import { avisar, Boton, Campo, CampoPlata, Contador, Enlace, Fichas, Fila, Grupo, Hoja, Pantalla, Precio, Renglon, useRuta, Vacio } from '../ui/kit';
 
 const BILLETES = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50];
-export function CajaDelDia({ volver }: { volver: () => void }) {
-  const { r, dir, ir, volver: paso, inicio } = useRuta<{ v: 'dia' | 'abrir' | 'contar' | 'cuadre' | 'mover' | 'gastos' }>({ v: 'dia' });
+export function CajaDelDia({ volver, directo }: { volver: () => void; directo?: 'abrir' }) {
+  const { r, dir, ir, volver: paso, inicio } = useRuta<{ v: 'dia' | 'abrir' | 'contar' | 'cuadre' | 'mover' | 'gastos' }>({ v: directo ?? 'dia' });
   const sede = useSede();
   const dia = useHoy();
   const turnos = useTabla('turnos');
@@ -36,7 +36,7 @@ export function CajaDelDia({ volver }: { volver: () => void }) {
   const dif = contado - c.esperado;
   const p = { tono: 'naranja' as const, dir, nombre: r.v };
   if (r.v === 'abrir') return (
-    <Pantalla {...p} titulo="¿Con cuánto arrancas?" volver={paso} pie={<Boton g onClick={async () => { await abrirCaja(base); void anotar('caja', `Abrió la caja con ${dinero(base)}`); toque.success(); avisar(`Caja abierta con ${dinero(base)}`); inicio(); }}>Abrir caja</Boton>}>
+    <Pantalla {...p} titulo="¿Con cuánto arrancas?" volver={directo ? volver : paso} pie={<Boton g onClick={async () => { await abrirCaja(base); void anotar('caja', `Abrió la caja con ${dinero(base)}`); toque.success(); avisar(`Caja abierta con ${dinero(base)}`); directo ? volver() : inicio(); }}>Abrir con {dinero(base)}</Boton>}>
       <div className="angosto"><Campo t="La plata para dar vueltas" ayuda={c.ventas > 0 ? `No cuentes los ${dinero(c.ventas)} que ya se vendieron. Se suman solos.` : undefined}><CampoPlata v={base} poner={setBase} auto /></Campo></div>
     </Pantalla>
   );

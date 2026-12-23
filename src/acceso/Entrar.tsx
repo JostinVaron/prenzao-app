@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Logo } from '../marca/Logo';
 import { anotar, anotarIntento, cambiar, codigoCorrecto, codigoNuevo, esperaPin, hashCodigo, hashPin, pinCorrecto, PRACTICA, rolDe, useAjustes, usePersonas } from '../nucleo/datos';
 import { primerNombre } from '../nucleo/formato';
@@ -8,6 +8,7 @@ import type { Persona } from '../nucleo/tipos';
 import { avisar, Boton, Campo, Enlace, Pin, Renglon, useAtras } from '../ui/kit';
 import { EditarPersona, personaNueva } from '../puestos/Personas';
 import { pedirPermiso } from './Autorizar';
+import { COMO, conHuella, hayHuella, ponerHuella, tieneHuella } from './huella';
 import { abrirSesion } from './sesion';
 
 export const ROL = { dueno: 'Dueño', encargado: 'Encargado', equipo: 'Equipo' } as const;
@@ -21,10 +22,18 @@ export function Entrar({ cambiando, cerrar }: { cambiando?: boolean; cerrar?: ()
   const p = elegida && (l.find((x) => x.id === elegida.id) ?? elegida); // siempre la versión viva: su PIN puede cambiar mientras tanto
   const creando = useRef<string | null>(null); // al guardar el PIN falta mostrar el código: no se sale de crear hasta terminar
   if (!p) creando.current = null; else if (!p.pinHash) creando.current = p.id;
-  const [paso, setPaso] = useState<'pin' | 'olvido'>('pin');
+  const [paso, setPaso] = useState<'pin' | 'olvido' | 'ofrecer'>('pin');
   const [nueva, setNueva] = useState<Persona | null>(null);
   useAtras(!!cerrar, () => (p ? setP(null) : cerrar!()));
   const entrar = async (x: Persona) => { toque.success(); await abrirSesion(x.id); cerrar?.(); };
+  const huella = async (x: Persona) => { if (esperaPin(x.id)) return; if (await conHuella(x)) void entrar(x); };
+  // si ya la activó en este equipo, se la pide de una vez; el PIN sigue ahí por si falla
+  useEffect(() => { if (p && paso === 'pin' && tieneHuella(p)) void huella(p); }, [p?.id]);
+  const conPin = async (x: Persona) => {
+    let ya = false;
+    try { ya = localStorage.getItem('pz.sinhuella') === x.id; } catch { /* sin almacenamiento */ }
+    if (!ya && !tieneHuella(x) && (await hayHuella())) setPaso('ofrecer'); else void entrar(x);
+  };
   const elegir = (x: Persona) => { setPaso('pin'); PRACTICA ? void entrar(x) : setP(x); };
   return (
     <div className="inicio entrar">
@@ -36,10 +45,15 @@ export function Entrar({ cambiando, cerrar }: { cambiando?: boolean; cerrar?: ()
           <div className="acc3">{!PRACTICA && <Enlace onClick={async () => { if (await pedirPermiso('Agregar a una persona', true)) setNueva(personaNueva(l.length)); }}>No estoy en la lista</Enlace>}{cerrar && <Enlace onClick={cerrar}>Volver</Enlace>}</div>
           <EditarPersona p={nueva} cerrar={() => setNueva(null)} listo={elegir} />
         </> : creando.current === p.id ? <CrearPin key={p.id} p={p} volver={() => setP(null)} listo={() => void entrar(p)} />
-          : paso === 'olvido' ? <Olvido p={p} volver={() => setPaso('pin')} /> : (
+          : paso === 'ofrecer' ? <>
+            <h1>¿La próxima vez entras con {COMO}?</h1><p>Actívalo solo si este celular es tuyo: cualquier huella o cara guardada en él entraría como tú.</p>
+            <Boton g ancho tono="naranja" onClick={async () => { if (await ponerHuella(p)) avisar('Listo. La próxima vez entras así'); void entrar(p); }}>Sí, activarlo</Boton>
+            <Boton ancho tono="suave" onClick={() => { try { localStorage.setItem('pz.sinhuella', p.id); } catch { /* sin almacenamiento */ } void entrar(p); }}>No, seguir con PIN</Boton>
+          </> : paso === 'olvido' ? <Olvido p={p} volver={() => setPaso('pin')} /> : (
             <>
               <Pin key={p.id} titulo={`Hola, ${primerNombre(p.name)}`} sub="Escribe tu PIN" espera={() => esperaPin(p.id)} cancelar={() => setP(null)} volverT="No soy yo"
-                revisar={async (x) => { const ok = await pinCorrecto(x, p); anotarIntento(p.id, ok); return ok; }} listo={() => void entrar(p)} />
+                revisar={async (x) => { const ok = await pinCorrecto(x, p); anotarIntento(p.id, ok); return ok; }} listo={() => void conPin(p)} />
+              {tieneHuella(p) && <p className="centro"><Boton tono="suave" onClick={() => void huella(p)}>Entrar con {COMO}</Boton></p>}
               <p className="centro"><Enlace onClick={() => setPaso('olvido')}>Olvidé mi PIN</Enlace></p>
             </>
           )}

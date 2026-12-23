@@ -57,7 +57,7 @@ export function cuentaCaja(t: Pick<Turno, 'sede' | 'base' | 'desde' | 'moves'>, 
 export function etiquetas(pedidos: Pedido[]): Map<string, string> {
   const g = new Map<string, Pedido[]>();
   for (const o of pedidos) {
-    const k = `${o.sede}|${o.dayKey}|${o.number}`;
+    const k = `${o.sede}|${o.dayKey}|${o.source === 'web' ? 'w' : ''}${o.number}`;
     const l = g.get(k);
     if (l) l.push(o);
     else g.set(k, [o]);
@@ -65,7 +65,7 @@ export function etiquetas(pedidos: Pedido[]): Map<string, string> {
   const m = new Map<string, string>();
   for (const l of g.values()) {
     if (l.length > 1) l.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
-    l.forEach((o, i) => m.set(o.id, `${o.number}${i ? String.fromCharCode(65 + i) : ''}`));
+    l.forEach((o, i) => m.set(o.id, `${o.source === 'web' ? 'W' : ''}${o.number}${i ? String.fromCharCode(65 + i) : ''}`));
   }
   return m;
 }

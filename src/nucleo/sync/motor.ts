@@ -1,247 +1,336 @@
-// Sincronización directa entre equipos, cifrada de extremo a extremo.
-// Cada cambio viaja como evento Nostr (NIP-78) firmado con la llave del negocio por varias rutas a la vez.
-// Las rutas solo ven texto cifrado. Compatible con el protocolo de la v0.2.
-import { SimplePool } from 'nostr-tools/pool';
-import { finalizeEvent, type Event } from 'nostr-tools/pure';
-import { db, mutar, onCambioLocal, recibir, verAjustes } from '../datos';
-import { TABLAS, type NombreTabla, type Sinc } from '../tipos';
+// Sincronización en vivo entre los equipos, por el servidor propio de Prenzao.
+//  · Todo se escribe primero en el equipo: sin internet se trabaja igual.
+//  · Cada cambio espera su confirmación. Si no llega, se vuelve a mandar: nada se da por enviado sin prueba.
+//  · Si otro equipo cambió lo mismo antes, el servidor devuelve su versión, aquí se fusionan y se reintenta.
+//  · Lo que llega se aplica en orden y se recuerda hasta dónde: al volver, solo se trae lo que falta.
+//  · El contenido viaja cifrado; el servidor no puede leerlo.
+import { db, mutar, onCambioLocal, recibirLote, verAjustes } from '../datos';
+import { menuPublico, pedidoDeWeb, estadoParaWeb, type CrudoWeb } from '../web';
+import { TABLAS, type NombreTabla, type Pedido, type Sinc } from '../tipos';
 import { b64url, deriveKeys, fromB64url, makePairCode, opaqueId, open, randomSecret, seal, type BizKeys } from './cifrado';
-import { publicar, type EstadoSincro } from './estado';
+import { publicar } from './estado';
 
-export const RUTAS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.nostr.net', 'wss://nostr-pub.wellorder.net', 'wss://nostrue.com'];
-const KIND = 30078;
-interface Config { secret?: string; relays: string[]; lastSeen?: number; name?: string }
-type Paquete = { t: NombreTabla | 'closes'; r: Sinc & Record<string, unknown> };
+const SERVIDORES: string[] = (() => {
+  try { const o = localStorage.getItem('prenzao.servidor'); if (o) return [o]; } catch { /* sin almacenamiento */ }
+  // la segunda dirección es el mismo servidor: sirve si el dominio falla
+  return import.meta.env.VITE_SERVIDOR ? [import.meta.env.VITE_SERVIDOR] : ['https://prenzao.com', 'https://prenzao-pedidos.varonjostin.workers.dev'];
+})();
+interface Config { secret?: string; name?: string; seq?: number; epoca?: string; todo?: 1 }
+type Fila = [d: string, seq: number, c: string];
+type Vuelo = { key: string; at: number; d: string; c: string; seq?: number; t0: number };
+type Paquete = { t: NombreTabla; r: Sinc & Record<string, unknown> };
+const VUELOS = 24; // cambios en camino a la vez
 
 class Motor {
-  private pool: SimplePool | null = null;
   private llaves: BizKeys | null = null;
-  private cfg: Config = { relays: RUTAS };
-  private sub: { close: () => void } | null = null;
-  private vistos = new Set<string>();
-  /** Última hora publicada de cada registro. Dos cambios en el mismo segundo empatan y la ruta bota uno:
-   *  por eso cada versión nueva sale siempre al menos un segundo "después" de la anterior. */
-  private horas = new Map<string, number>();
-  private enviando = false;
-  private ultimoOk = 0;
-  private otra = false;
-  private reloj: ReturnType<typeof setTimeout> | null = null;
+  private cfg: Config = {};
+  private ws: WebSocket | null = null;
+  private abierto = false; // conectado y al día
+  private fallos = 0;
+  private cual = 0;
+  private n = 0;
+  private vuelos = new Map<number, Vuelo>();
+  private seqs = new Map<string, number>(); // última versión conocida de cada registro en el servidor
+  private menuV = '';
+  private entrada: Promise<void> = Promise.resolve();
   private limpiezas: (() => void)[] = [];
-  private oculto = 0;
+  private tVolver: ReturnType<typeof setTimeout> | null = null;
+  private tEnviar: ReturnType<typeof setTimeout> | null = null;
+  private tPong: ReturnType<typeof setTimeout> | null = null;
+  private tCfg: ReturnType<typeof setTimeout> | null = null;
+  private vivo = false;
+  private sondeando = false;
+  private enviando = false;
+  private otra = false;
   private recibidos = 0;
-  private alDia = false;
+  private sede = '';
 
-  async config(): Promise<Config> {
-    const fila = (await db.table('kv').get('sync'))?.value as Config | undefined;
-    let base = RUTAS;
-    try {
-      const o = localStorage.getItem('prenzao.relays');
-      if (o) base = JSON.parse(o);
-    } catch { /* sin almacenamiento */ }
-    return (this.cfg = { relays: base, ...(fila ?? {}) });
-  }
+  async config(): Promise<Config> { return (this.cfg = { ...((await db.table('kv').get('sync'))?.value as Config | undefined) }); }
   private guardarCfg = () => db.table('kv').put({ key: 'sync', value: this.cfg });
-  rutas = () => this.cfg.relays;
+  servidor = () => SERVIDORES[this.cual % SERVIDORES.length];
 
   async crear(name: string) {
     await this.config();
-    if (!this.cfg.secret) this.cfg.secret = b64url(randomSecret());
+    this.cfg.secret ??= b64url(randomSecret());
     this.cfg.name = name;
     await this.guardarCfg();
     await this.iniciar();
   }
-
-  async unirse(secret: Uint8Array, relays?: string[], name?: string) {
+  async unirse(secret: Uint8Array, name?: string) {
     this.parar();
-    await this.config();
-    this.cfg = { ...this.cfg, secret: b64url(secret), relays: relays?.length ? relays : this.cfg.relays, name, lastSeen: undefined };
+    this.cfg = { secret: b64url(secret), name };
+    this.seqs.clear();
     await this.guardarCfg();
     await this.iniciar();
   }
-
-  /** Código para conectar otro equipo. Antes vuelve a publicar todo, por si alguna ruta lo olvidó. */
   async codigo(): Promise<string | null> {
     await this.config();
-    if (!this.cfg.secret) return null;
-    this.republicar();
-    const propias = this.cfg.relays.join() !== RUTAS.join() ? this.cfg.relays : undefined;
-    return makePairCode({ secret: fromB64url(this.cfg.secret), relays: propias, name: this.cfg.name });
+    return this.cfg.secret ? makePairCode({ secret: fromB64url(this.cfg.secret), name: this.cfg.name }) : null;
   }
 
-  async republicar(dias = 45) {
-    const desde = Date.now() - dias * 86400000;
+  /** Pone en la cola todo lo de este equipo: servidor nuevo, llave nueva o respaldo recuperado. */
+  async republicar() {
     for (const t of TABLAS) {
       if (t === 'devices') continue;
-      const ids = t === 'orders' || t === 'expenses' ? await db.table(t).where('createdAt').above(desde).primaryKeys() : await db.table(t).toCollection().primaryKeys();
+      const ids = (await db.table(t).toCollection().primaryKeys()) as string[];
       const ya = new Set(await db.table('outbox').toCollection().primaryKeys());
-      await db.table('outbox').bulkPut(ids.filter((id) => !ya.has(`${t}/${id}`)).map((id) => ({ key: `${t}/${id}`, table: t, id, at: Date.now() })));
+      await db.table('outbox').bulkPut(ids.filter((id) => !ya.has(`${t}/${id}`)).map((id) => ({ key: `${t}/${id}`, table: t, id, at: 1 })));
     }
-    this.pronto(50);
+    this.pronto(20);
   }
-
-  async cambiarRutas(relays: string[]) {
-    this.cfg.relays = relays.length ? relays : RUTAS;
-    this.cfg.lastSeen = undefined;
-    await this.guardarCfg();
+  /** Se perdió o se robaron un equipo: llave nueva. Los demás quedan por fuera hasta escanear otra vez. */
+  async cambiarLlave() {
+    const antes = this.llaves;
     this.parar();
+    await this.config();
+    this.cfg = { name: this.cfg.name, secret: b64url(randomSecret()) };
+    this.seqs.clear();
+    await this.guardarCfg();
+    const nuevas = await deriveKeys(fromB64url(this.cfg.secret!));
+    if (antes) await this.puerta({ sala: antes.sala, clave: antes.clave, nueva: nuevas.sala }).catch(() => {}); // prenzao.com sigue llegando aquí
     await this.iniciar();
+    await this.republicar();
   }
 
+  // ------------------------------------------------------------------ prenzao.com
+  private async puerta(b: object): Promise<{ estado?: string; error?: string }> {
+    const r = await fetch(`${this.servidor()}/api/puerta`, { method: 'POST', body: JSON.stringify(b), signal: AbortSignal.timeout(9000) });
+    return r.json();
+  }
+  async pagina(codigo?: string): Promise<{ estado?: string; error?: string }> {
+    if (!this.llaves) return { error: 'Este equipo aún no está conectado' };
+    try { return await this.puerta({ sala: this.llaves.sala, clave: this.llaves.clave, codigo }); } catch { return { error: 'No hay internet en este momento' }; }
+  }
+
+  // ------------------------------------------------------------------ conexión
   async iniciar() {
     await this.config();
-    if (!this.cfg.secret || this.pool) return publicar({ vinculado: !!this.cfg.secret });
+    if (!this.cfg.secret || this.vivo) return publicar({ vinculado: !!this.cfg.secret });
+    this.vivo = true;
     this.llaves = await deriveKeys(fromB64url(this.cfg.secret));
-    this.pool = new SimplePool({ enableReconnect: true, enablePing: true } as never);
-    publicar({ vinculado: true, listo: false, recibidos: 0 });
     this.recibidos = 0;
-    if (!this.cfg.lastSeen) this.rellenar();
-    this.escuchar();
-
+    publicar({ vinculado: true, listo: false, recibidos: 0, conexion: 'sin' });
     const cada = (f: () => void, ms: number) => { const i = setInterval(f, ms); this.limpiezas.push(() => clearInterval(i)); };
     const oir = (o: EventTarget, ev: string, f: () => void) => { o.addEventListener(ev, f); this.limpiezas.push(() => o.removeEventListener(ev, f)); };
-    this.limpiezas.push(onCambioLocal(() => this.pronto(30)));
-    oir(window, 'online', () => { this.escuchar(); void db.table('outbox').toCollection().modify({ tries: 0 }).then(() => this.pronto(50)); });
-    oir(document, 'visibilitychange', () => {
-      if (document.hidden) this.oculto = Date.now();
-      else if (this.oculto && Date.now() - this.oculto > 15000) { this.escuchar(); this.pronto(50); }
-    });
-    cada(() => this.estado(), 3000);
-    cada(() => this.pronto(), 20000);
-    cada(() => this.latido(), 10 * 60000);
-    setTimeout(() => this.estado(), 700);
-    setTimeout(() => publicar({ listo: true }), 9000); // sin señal, no se bloquea nada
-    this.pronto(200);
-    this.latido();
+    this.limpiezas.push(onCambioLocal(() => this.pronto(0)));
+    oir(window, 'online', () => { this.fallos = 0; this.volver(0); });
+    oir(window, 'offline', () => this.caer());
+    // al volver a la app se comprueba de una vez: Android pudo dormir la conexión sin avisar
+    const despierta = () => { if (document.hidden) return; if (this.ws?.readyState === 1) this.latir(2500); else { this.fallos = 0; this.volver(0); } };
+    oir(document, 'visibilitychange', despierta);
+    oir(window, 'pageshow', despierta);
+    oir(window, 'focus', despierta);
+    cada(() => { if (this.ws?.readyState === 1) this.latir(6000); }, 20000);
+    cada(() => this.vigilar(), 2000);
+    cada(() => void this.presencia(), 10 * 60000);
+    setTimeout(() => publicar({ listo: true }), 9000); // sin señal no se bloquea nada
+    this.conectar();
+    void this.presencia();
   }
-
   parar() {
+    this.vivo = this.abierto = false;
     this.limpiezas.splice(0).forEach((f) => f());
-    this.sub?.close();
-    this.pool?.destroy();
-    this.pool = this.sub = null;
+    for (const t of [this.tVolver, this.tEnviar, this.tPong]) if (t) clearTimeout(t);
+    this.tVolver = this.tEnviar = this.tPong = null;
+    this.vuelos.clear();
+    const w = this.ws;
+    this.ws = null;
+    w?.close();
+    publicar({ conexion: 'sin' });
   }
-
-  private escuchar() {
-    if (!this.pool || !this.llaves) return;
-    this.sub?.close();
-    const desde = this.cfg.lastSeen ? this.cfg.lastSeen - 600 : undefined;
-    this.sub = this.pool.subscribeMany(this.cfg.relays, { kinds: [KIND], authors: [this.llaves.pk], ...(desde ? { since: desde } : {}) }, {
-      onevent: (e) => void this.alLlegar(e).catch(() => {}),
-      oneose: () => { setTimeout(() => (this.alDia = true), 4000); if (this.cfg.lastSeen) publicar({ listo: true }); },
-    });
-  }
-
-  /** Un equipo nuevo trae TODA la historia por páginas (las rutas entregan máximo ~500 por consulta). */
-  private async rellenar() {
-    let hasta: number | undefined;
-    for (let i = 0; i < 60 && this.pool && this.llaves; i++) {
-      const evs = await this.pool.querySync(this.cfg.relays, { kinds: [KIND], authors: [this.llaves.pk], limit: 400, ...(hasta ? { until: hasta } : {}) }, { maxWait: 7000 }).catch(() => [] as Event[]);
-      const nuevos = evs.filter((e) => !this.vistos.has(e.id));
-      for (const e of nuevos) await this.alLlegar(e).catch(() => {});
-      const min = Math.min(...evs.map((e) => e.created_at));
-      if (!evs.length || (hasta !== undefined && min >= hasta && !nuevos.length)) break;
-      hasta = min === hasta ? min - 1 : min;
-    }
-    publicar({ listo: true });
-  }
-
-  private latido() {
+  private presencia() {
     const a = verAjustes();
     return mutar('devices', a.deviceId, (c) => ({ ...(c ?? {}), id: a.deviceId, name: a.deviceName, platform: navigator.platform || 'web', personId: a.personId, sede: a.sede, puesto: a.puesto, lastSeen: Date.now() }));
   }
 
-  private async estado() {
-    const st = this.pool?.listConnectionStatus();
-    publicar({ rutas: this.cfg.relays.map((url) => ({ url, ok: !!(st?.get(url) ?? st?.get(url + '/')) })), pendientes: await db.table('outbox').count() });
+  private conectar() {
+    if (!this.vivo || !this.llaves || this.ws) return;
+    const a = verAjustes();
+    this.sede = a.sede ?? '';
+    const w = new WebSocket(`${this.servidor().replace(/^http/, 'ws')}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(this.sede)}`, ['pz', this.llaves.clave]);
+    this.ws = w;
+    const tarda = setTimeout(() => { if (w.readyState !== 1) this.caer(w); }, 7000);
+    w.onopen = () => { clearTimeout(tarda); w.send(JSON.stringify({ k: 'hola', desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca })); };
+    w.onmessage = (e) => {
+      if (this.ws !== w) return;
+      if (this.tPong) { clearTimeout(this.tPong); this.tPong = null; }
+      if (e.data === 'P') return;
+      const m = JSON.parse(e.data as string);
+      // en fila y en orden: lo que llega se guarda antes de mirar lo siguiente
+      this.entrada = this.entrada.then(() => (this.ws === w ? this.alLlegar(m) : undefined)).catch((x) => console.error('sync', x));
+    };
+    w.onclose = w.onerror = () => { clearTimeout(tarda); this.caer(w); };
+  }
+  private latir(ms: number) {
+    const w = this.ws;
+    if (!w || w.readyState !== 1 || this.tPong) return;
+    w.send('p');
+    this.tPong = setTimeout(() => { this.tPong = null; this.caer(w); }, ms);
+  }
+  private caer(w = this.ws) {
+    if (!w || this.ws !== w) return;
+    this.ws = null;
+    this.abierto = false;
+    this.vuelos.clear(); // siguen en la cola del equipo: se vuelven a mandar
+    if (this.tPong) { clearTimeout(this.tPong); this.tPong = null; }
+    w.onclose = w.onerror = w.onmessage = w.onopen = null;
+    try { w.close(); } catch { /* ya cerrada */ }
+    this.fallos++;
+    if (this.fallos % 2 === 0) this.cual++;
+    publicar({ conexion: 'sin' });
+    this.volver(Math.min(6000, 250 * 2 ** Math.min(5, this.fallos - 1)) * (0.7 + Math.random() * 0.6));
+  }
+  private volver(ms: number) {
+    if (!this.vivo) return;
+    if (this.tVolver) clearTimeout(this.tVolver);
+    this.tVolver = setTimeout(() => { this.tVolver = null; this.conectar(); }, ms);
+  }
+  /** Cada 2 s: confirmaciones que no llegaron, cambio de sede, y el camino de respaldo si lo directo no pasa. */
+  private vigilar() {
+    if (this.abierto) {
+      const viejo = Math.min(...[...this.vuelos.values()].map((v) => v.t0));
+      if (Date.now() - viejo > 8000) return this.caer();
+      if ((verAjustes().sede ?? '') !== this.sede) { this.fallos = 0; return this.caer(); }
+      if (!this.vuelos.size) this.pronto(0);
+    } else if (this.fallos >= 3 && navigator.onLine !== false) void this.sondear();
   }
 
-  private pronto(ms = 250) {
-    if (this.reloj) clearTimeout(this.reloj);
-    this.reloj = setTimeout(() => this.enviar(), ms);
+  // ------------------------------------------------------------------ recibir
+  private async alLlegar(m: any) {
+    if (m.k === 'hola') {
+      if (m.epoca !== this.cfg.epoca) {
+        // servidor nuevo para este equipo: se le entrega todo lo que hay aquí
+        this.seqs.clear();
+        this.cfg = { ...this.cfg, epoca: m.epoca, seq: 0, todo: 1 };
+        await this.guardarCfg();
+      }
+      this.menuV = m.menu;
+      publicar({ relojMalo: Math.abs(m.hora - Date.now()) > 240_000 });
+    } else if (m.k === 'lote') {
+      await this.aplicar(m.f);
+      if (m.fin) await this.alDia();
+    } else if (m.k === 'f') await this.aplicar([m.f]);
+    else await this.respuesta(m);
+  }
+  private async alDia() {
+    if (this.cfg.todo) { await this.republicar(); delete this.cfg.todo; await this.guardarCfg(); }
+    this.abierto = true;
+    this.fallos = 0;
+    publicar({ listo: true, conexion: 'enVivo' });
+    this.pronto(0);
+    void this.menu();
+  }
+  private async aplicar(filas: Fila[]) {
+    if (!filas.length || !this.llaves) return;
+    const por = new Map<NombreTabla, Sinc[]>();
+    await Promise.all(filas.map(async ([d, seq, c]) => {
+      this.seqs.set(d, seq);
+      try {
+        const p: Paquete = d.startsWith('w/') ? { t: 'orders', r: pedidoDeWeb(JSON.parse(c) as CrudoWeb) as never } : await open<Paquete>(this.llaves!, c);
+        if (!TABLAS.includes(p.t) || !p.r?.id) return;
+        const l = por.get(p.t);
+        l ? l.push(p.r) : por.set(p.t, [p.r]);
+      } catch { /* dañado o de otra llave */ }
+    }));
+    for (const [t, l] of por) await recibirLote(t, l);
+    this.cfg.seq = Math.max(this.cfg.seq ?? 0, filas[filas.length - 1][1]);
+    this.tCfg ??= setTimeout(() => { this.tCfg = null; void this.guardarCfg(); }, 400);
+    this.recibidos += filas.length;
+    publicar({ ultimo: Date.now(), recibidos: this.recibidos });
+    if (por.has('config') || por.has('products')) void this.menu();
   }
 
-  private async alLlegar(e: Event) {
-    if (!this.llaves || this.vistos.has(e.id)) return;
-    this.recordar(e.id);
-    const d = e.tags.find((t) => t[0] === 'd')?.[1];
-    if (d) this.horas.set(d, Math.max(e.created_at, this.horas.get(d) ?? 0));
-    let p: Paquete;
-    try {
-      p = await open<Paquete>(this.llaves, e.content);
-    } catch {
-      return; // no es nuestro
+  // ------------------------------------------------------------------ enviar
+  private pronto(ms: number) {
+    if (this.tEnviar) { if (ms) return; clearTimeout(this.tEnviar); }
+    this.tEnviar = setTimeout(() => { this.tEnviar = null; void this.enviar(); }, ms);
+  }
+  private async preparar(cuantos: number): Promise<{ v: Vuelo; m: object }[]> {
+    const volando = new Set([...this.vuelos.values()].map((v) => v.key));
+    // los pedidos primero: la cocina no espera a la contabilidad
+    const cola = (await db.table('outbox').orderBy('at').reverse().limit(400).toArray()).filter((x) => !volando.has(x.key)).sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders') || a.at - b.at).slice(0, cuantos);
+    const out: { v: Vuelo; m: object }[] = [];
+    for (const it of cola) {
+      const fila = await db.table(it.table).get(it.id);
+      if (!fila) { await db.table('outbox').delete(it.key); continue; }
+      const { photo, lastNudgeAt, ...r } = fila;
+      void photo; void lastNudgeAt;
+      const d = await opaqueId(this.llaves!, it.key);
+      const c = await seal(this.llaves!, { t: it.table, r });
+      const v: Vuelo = { key: it.key, at: it.at, d, c, t0: Date.now() };
+      out.push({ v, m: { k: 'poner', n: ++this.n, d, base: this.seqs.get(d) ?? 0, c, pub: it.table === 'orders' ? estadoParaWeb(fila as Pedido) : undefined } });
     }
-    if (!TABLAS.includes(p.t as NombreTabla) || !p.r?.id) return;
-    // un reloj corrido desordena el día y la caja: se avisa comparando con lo que mandan los otros equipos
-    if (this.alDia && p.t === 'devices' && p.r.id !== verAjustes().deviceId) publicar({ relojMalo: Math.abs(e.created_at - Date.now() / 1000) > 240 });
-    if (await recibir(p.t as NombreTabla, p.r)) this.pronto(1200);
-    if (!this.cfg.lastSeen || e.created_at > this.cfg.lastSeen) {
-      this.cfg.lastSeen = Math.min(e.created_at, Math.floor(Date.now() / 1000));
-      this.guardarPronto();
-    }
-    publicar({ ultimo: Date.now(), recibidos: ++this.recibidos } as Partial<EstadoSincro>);
+    return out;
   }
-  /** Se perdió o se robaron un equipo: llave nueva. Los demás quedan por fuera hasta escanear otra vez. */
-  async cambiarLlave() {
-    this.parar();
-    await this.config();
-    this.cfg = { ...this.cfg, secret: b64url(randomSecret()), lastSeen: undefined };
-    this.horas.clear();
-    await this.guardarCfg();
-    await this.iniciar();
-    await this.republicar(3650);
-  }
-  private recordar(id: string) {
-    if (this.vistos.size > 8000) this.vistos = new Set([...this.vistos].slice(-3000));
-    this.vistos.add(id);
-  }
-  private tCfg: ReturnType<typeof setTimeout> | null = null;
-  private guardarPronto() {
-    this.tCfg ??= setTimeout(() => { this.tCfg = null; this.guardarCfg(); }, 1500);
-  }
-
   private async enviar() {
-    if (!this.pool || !this.llaves || navigator.onLine === false) return;
+    if (!this.abierto || !this.ws) return;
     if (this.enviando) return void (this.otra = true);
     this.enviando = true;
+    const w = this.ws;
     try {
-      // los pedidos primero: la cocina no espera a la contabilidad
-      // un registro que la ruta rechaza estando viva espera cada vez más (hasta 1 min) y no frena lo nuevo
-      const cola = (await db.table('outbox').orderBy('at').limit(300).toArray()).filter((x) => !x.tries || Date.now() - x.ultimo > Math.min(60, 3 * 2 ** x.tries) * 1000).slice(0, 60).sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders'));
-      const uno = async () => {
-        for (let it = cola.shift(); it; it = cola.shift()) {
-          const fila = await db.table(it.table).get(it.id);
-          if (!fila) { await db.table('outbox').delete(it.key); continue; }
-          const ev = await this.evento(it.table, fila);
-          this.recordar(ev.id);
-          // basta con que UNA ruta confirme; las demás siguen llegando por detrás
-          const ok = await Promise.any(this.pool!.publish(this.cfg.relays, ev, { maxWait: 6000 })).then(() => true, () => false);
-          const cur = await db.table('outbox').get(it.key);
-          if (ok && cur && cur.at === it.at) await db.table('outbox').delete(it.key);
-          if (ok) this.ultimoOk = Date.now();
-          // sin red no se castiga a nadie: apenas vuelva la señal, todo sale de una vez
-          else if (cur && Date.now() - this.ultimoOk < 8000) await db.table('outbox').update(it.key, { tries: (cur.tries ?? 0) + 1, ultimo: Date.now() });
-        }
-      };
-      await Promise.all([uno(), uno(), uno(), uno()]);
-      const quedan = await db.table('outbox').count();
-      publicar({ pendientes: quedan });
-      if (this.otra) this.pronto(20);
-      else if (quedan) this.pronto(3000);
+      const cabe = VUELOS - this.vuelos.size;
+      if (cabe > 0) for (const { v, m } of await this.preparar(cabe)) {
+        if (this.ws !== w || w.readyState !== 1) return;
+        v.t0 = Date.now();
+        this.vuelos.set((m as { n: number }).n, v);
+        w.send(JSON.stringify(m));
+      }
+      publicar({ pendientes: await db.table('outbox').count() });
     } finally {
-      this.enviando = this.otra = false;
+      this.enviando = false;
+      if (this.otra) { this.otra = false; this.pronto(0); }
     }
   }
+  private async respuesta(m: { k: string; n: number; d: string; seq: number; c?: string }) {
+    const v = this.vuelos.get(m.n);
+    if (!v) return;
+    this.vuelos.delete(m.n);
+    if (m.k === 'no') await this.aplicarUna(m.d, m.seq, m.c!); // otro llegó antes: se fusiona y la cola lo vuelve a mandar
+    else {
+      if (m.k === 'ok') { this.seqs.set(m.d, m.seq); publicar({ demora: Date.now() - v.t0 }); }
+      // si cambió otra vez mientras viajaba, sigue en la cola
+      await db.transaction('rw', db.table('outbox'), async () => { const cur = await db.table('outbox').get(v.key); if (cur && cur.at === v.at) await db.table('outbox').delete(v.key); });
+    }
+    if (this.vuelos.size < VUELOS / 2) this.pronto(0);
+  }
+  private async aplicarUna(d: string, seq: number, c: string) {
+    this.seqs.set(d, seq);
+    try { const p = await open<Paquete>(this.llaves!, c); await recibirLote(p.t, [p.r]); } catch { /* ilegible: gana la nuestra */ }
+  }
 
-  private async evento(t: NombreTabla, fila: Sinc & { photo?: Blob; lastNudgeAt?: number }) {
-    const { photo, lastNudgeAt, ...r } = fila;
-    void photo; void lastNudgeAt;
-    const content = await seal(this.llaves!, { t, r });
-    const d = await opaqueId(this.llaves!, `${t}/${fila.id}`);
-    const deHlc = fila._hlc ? Math.floor(Number(fila._hlc.slice(0, 13)) / 1000) : 0;
-    const created_at = Math.max(Math.floor(Date.now() / 1000), deHlc, (this.horas.get(d) ?? 0) + 1);
-    this.horas.set(d, created_at);
-    return finalizeEvent({ kind: KIND, created_at, tags: [['d', d]], content }, this.llaves!.sk);
+  /** Respaldo: si la red bloquea conexiones en vivo, se pregunta cada 2 s por HTTP. Mismas reglas. */
+  private async sondear() {
+    if (this.sondeando || !this.llaves) return;
+    this.sondeando = true;
+    try {
+      const l = await this.preparar(40);
+      l.forEach(({ v, m }) => this.vuelos.set((m as { n: number }).n, v));
+      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}`, { method: 'POST', headers: { authorization: `Bearer ${this.llaves.clave}` }, body: JSON.stringify({ desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca, sede: this.sede, poner: l.map((x) => x.m) }), signal: AbortSignal.timeout(9000) }).then((x) => { if (!x.ok) throw new Error(String(x.status)); return x.json(); });
+      if (this.abierto) return;
+      this.entrada = this.entrada.then(async () => {
+        if (r.epoca !== this.cfg.epoca) { this.seqs.clear(); this.cfg = { ...this.cfg, epoca: r.epoca, seq: 0, todo: 1 }; }
+        for (const x of r.r) await this.respuesta(x);
+        await this.aplicar(r.f);
+        if (r.fin && this.cfg.todo) { await this.republicar(); delete this.cfg.todo; }
+        await this.guardarCfg();
+      });
+      await this.entrada;
+      if (!this.abierto) publicar({ listo: true, conexion: 'respaldo', pendientes: await db.table('outbox').count() });
+      if (r.f.length || l.length) setTimeout(() => { if (!this.abierto) void this.sondear(); }, 300);
+    } catch { publicar({ conexion: 'sin' }); } finally { this.vuelos.clear(); this.sondeando = false; }
+  }
+
+  /** La carta que ve el cliente sale de aquí: precio, agotado o ingrediente que cambie, cambia en la página. */
+  private tMenu: ReturnType<typeof setTimeout> | null = null;
+  private async menu() {
+    if (this.tMenu) clearTimeout(this.tMenu);
+    this.tMenu = setTimeout(async () => {
+      if (!this.abierto || (await db.table('outbox').where('key').startsWith('products/').count())) return void (this.abierto && this.menu());
+      const m = menuPublico();
+      if (m.v <= this.menuV) return;
+      this.menuV = m.v;
+      this.ws?.send(JSON.stringify({ k: 'menu', menu: m }));
+    }, 500);
   }
 }
 export const motor = new Motor();

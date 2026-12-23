@@ -1,0 +1,7 @@
+// Solo existe en la compilación de pruebas (VITE_PRUEBA=1). Deja que la prueba de estrés mueva la app por dentro.
+import { ajustar, db, guardar, guardarNegocio, guardarSede, mem, uid } from './nucleo/datos';
+import { aceptar, avanzar, crearPedido, editarPedido, pagar, nuevoPago } from './nucleo/pedidos';
+import { canon } from './nucleo/fusion';
+import { motor } from './nucleo/sync/motor';
+import { verSincro } from './nucleo/sync/estado';
+(window as unknown as Record<string, unknown>).pz = { ajustar, db, guardar, guardarNegocio, guardarSede, mem, uid, aceptar, avanzar, crearPedido, editarPedido, pagar, nuevoPago, canon, motor, estado: verSincro };

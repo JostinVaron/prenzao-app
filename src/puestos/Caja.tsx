@@ -3,11 +3,11 @@ import { pedirPermiso } from '../acceso/Autorizar';
 import { Signo } from '../marca/Signo';
 import { agotadoEn, CATEGORIAS, COMBO, EXTRAS, llano, precioEn, visibleEn } from '../nucleo/carta';
 import { masVendidos, resumenItems, saldo, unidades, valorRenglon } from '../nucleo/cuentas';
-import { mem, useCarta, useNegocio, useSede, useTabla } from '../nucleo/datos';
+import { mem, useCarta, useNegocio, useSede, useTabla, verSede } from '../nucleo/datos';
 import { celular, dinero, hora, limpiar, plural, soloDigitos } from '../nucleo/formato';
 import { useAhora, useAncho, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
 import { leerWhatsApp } from '../nucleo/lector';
-import { avanzar, crearPedido, editarPedido, pagar } from '../nucleo/pedidos';
+import { avanzar, crearPedido, editarPedido, pagar, turnoAbierto } from '../nucleo/pedidos';
 import { alCompartir, leerPortapapeles, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import type { Canal, Pedido, Producto, Renglon as R } from '../nucleo/tipos';
@@ -19,16 +19,18 @@ import { avisar, Boton, Campo, CampoPlata, Contador, Enlace, Fichas, Grupo, Hoja
 import { avanzarConDeshacer, deQuien, estadoCorto, queLleva, VerPedido } from '../ui/pedido';
 import { CajaDelDia } from './CajaDelDia';
 
-type Ruta = { v: 'tomar' | 'cuenta' | 'cobrar' | 'hecho' | 'menu' | 'espera' | 'whatsapp' | 'entregar' | 'porcobrar' | 'pedidos' | 'pedido' | 'dia'; id?: string; hecho?: { numero: string; titulo: string; cambio: number; tono: 'naranja' | 'verde' } };
+type Ruta = { v: 'tomar' | 'cuenta' | 'cobrar' | 'hecho' | 'menu' | 'espera' | 'whatsapp' | 'entregar' | 'porcobrar' | 'pedidos' | 'pedido' | 'dia' | 'abrir'; id?: string; hecho?: { numero: string; titulo: string; cambio: number; tono: 'naranja' | 'verde' } };
 let compartido: string | null = null;
 alCompartir((t) => { compartido = t; dispatchEvent(new Event('pz:compartido')); });
 
-export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilios: () => void }) {
+export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; aDomicilios: () => void; aLaPlata?: boolean }) {
   const { r, dir, ir, volver, irA, inicio } = useRuta<Ruta>({ v: 'tomar' });
+  useEffect(() => { if (aLaPlata) irA({ v: turnoAbierto(mem.turnos.todos(), verSede().id) ? 'dia' : 'abrir' }); }, []);
   const c = useComanda();
   const sede = useSede();
   const et = useEtiquetas();
   const pedidos = useTabla('orders');
+  const turnos = useTabla('turnos');
   const { listos, porCobrar, hoy } = usePedidos();
   const mano = listos.filter((o) => o.channel !== 'domicilio');
   const sueltos = porCobrar.filter((o) => o.channel !== 'domicilio' || o.status === 'entregado');
@@ -93,8 +95,10 @@ export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilio
   const borrar = () => { const a = verComanda(); limpiarComanda(); inicio(); avisar(a.editando ? 'Quedó como estaba' : 'Pedido borrado', 'ok', { t: 'Deshacer', fn: () => ponerComanda(a) }); };
   const LaCuenta = <Cuenta cobrar={cobrarONada} guardar={() => void guardarCambios()} borrar={borrar} espera={() => { dejarEnEspera(); inicio(); avisar('Quedó en espera. Lo retomas arriba'); }} />;
   const tarde = sueltos.some((o) => ahora - o.createdAt > neg.reminderMinutes * 60000);
+  const cerrada = !turnoAbierto(turnos, sede.id);
   const ElMenu = <button type="button" className="pend menu" data-g="menu" onClick={() => ir({ v: 'menu' })}>Menú</button>;
   const Pendientes = <>
+    {cerrada && <button type="button" className="pend tarde" onClick={() => ir({ v: 'abrir' })}><span>Abrir caja</span></button>}
     {mano.length > 0 && <button type="button" className="pend" onClick={() => ir({ v: 'entregar' })}><b className="pr">{mano.length}</b><span><i>por </i>entregar</span></button>}
     {sueltos.length > 0 && <button type="button" className={`pend ${tarde ? 'tarde' : ''}`} onClick={() => ir({ v: 'porcobrar' })}><b className="pr">{sueltos.length}</b><span><i>por </i>cobrar</span></button>}
     {espera.length > 0 && <button type="button" className="pend" onClick={() => ir({ v: 'espera' })}><b className="pr">{espera.length}</b><span><i>en </i>espera</span></button>}
@@ -103,7 +107,7 @@ export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilio
 
   switch (r.v) {
     case 'tomar': return (
-      <Pantalla {...base} dir="" titulo={c.editando ? 'Cambiar' : 'Caja'} volver={puestos} volverT="Puestos" sangre ayuda="caja" extra={ancho || mano.length || sueltos.length || espera.length ? Pendientes : undefined}
+      <Pantalla {...base} dir="" titulo={c.editando ? 'Cambiar' : 'Caja'} volver={puestos} volverT="Puestos" sangre ayuda="caja" extra={ancho || cerrada || mano.length || sueltos.length || espera.length ? Pendientes : undefined}
         pie={!ancho && n > 0 ? <><div className="cuenta-pie"><span>{plural(n, 'producto', 'productos')}</span><Precio v={total} /></div><Boton g data-g="ver-cuenta" onClick={() => ir({ v: 'cuenta' })}>Ver cuenta</Boton></> : undefined}>
         <div className="tomar"><CartaRapida menu={ancho ? undefined : ElMenu} />{ancho && <aside className="tm-cuenta" data-g="ver-cuenta">{LaCuenta}</aside>}</div>
       </Pantalla>
@@ -147,6 +151,7 @@ export function Caja({ puestos, aDomicilios }: { puestos: () => void; aDomicilio
     );
     case 'pedidos': return <Lista base={base} hoy={hoy} et={et} volver={volver} ver={(id) => ir({ v: 'pedido', id })} />;
     case 'pedido': return <VerPedido id={r.id!} tono="naranja" volver={volver} cambiar={cambiar} cobrar={(o) => ir({ v: 'cobrar', id: o.id })} />;
+    case 'abrir': return <CajaDelDia volver={volver} directo="abrir" />;
     case 'dia': return <CajaDelDia volver={volver} />;
   }
 }

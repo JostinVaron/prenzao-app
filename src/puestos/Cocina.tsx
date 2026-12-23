@@ -200,7 +200,7 @@ const ponerAgotado = (p: Producto, sede: string, v?: string) => mutar('products'
 export function alternarAgotado(p: Producto, sede: string, dia: string) { toque.tap(); void ponerAgotado(p, sede, agotadoEn(p, sede, dia) ? undefined : dia); }
 
 /** Se acaba la tocineta, no «la hamburguesa especial»: se marca el ingrediente y caen todos los que lo llevan. */
-function SeAcabo({ base, volver }: { base: Base; volver: () => void }) {
+export function SeAcabo({ base, volver, volverT = 'Cocina' }: { base: Base; volver: () => void; volverT?: string }) {
   const sede = useSede();
   const dia = useHoy();
   const [por, setPor] = useState<'ing' | 'plato'>('ing');
@@ -215,7 +215,7 @@ function SeAcabo({ base, volver }: { base: Base; volver: () => void }) {
     return k.filter((x) => veces(x) > 2 || !k.some((y) => y !== x && x.includes(y))).map((x) => ({ n: m.get(x)!, l: comida.filter((p) => llano(p.description).includes(x)) })).sort((a, b) => b.l.length - a.l.length || (a.n < b.n ? -1 : 1));
   }, [carta]);
   return (
-    <Pantalla {...base} titulo="¿Qué se acabó?" volver={volver} volverT="Cocina">
+    <Pantalla {...base} titulo="¿Qué se acabó?" volver={volver} volverT={volverT}>
       <Fichas valor={por} opciones={[{ v: 'ing', t: 'Un ingrediente' }, { v: 'plato', t: 'Un plato' }]} poner={setPor} />
       <p className="apunte" style={{ marginTop: '1rem' }}>La caja deja de ofrecerlo de inmediato. Mañana vuelve solo.</p>
       {por === 'ing' ? <div className="dos">{ings.map((x) => { const a = x.l.every((p) => agotadoEn(p, sede.id, dia)); return <Renglon key={x.n} t={x.n} sub={a ? 'Se acabó hoy' : `Lo ${x.l.length === 1 ? 'lleva' : 'llevan'} ${plural(x.l.length, 'plato', 'platos')}`}><Boton tono={a ? 'dorado' : 'suave'} onClick={() => { if (a) { toque.tap(); x.l.forEach((p) => void ponerAgotado(p, sede.id)); } else setIng({ ...x, no: [] }); }}>{a ? 'Ya hay' : 'Se acabó'}</Boton></Renglon>; })}</div>
