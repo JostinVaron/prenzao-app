@@ -11,9 +11,17 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ShareIntakePlugin.class);
         registerPlugin(PantallaPlugin.class);
         registerPlugin(HuellaPlugin.class);
+        registerPlugin(GuardiaPlugin.class);
+        registerPlugin(AvisosPlugin.class);
         super.onCreate(savedInstanceState);
         handleShare(getIntent(), false);
     }
+
+    @Override
+    public void onStart() { super.onStart(); GuardiaService.visible = true; GuardiaService.encender(this); }
+
+    @Override
+    public void onStop() { GuardiaService.visible = false; super.onStop(); }
 
     @Override
     protected void onNewIntent(Intent intent) {

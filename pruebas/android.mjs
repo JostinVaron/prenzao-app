@@ -1,0 +1,42 @@
+// Prueba en un Android de verdad (emulador): la app abre, timbra con la app cerrada y lee el aviso del banco.
+import { execSync } from 'node:child_process';
+import { createServer } from 'node:http';
+const sh = (c) => { try { return execSync(`adb ${c}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return String(e.stdout ?? '') + String(e.stderr ?? ''); } };
+const duerme = (s) => new Promise((r) => setTimeout(r, s * 1000)), P = 'co.prenzao.app';
+let mal = 0; const ok = (c, m) => { console.log(c ? 'OK   ' : 'FALLA', m); if (!c) mal++; };
+let hay = false, veces = 0, auth = '';
+createServer((q, r) => { veces++; auth = q.headers.authorization ?? ''; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ l: hay ? [{ t: 'Tunal, domicilio, $24.500' }] : [] })); }).listen(9000);
+sh(`shell pm grant ${P} android.permission.POST_NOTIFICATIONS`);
+sh('logcat -c'); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(12);
+const pid = () => sh(`shell pidof ${P}`).trim().split(/\s+/)[0];
+ok(!!pid(), 'la app abre');
+sh('exec-out screencap -p > /tmp/abre.png');
+let n = 0;
+async function js(x) {
+  const s = sh('shell cat /proc/net/unix').match(/webview_devtools_remote_\d+/g)?.pop(); sh(`forward tcp:9222 localabstract:${s}`);
+  const t = await (await fetch('http://127.0.0.1:9222/json')).json(), w = new WebSocket(t.find((y) => y.type === 'page').webSocketDebuggerUrl);
+  await new Promise((r, m) => { w.onopen = r; w.onerror = m; });
+  const v = await new Promise((r) => { w.onmessage = (e) => { const d = JSON.parse(e.data); if (d.id) r(d.result); }; w.send(JSON.stringify({ id: ++n, method: 'Runtime.evaluate', params: { expression: `(async()=>JSON.stringify(await (${x})))()`, awaitPromise: true, returnByValue: true } })); });
+  w.close(); if (v.exceptionDetails) throw new Error(JSON.stringify(v.exceptionDetails).slice(0, 400)); return JSON.parse(v.result.value ?? 'null');
+}
+const G = 'Capacitor.Plugins.Guardia', A = 'Capacitor.Plugins.Avisos';
+try {
+  await js(`${G}.poner({on:true,url:'http://10.0.2.2:9000/',clave:'abc',horas:[[0,1440]]}).then(()=>1)`); await duerme(3);
+  ok((await js(`${G}.estado()`)).corriendo, 'el servicio queda corriendo');
+  hay = true; sh('shell input keyevent KEYCODE_HOME'); await duerme(22);
+  ok(veces > 0 && auth === 'Bearer abc', `con la app en segundo plano pregunta al servidor (${veces})`);
+  ok(/Pedido de la p/.test(sh('shell dumpsys notification --noredact')), 'timbra con la app en segundo plano');
+  sh('shell cmd statusbar expand-notifications'); await duerme(2); sh('exec-out screencap -p > /tmp/timbre.png'); sh('shell cmd statusbar collapse');
+  const a = veces; sh('shell input keyevent KEYCODE_APP_SWITCH'); await duerme(2); sh('shell input swipe 540 900 540 100 200'); await duerme(35);
+  ok(veces > a, 'con la app quitada de recientes sigue preguntando');
+  hay = false; await duerme(18); ok(!/Pedido de la p/.test(sh('shell dumpsys notification --noredact').split('Archive')[0].split('mArchive')[0].split('NotificationRecord(').filter((x) => /id=7002/.test(x)).join('') || ''), 'al aceptarlo deja de timbrar');
+  sh(`shell cmd notification allow_listener ${P}/${P}.AvisosPago`); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(8);
+  ok((await js(`${A}.estado()`)).permiso, 'permiso de leer avisos');
+  await js(`${A}.aprender({min:5}).then(()=>1)`); sh(`shell "cmd notification post -t Banco uno 'Recibiste \\$1.000 de LAURA'"`); await duerme(3);
+  const v = (await js(`${A}.estado()`)).vistos; ok(v.length === 1 && /1\.000/.test(v[0].texto), `aprende cuál es el banco: ${JSON.stringify(v)}`);
+  await js(`${A}.fijar({pkg:'com.android.shell',on:true}).then(()=>1)`); sh(`shell "cmd notification post -t Banco dos 'Recibiste \\$24.500 de LAURA GOMEZ'"`); sh(`shell "cmd notification post -t Banco tres 'Tu clave cambio'"`); await duerme(3);
+  const c = (await js(`${A}.tomar()`)).l; ok(c.length === 1 && /24\.500/.test(c[0].texto), `lee el pago y no lo demás: ${JSON.stringify(c)}`);
+  await js(`${A}.soltar({ids:['${c[0]?.id}']}).then(()=>1)`); ok((await js(`${A}.tomar()`)).l.length === 0, 'lo suelta cuando ya se usó');
+} catch (e) { ok(false, String(e)); }
+const err = sh('logcat -d').split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: |ForegroundService.*Exception/.test(l)); ok(!err.length, `sin cierres inesperados ${err.slice(0, 12).join('\n')}`);
+console.log(`${mal} fallas`); process.exit(mal ? 1 : 0);
