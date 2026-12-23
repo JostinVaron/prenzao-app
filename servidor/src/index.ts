@@ -35,6 +35,7 @@ export class Sala extends DurableObject<Env> {
   private menu: MenuWeb | null = null;
   private sondeo = new Map<string, number>(); // sede → última consulta por HTTP
   private golpes = new Map<string, number[]>();
+  private nace = Date.now();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -106,6 +107,7 @@ export class Sala extends DurableObject<Env> {
     if (m.k === 'menu') return this.ponerMenu(m.menu);
     if (m.k === 'hola') {
       ws.serializeAttachment({ ...a, al: true });
+      if (a.sede && Date.now() - Number(this.leer(`vio:${a.sede}`) ?? 0) > 600_000) this.anotar(`vio:${a.sede}`, String(Date.now()));
       const desde = m.epoca === this.epoca ? Number(m.desde) || 0 : 0;
       ws.send(JSON.stringify({ k: 'hola', epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', hora: Date.now(), desde }));
       for (let s = desde; ;) {
@@ -145,6 +147,8 @@ export class Sala extends DurableObject<Env> {
   // ------------------------------------------------------------------ página de pedidos
   private atendida(sede: string) {
     const ya = Date.now();
+    // recién reiniciado, los equipos tardan un instante en volver: no se le cierra la puerta al cliente por eso
+    if (ya - this.nace < 25_000 && ya - Number(this.leer(`vio:${sede}`) ?? 0) < 12 * 3600_000) return true;
     if (ya - (this.sondeo.get(sede) ?? 0) < VIVO) return true;
     return this.ctx.getWebSockets('equipo').some((w) => {
       const a = w.deserializeAttachment() as Adj & { sede?: string; al?: boolean };

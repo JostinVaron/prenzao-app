@@ -4,6 +4,9 @@ export type Leccion = 'caja' | 'cocina' | 'domicilios' | 'plata';
 
 export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string, string][] }> = {
   puestos: { titulo: 'Los puestos', l: [
+    ['¿Por dónde empiezo?', 'Entra con tu nombre, toca Empezar turno y sigue los pasos: abrir la caja y revisar si falta algo. La franja dorada de «Ahora» te dice qué sigue.'],
+    ['¿Cómo termino?', 'Toca Terminar turno, abajo. Te muestra cuánto trabajaste y te avisa si queda algo sin cobrar o la caja abierta.'],
+    ['Suena y sale una franja verde', 'Un cliente pidió en prenzao.com. Tócala, di en cuánto está y acepta: entra solo a la cocina.'],
     ['¿Cuál escojo?', 'El trabajo que vas a hacer ahora. El equipo se acuerda y la próxima vez abre ahí.'],
     ['¿Cómo cambio de puesto?', 'Toca el logo de Prenzao, arriba a la derecha, en cualquier pantalla.'],
     ['¿Y si llega otra persona?', 'Toca tu nombre, arriba, y que entre con el suyo. Así queda claro quién hizo cada cosa.'],

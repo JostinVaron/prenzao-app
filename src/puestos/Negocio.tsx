@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { agotadoEn, CATEGORIAS, nombreCompleto, precioEn } from '../nucleo/carta';
 import { cuentaCaja, masVendidos } from '../nucleo/cuentas';
 import { ajustar, anotar, guardar, guardarNegocio, guardarSede, historia, PRACTICA, rolDe, uid, useAjustes, useCarta, useNegocio, usePersonas, useSede, useTabla } from '../nucleo/datos';
-import { crearEnlace, WEB } from '../nucleo/enlace';
 import { diaCorto, dinero, hace, horaCorta, inicioDelDia, moverDia, plural } from '../nucleo/formato';
 import { hlcNow } from '../nucleo/hlc';
 import { useAhora, useHoy } from '../nucleo/hooks';
@@ -258,14 +257,12 @@ function Sedes() {
 }
 function EnlaceCliente() {
   const n = useNegocio();
-  const carta = useCarta();
-  const dia = useHoy();
   const [sede, setSede] = useState<Sede | null>(null);
   const enviar = async (s: Sede) => {
     if (!s.whatsapp) { setSede(s); return avisar('Primero pon el WhatsApp de esa sede', 'ojo'); }
-    await compartir(`Pide en Prenzao ${s.nombre}:\n${await crearEnlace(WEB, s, carta, (p) => agotadoEn(p, s.id, dia))}`);
+    await compartir(`Pide en Prenzao ${s.nombre}: https://prenzao.com`);
   };
-  return <><p className="apunte">El cliente arma su pedido y te llega por WhatsApp. Lo compartes con esta app y queda listo para cobrar.</p>{n.sedes.map((s) => <Renglon key={s.id} t={s.nombre} sub={s.whatsapp || 'Falta el WhatsApp'}><Boton tono="naranja" onClick={() => void enviar(s)}>Compartir</Boton></Renglon>)}<EditarSede s={sede} cerrar={() => setSede(null)} /></>;
+  return <><p className="apunte">El cliente arma su pedido en la página y suena aquí, en la caja y en la cocina.</p>{n.sedes.map((s) => <Renglon key={s.id} t={s.nombre} sub={s.whatsapp || 'Falta el WhatsApp'}><Boton tono="naranja" onClick={() => void enviar(s)}>Compartir</Boton></Renglon>)}<EditarSede s={sede} cerrar={() => setSede(null)} /></>;
 }
 function Tiempos() {
   const n = useNegocio();

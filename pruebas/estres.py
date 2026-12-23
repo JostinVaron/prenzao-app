@@ -3,7 +3,7 @@
 Al final los 10 equipos deben tener EXACTAMENTE lo mismo y ningún pedido puede faltar.
   VITE_PRUEBA=1 npx vite build --outDir /tmp/bprueba && npx vite preview --outDir /tmp/bprueba --port 4180 &
   cd servidor && npx wrangler dev --port 8787 --var SIN_LIMITE:1 --var ACTIVACION:<sha256 de PRUEBA> &   ·   python3 pruebas/estres.py"""
-import asyncio, json, os, random, statistics as st, sys, time, urllib.request, uuid
+import asyncio, json, os, random, statistics as st, subprocess, sys, time, urllib.request, uuid
 from playwright.async_api import async_playwright
 APP = os.environ.get('URL_APP', 'http://localhost:4180/'); SRV = os.environ.get('SRV', 'http://localhost:8787'); N = int(os.environ.get('EQUIPOS', 10)); SEG = int(os.environ.get('SEG', 60))
 MAL = []; random.seed(7)
@@ -13,6 +13,7 @@ def http(ruta, cuerpo=None):
     try:
         with urllib.request.urlopen(r, timeout=20) as x: return x.status, json.load(x)
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}')
+    except (OSError, ValueError): return 0, {}  # sin señal: la página reintenta con la misma marca
 ahttp = lambda *a: asyncio.to_thread(http, *a)
 VENDER = """async(k)=>{const c=pz.mem.products.todos().filter(p=>p.price>0);const p=c[k%c.length];const o=await pz.crearPedido({channel:'aqui',items:[{id:'a',productId:p.id,name:p.name,price:p.price,qty:1+k%3}],deliveryFee:0,note:'t'+performance.timeOrigin.toFixed(0)},k%2?[pz.nuevoPago('efectivo',p.price*(1+k%3))]:[]);return o&&o.id}"""
 MOVER = """async(k)=>{const l=pz.mem.orders.todos();const v=l.filter(o=>['nuevo','preparando','listo'].includes(o.status));if(!v.length)return;const o=v[k%v.length];if(o.status==='nuevo')await pz.aceptar(o.id,{domicilio:3000,minutos:15});else await pz.avanzar(o.id);if(o.payStatus==='pendiente'&&k%3===0&&o.status!=='nuevo')await pz.pagar(o.id,[pz.nuevoPago('efectivo',o.total)])}"""
@@ -60,11 +61,19 @@ async def main():
         async def clientes(j):
             while time.time() < fin:
                 q = {'idem': str(uuid.uuid4()), 'sede': random.choice(['trailer', 'trailer', 'tunal']), 'canal': 'aqui', 'punto': random.randint(1, 6), 'items': [{'id': random.choice(platos), 'qty': random.randint(1, 3)}], 'nombre': f'Cliente {j}', 'pago': 'efectivo'}
-                t = time.time(); s, r = await ahttp('/api/pedido', q); (web.append(q['idem']) if s == 201 else fallos.append((s, r))); TW.append(time.time() - t)
-                if random.random() < .2: s2, r2 = await ahttp('/api/pedido', q); assert s != 201 or r2['numero'] == r['numero'], 'el reenvío duplicó'
+                t = time.time(); s, r = await ahttp('/api/pedido', q)
+                while s in (0, 500, 502, 503): await asyncio.sleep(.8); s, r = await ahttp('/api/pedido', q)
+                (web.append(q['idem']) if s == 201 else fallos.append((s, r))); TW.append(time.time() - t)
+                if random.random() < .2: s2, r2 = await ahttp('/api/pedido', q); assert s != 201 or s2 not in (200, 201) or r2['numero'] == r['numero'], 'el reenvío duplicó'
                 await asyncio.sleep(random.uniform(.1, .8))
+        async def apagon():
+            if os.environ.get('TUMBAR'):
+                await asyncio.sleep(SEG / 2); print('     se apaga el servidor a la fuerza', flush=True); subprocess.run(os.environ['TUMBAR'], shell=True)
+                t = time.time(); await asyncio.sleep(2)
+                while (await ahttp('/api/vivo'))[0] != 200: await asyncio.sleep(.5)
+                print(f'     volvió a los {time.time()-t:.0f} s', flush=True)
         TW = []
-        await asyncio.gather(*(trabaja(i, c, p) for i, (c, p) in enumerate(E)), *(cortes(c) for c, _ in E[:5]), *(clientes(j) for j in range(6)))
+        await asyncio.gather(*(trabaja(i, c, p) for i, (c, p) in enumerate(E)), *(cortes(c) for c, _ in E[:5]), *(clientes(j) for j in range(6)), apagon())
         for c, _ in E: await c.set_offline(False)
         hechos = [h for h in hechos if h]; todos = set(hechos) | {f'web-{w}' for w in web}
         print(f'     {len(hechos)} pedidos en caja y {len(web)} de la página en {SEG} s ({(len(hechos)+len(web))/SEG*60:.0f} por minuto), 5 equipos perdiendo la señal')

@@ -4,7 +4,7 @@ name: Servidor de pedidos (Cloudflare)
 on:
   push:
     branches: ['v1-prenzao']
-    paths: ['servidor/**', '.github/workflows/servidor.yml']
+    paths: ['servidor/**', 'src/**', 'public/**', 'package.json', 'vite.config.ts', '.github/workflows/servidor.yml']
   workflow_dispatch:
 
 permissions:
@@ -32,5 +32,10 @@ jobs:
           [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Falta el secreto CLOUDFLARE_ACCOUNT_ID"; exit 1; }
       - run: npm ci
         working-directory: servidor
+      - name: Página del cliente
+        run: npx vite build
+        working-directory: servidor
+      - name: App del equipo en prenzao.com/app (iPhone y computador)
+        run: npm ci && npm run typecheck && npx vitest run && npx vite build --outDir servidor/public/app --emptyOutDir
       - run: npx wrangler deploy
         working-directory: servidor

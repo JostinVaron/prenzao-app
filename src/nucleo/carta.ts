@@ -52,5 +52,5 @@ export function ordenarCarta(ps: Producto[]) {
 }
 
 /** Ingredientes sueltos de un plato, tal como están en el menú: «Pollo, Tomate, Salsa de ajo.» → 3 */
-export const ingredientesDe = (p: Pick<Producto, 'description'>) => p.description.replace(/\.\s*$/, '').split(/,| y (?=[a-záéíóú])/i).map((x) => x.trim().replace(/^(deliciosa|delicioso|jugosa|jugoso)\s+/i, '')).filter((x) => x.length > 2 && x.length < 44).map((x) => x[0].toUpperCase() + x.slice(1));
+export const ingredientesDe = (p: Pick<Producto, 'description'>) => p.description.replace(/\.\s*$/, '').split(/,| y (?=[a-záéíóú])/i).map((x) => x.trim().replace(/^(deliciosa|delicioso|jugosa|jugoso)\s+/i, '')).filter((x) => x.length > 2 && x.length < 90).map((x) => x[0].toUpperCase() + x.slice(1));
 export const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

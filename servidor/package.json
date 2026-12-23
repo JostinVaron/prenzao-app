@@ -7,6 +7,12 @@
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
     "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "preact": "^11.3.0"
   }
 }

@@ -8,7 +8,7 @@ Un solo código para tablet, celular y computador. Funciona sin internet y se si
 | Equipo | Cómo |
 |---|---|
 | Galaxy Tab A11, S25, Oppo y demás Android | APK en [Releases](https://github.com/JostinVaron/prenzao-app/releases). Se instala encima de la versión anterior y conserva los datos |
-| iPhone y iPad | Safari, https://jostinvaron.github.io/prenzao-app/, Compartir, *Agregar a inicio* |
+| iPhone y iPad | Safari, https://prenzao.com/app/, Compartir, *Agregar a inicio* |
 | Computador o televisor | La misma dirección en Chrome |
 
 Primer equipo: **Empezar aquí**. Los demás: **Conectar con otro equipo** y escanear el código de *Negocio, Ajustes, Equipos conectados*.
@@ -59,14 +59,14 @@ Se generan con `herramientas/sonidos.py`. Cada uno avisa una cosa y solo suena e
 ```
 src/marca      logo, íconos y datos traídos de prenzao-marca
 src/nucleo     lógica sin pantallas: cuentas, fusión, migración, lector de WhatsApp, datos
-src/nucleo/sync  sincronización cifrada (AES-256-GCM) por rutas Nostr
+src/nucleo/sync  sincronización cifrada (AES-256-GCM) en vivo por el servidor propio
 src/ui         piezas compartidas: pantalla, botones, cobro, comanda, la prensa
 src/puestos    Caja, Cocina, Domicilios y Negocio
 src/acceso     entrar con PIN, permisos y bloqueo
 src/ayuda      textos de ayuda y lecciones guiadas
 src/pantallas  primer arranque, turnos y pedido del cliente
 pruebas        cuentas, fusión y migración (vitest) y recorrido con dos equipos (recorrido.py)
-relay          servidor de enlace propio, opcional
+servidor       prenzao.com: página del cliente, pedidos y sincronización en vivo (Cloudflare)
 ```
 
 ```bash
@@ -74,6 +74,10 @@ npm install
 npm run dev        # http://IP:5173 (agrega ?practica para datos inventados)
 npm run build      # tipos + pruebas + build
 ```
+
+**Sincronización:** los equipos se conectan en vivo a un Durable Object de Cloudflare (`servidor/src/index.ts`) que guarda cada registro cifrado. Cada cambio espera confirmación; si otro equipo escribió antes, el servidor devuelve su versión, el equipo fusiona y reintenta. Si la red bloquea la conexión en vivo, se consulta cada 2 s. Estrés: `pruebas/estres.py` (10 equipos y la página, con cortes y el servidor apagado a la fuerza).
+
+**Pedidos de prenzao.com:** el servidor sí lee esos pedidos (nombre, celular, dirección y platos), porque el cliente los manda sin llave. Los precios los pone el servidor. Una sede solo recibe si está en horario, no está en pausa y tiene un equipo conectado.
 
 **Cómo no se pierde nada:** cada equipo guarda todo en su disco y las pantallas leen de memoria. Si dos equipos cambian el mismo pedido sin señal, se fusiona por partes: el contenido, el estado y los pagos van por separado. Si toman el mismo número, el segundo queda como `12B` en todos.
 
@@ -83,6 +87,7 @@ npm run build      # tipos + pruebas + build
 - **Dueño** hace todo. **Encargado** autoriza. **Equipo** trabaja en sus puestos y pide permiso ahí mismo para cancelar, devolver, descontar o mover plata.
 - Cinco errores y toca esperar, cada vez más. Sin uso, el equipo se bloquea (5, 10 o 30 minutos). La cocina no se bloquea mientras está en uso.
 - *Negocio, Registro* guarda quién entró, canceló, devolvió, descontó, cambió precios o cerró caja, y quién lo autorizó.
+- Huella (Android) o Face ID (iPhone), por persona y por equipo. Está amarrada al PIN: si el PIN cambia, deja de servir. Autorizar siempre pide PIN.
 - PIN con PBKDF2 y sal por persona. Los datos viajan cifrados. En el disco del equipo no van cifrados: los protege el bloqueo de pantalla de Android, así que debe estar activado.
 - Equipo perdido: *Negocio, Ajustes, Equipos conectados, Se perdió o robaron un equipo*. Cambia la llave y ese equipo deja de recibir datos.
 - Si la hora de un equipo está corrida, la app lo avisa.

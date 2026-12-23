@@ -335,3 +335,48 @@ textarea.entrada { resize: none; }
 @media (max-width: 719px) { .pie-m .btn.g { white-space: normal; } .cta-pie .btn.g { padding: .25rem 1.250rem; font-size: clamp(1.5rem, 6.4vw, 1.875rem); }
   html:not([data-letra='0']) .cab-x .pend { flex: none; font-size: 24px; } html[data-letra='2'] .pie-m .btn.g, html[data-letra='2'] .btn.listo.listo { font-size: 24px; padding: .25rem .5rem; } }
 @media (max-width: 480px) { .cosa .que { font-size: min(1.875rem, 8vw); } }
+
+/* ---------- 4.0: franja de arriba, turno, página, y todos los tamaños ---------- */
+.todo { height: 100%; display: flex; flex-direction: column; } .cuerpo { flex: 1; min-height: 0; } .todo > .arriba + .cuerpo { --sat: 0px; } .cuerpo > .pz, .cuerpo > .puestos, .cuerpo > div { height: 100%; }
+.arriba { flex: none; width: 100%; min-height: 4.5rem; display: flex; align-items: center; gap: 1.125rem; padding: calc(var(--sat) + .375rem) calc(var(--sar) + var(--lado)) .5rem calc(var(--sal) + var(--lado)); background: var(--verde); color: var(--papel); text-align: left; animation: baja .3s var(--suave); }
+@keyframes baja { from { transform: translateY(-100%); } }
+.arriba b { font: 400 2.5rem/1 var(--prensa); flex: none; } .arriba span { flex: 1; font: 700 1.5rem/1.1 var(--bold); } .arriba small { display: block; font: 400 1.1875rem/1.25 var(--sans); } .arriba em { font: 700 1.5rem/1 var(--cond); min-height: 3.25rem; padding: 0 1.75rem; display: grid; place-items: center; background: var(--papel); color: var(--espresso); -webkit-mask-box-image: url('../marca/capsula.svg') 0 230 0 230 fill / 0 2.500rem stretch; animation: late2 1.2s infinite; } @keyframes late2 { 50% { transform: scale(1.06, .92); } }
+button.arriba:active { filter: brightness(.88); } .arriba.sin { background: var(--dorado); color: var(--espresso); min-height: 3rem; } .arriba.sin span { font: 700 1.25rem/1.2 var(--sans); }
+.sigue { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .25rem calc(var(--sar) + var(--lado)) 0 calc(var(--sal) + var(--lado)); padding: 1rem 1.75rem 1rem 2.250rem; background: var(--dorado); color: var(--espresso); -webkit-mask-box-image: url('../marca/capsula.svg') 40 200 40 200 fill / 1.25rem 2.500rem stretch; }
+.sigue > span { font: 700 1.625rem/1.1 var(--bold); } .sigue small { display: block; font: 700 1.125rem/1.3 var(--sans); } .sigue .btn { min-width: 9rem; padding: .25rem 1.25rem; }
+.paso { display: flex; gap: .5rem; margin-bottom: 1.25rem !important; max-width: 14rem; } .paso i { flex: 1; height: 1rem; background: var(--ajo); -webkit-mask: url('../marca/guion.svg') center / 100% 100% no-repeat; } .paso .on { background: var(--naranja); }
+.pareja { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.5rem; } .chips { display: flex; flex-wrap: wrap; gap: .375rem; margin: .5rem 0 .75rem; } .chips i { font: 700 1.25rem/1.1 var(--sans); padding: .5rem 1.125rem; background: var(--ajo); -webkit-mask-box-image: url('../marca/capsula.svg') 0 230 0 230 fill / 0 1.250rem stretch; }
+.revisa { display: grid; gap: 1rem 3rem; align-items: start; } .revisa h3 { font-size: 1.5rem; margin-top: 1.25rem; } .rev-f img { max-width: min(100%, 24rem); max-height: 14rem; display: block; } .rev-f h2 { font-size: 2.125rem; } @media (min-width: 860px) { .revisa { grid-template-columns: 1fr 1.3fr; } }
+.pie-p .enlace small { font: 400 1.125rem/1.1 var(--sans); }
+.t-verde { --m: var(--verde); --mt: var(--papel); }
+
+/* Celular acostado: hay ancho pero casi nada de alto. Todo baja de tamaño junto y lo fijo se adelgaza. */
+@media (max-height: 520px) and (orientation: landscape) {
+  html, html[data-letra='1'] { font-size: 12.5px; } html[data-letra='2'] { font-size: 14px; }
+  .cab { display: flex; } .cab-t, .cab-l { height: 3.75rem; } .cab h1 { font-size: 1.875rem; } .cab-l .logo, .cab-l svg { height: 2.500rem; width: auto; } .cab-x, .cab-q { height: 3.75rem; }
+  .pie-m { min-height: 5rem; padding-top: .625rem; padding-bottom: calc(var(--sab) + .5rem); } .btn.g { --h: 4rem; } .con-pie > .medio { padding-bottom: calc(var(--sab) + 5.75rem); }
+  .btn.listo, .btn.avisa { --h: 4.25rem; font-size: 1.875rem; } .btn.avisa { font-size: 1.375rem; } .foco-cab { margin-bottom: .25rem; } .reloj { width: 6.5rem; } .reloj .num { font-size: 3.25rem; }
+  .capa { min-height: 4.5rem; --s: 1.500rem; } .puestos .capas { padding-top: 1.25rem; } .puestos header { padding-top: calc(var(--sat) + .5rem); flex-wrap: nowrap; } .puestos header .logo, .puestos header > svg { height: 3.500rem; width: auto; } .puestos header h1 { order: 0; flex-basis: auto; }
+  .inicio { grid-template: 1fr / minmax(0, .7fr) minmax(0, 1.4fr); } .inicio .arte { height: 100dvh; position: sticky; } .inicio .arte svg { height: min(13rem, 60dvh); width: auto; } .inicio .cont { padding-top: calc(var(--sat) + 1rem); align-self: center; } .teclado button { min-height: 3.250rem; } .pin-puntos { margin: .625rem; } .pin-puntos i { height: 1.750rem; width: 1rem; }
+  .pin { display: grid; grid-template-columns: 1fr 1.2fr; gap: 0 2rem; max-width: none !important; align-items: center; } .pin h3 { grid-area: 1 / 1; align-self: end; } .pin p { grid-area: 2 / 1; } .pin-puntos { grid-area: 3 / 1; } .pin .teclado { grid-area: 1 / 2 / 5 / 3; }
+  .sand .num { font-size: 6rem; height: 4.5rem; line-height: 4.250rem; } .sand { width: 15rem; }
+}
+/* Tablet acostada (Tab A11, S6 Lite): la cuenta respira y la carta no se aprieta */
+@media (min-width: 1200px) and (max-height: 900px) { .tomar { grid-template-columns: minmax(0, 1fr) 25rem; } }
+/* Tablet parada: la cuenta va abajo del todo solo si cabe; si no, en su pantalla */
+@media (min-width: 720px) and (max-width: 859px) { .tm-g { grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); } .siguen { max-height: 30dvh; } }
+/* Tablet grande (S6 Lite): se mira de más lejos, todo crece junto */
+@media (min-width: 760px) and (min-height: 760px) { html { font-size: 18px; } html[data-letra='1'] { font-size: 19.500px; } html[data-letra='2'] { font-size: 21px; } }
+@media (min-width: 720px) and (max-width: 1000px) and (orientation: portrait) { .inicio { grid-template: 34dvh 1fr / minmax(0, 1fr); } .inicio .arte { height: auto; position: relative; } .inicio .cont { align-self: start; width: min(100%, 40rem); margin: 0 auto; } .entrar .pin { margin: 0 auto; } }
+@media (min-width: 720px) and (max-width: 1100px) { .cab-t, .cab-l, .cab-x { flex: none; } .cab-t { padding-right: 4.500rem; -webkit-mask-box-image-width: 0 5rem 0 0; } }
+@media (min-width: 720px) and (max-width: 859px) and (min-height: 521px) { .cab-t { gap: .5rem; padding-right: 3.250rem; -webkit-mask-box-image-width: 0 3.750rem 0 0; } .cab-l { padding-left: 3rem; padding-right: calc(var(--sar) + .75rem); -webkit-mask-box-image-width: 0 0 0 3.500rem; } .cab-x .pend { padding: 0 .75rem; } .cab-x .pend i { display: none; } .vistas button { padding: 0 .75rem; } .cab-q { width: 3rem; } }
+@media (max-width: 480px) { .sigue { flex-wrap: wrap; gap: .625rem; padding: 1.125rem 1.75rem; } .sigue > span { flex: 1 0 100%; font-size: 1.5rem; } .sigue .btn { flex: 1; } }
+/* Cocina en celular acostado: el pedido a la izquierda y lo demás en una columna angosta. Los platos siempre se ven */
+@media (max-height: 520px) and (orientation: landscape) {
+  .coc { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 15rem; } .foco-w { padding-bottom: calc(var(--sab) + .5rem); } .foco { padding-top: .25rem; }
+  .foco-cab { gap: 1rem; } .foco-cab .de { grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 0 1.25rem; font-size: 1.625rem; } .foco-cab .de b { font-size: 1.875rem; } .foco-cab .chico { grid-column: 1 / -1; } .reloj { width: 5rem; } .reloj .num { font-size: 2.5rem; height: 1.750rem; line-height: 1.625rem; }
+  .cosa { padding: .375rem 0 .75rem; flex-wrap: nowrap; } .cosa > button:first-child { grid-template-columns: 3rem 1fr; } .cosa .q { font-size: 2.875rem; } .cosa .que { font-size: 1.875rem; padding-top: .125rem; } .nota-c, .cosa .mas { font-size: 1.5rem; }
+  .siguen-w { margin: 0; } .siguen-w::before { inset: 0 -4rem 0 0; border-radius: 0; -webkit-mask-box-image: url('../marca/costado.svg') 200 116 200 116 fill / 4rem 2rem stretch; } .siguen { max-height: none; padding: .75rem calc(var(--sar) + .75rem) .5rem 1.25rem; margin: 0; } .siguen .reng { display: flex; min-height: 3.5rem; } .siguen small { -webkit-line-clamp: 1; }
+  .sig-pie { flex-direction: column; padding: .25rem calc(var(--sar) + .75rem) calc(var(--sab) + .5rem) 1rem; } .sig-pie button { min-height: 3.25rem; }
+  .arriba { min-height: 3.5rem; } .arriba span { font-size: 1.375rem; } .arriba small { display: inline; margin-left: 1rem; } .dir { font-size: 2.125rem; } .avisos { bottom: calc(var(--sab) + .5rem); }
+}
