@@ -93,7 +93,7 @@ class Motor {
   }
 
   // ------------------------------------------------------------------ prenzao.com
-  private async puerta(b: object): Promise<{ estado?: string; error?: string }> {
+  private async puerta(b: object): Promise<{ estado?: string; error?: string; esperan?: number }> {
     const r = await fetch(`${this.servidor()}/api/puerta`, { method: 'POST', body: JSON.stringify(b), signal: AbortSignal.timeout(9000) });
     return r.json();
   }
@@ -101,7 +101,7 @@ class Motor {
     if (!this.llaves) return [];
     try { return ((await this.puerta({ sala: this.llaves.sala, clave: this.llaves.clave, pqr: 1 })) as { l?: never[] }).l ?? []; } catch { return []; }
   }
-  async pagina(codigo?: string): Promise<{ estado?: string; error?: string }> {
+  async pagina(codigo?: string): Promise<{ estado?: string; error?: string; esperan?: number }> {
     if (!this.llaves) return { error: 'Este equipo aún no está conectado' };
     try { return await this.puerta({ sala: this.llaves.sala, clave: this.llaves.clave, codigo }); } catch { return { error: 'No hay internet en este momento' }; }
   }

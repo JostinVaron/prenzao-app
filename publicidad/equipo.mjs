@@ -4,13 +4,13 @@ const L = (c, w) => `<svg viewBox="0 0 ${logo.vb.join(' ')}" style="width:${w}px
 // [título, apoyo, pantalla, x, y del toque (fracción), color de fondo, claro]
 const P = [
   ['Entra con tu PIN', 'La primera vez lo creas. No se lo prestes a nadie.', 'pin', null, '#f7f0e2'],
-  ['Empieza tu turno', 'Queda anotada la hora en que llegaste.', 'turno', [.5, .47], '#efdbb4'],
-  ['Cuenta la base', 'La plata que hay para dar vueltas. Así cuadra al final.', 'base', [.5, .7], '#f7f0e2'],
-  ['¿Falta algo?', 'Lo que marques se deja de vender en la caja y en prenzao.com.', 'falta', [.5, .545], '#efdbb4'],
-  ['Llegó un pedido', 'Suena y sale en verde arriba, en cualquier pantalla.', '1', [.835, .052], '#f7f0e2'],
-  ['Di en cuánto está', 'Escoge los minutos y acepta. El cliente lo ve al instante.', '2', [.63, .94], '#efdbb4'],
-  ['Cocina ve todo', 'Lo que va sin algo sale en amarillo. Al terminar, toca Listo.', 'coc', [.66, .77], '#f7f0e2'],
-  ['Termina tu turno', 'Te avisa si falta cobrar o entregar algo antes de irte.', 'fin', [.5, .935], '#efdbb4'],
+  ['Empieza tu turno', 'Queda anotada la hora en que llegaste.', 'turno', [0.500, 0.471], '#efdbb4'],
+  ['Cuenta la base', 'La plata que hay para dar vueltas. Así cuadra al final.', 'base', [0.500, 0.653], '#f7f0e2'],
+  ['¿Falta algo?', 'Lo que marques se deja de vender en la caja y en prenzao.com.', 'falta', [0.500, 0.540], '#efdbb4'],
+  ['Llegó un pedido', 'Suena y sale en verde arriba, aunque la caja esté cerrada.', '1', [0.864, 0.040], '#f7f0e2'],
+  ['Di en cuánto está', 'Escoge los minutos y acepta. El cliente lo ve al instante.', '2', [0.624, 0.950], '#efdbb4'],
+  ['Cocina ve todo', 'Lo que lleva cambios sale en amarillo. Al terminar, toca Listo.', 'coc', [0.626, 0.810], '#f7f0e2'],
+  ['Termina tu turno', 'Te avisa si falta cobrar o entregar algo antes de irte.', 'fin', [0.500, 0.950], '#efdbb4'],
 ];
 const D = 4.2, I = 2.4, H = Math.round(608 * 844 / 390);
 const sec = (i, ini, bg, h) => `<section style="background:${bg};z-index:${i + 1};${ini ? `animation:telon .45s ${ini}s cubic-bezier(.6,0,.2,1) both` : ''}">${h}</section>`;

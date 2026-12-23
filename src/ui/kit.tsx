@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Logo } from '../marca/Logo';
-import { IconoPuesto, Signo } from '../marca/Signo';
+import { Signo } from '../marca/Signo';
 import { dinero, primerNombre } from '../nucleo/formato';
 import { toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
@@ -87,8 +87,8 @@ export function Renglon({ t, sub, hay, v, num, foto, onClick, children, marcado,
 
 /** Opciones enormes, una encima de otra. */
 export const Capas = ({ children }: { children: ReactNode }) => <div className="capas">{children}</div>;
-export function Capa({ tono, nom, que, i, x, onClick, g }: { tono: Tono; nom: string; que?: ReactNode; i?: string; x: number; g?: string; onClick: (e: React.MouseEvent) => void }) {
-  return <button type="button" className={`capa t-${tono}`} data-g={g} style={{ ['--x' as string]: `${x}%` }} onClick={(e) => { toque.tap(); onClick(e); }}><span className="capa-t">{i && <IconoPuesto n={i} />}<span className="nom pr">{nom}</span>{que && <span className="que">{que}</span>}</span></button>;
+export function Capa({ tono, nom, que, hay, foto, onClick, g }: { tono: Tono; nom: string; que?: ReactNode; hay?: boolean; foto?: ReactNode; g?: string; onClick: (e: React.MouseEvent) => void }) {
+  return <button type="button" className={`capa t-${tono}`} data-g={g} onClick={(e) => { toque.tap(); onClick(e); }}><span className="capa-t"><span className="nom pr">{nom}</span>{que && <span className={`que ${hay ? 'hay-q' : ''}`}>{que}</span>}</span>{foto}</button>;
 }
 
 // ---------------- Hoja: también es una pantalla completa. Nada flota encima de nada ----------------

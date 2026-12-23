@@ -1,7 +1,7 @@
 {
   "name": "prenzao-app",
   "private": true,
-  "version": "4.0.0",
+  "version": "5.0.0",
   "type": "module",
   "description": "Prenzao: pedidos, cocina, domicilios y caja del tráiler y de El Tunal",
   "scripts": {

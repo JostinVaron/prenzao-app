@@ -25,6 +25,7 @@ export type EstadoWeb = 'nuevo' | 'preparando' | 'listo' | 'enviado' | 'entregad
 /** Lo que el cliente ve de su pedido. */
 export interface Seguimiento {
   id: string; numero: number; sede: string; canal: string; punto?: number; estado: EstadoWeb; at: number;
-  subtotal: number; domicilio: number | null; total: number; min?: number; pagado?: boolean; pago: string; motivo?: string;
+  subtotal: number; domicilio: number | null; total: number; min?: number; pagado?: boolean; pago: string; para?: number; // hecho fuera de horario: a qué hora abre la sede
+  motivo?: string;
   items: { nombre: string; qty: number; valor: number; detalle?: string }[];
 }

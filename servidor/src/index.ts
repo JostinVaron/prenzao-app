@@ -3,6 +3,7 @@
 //     no deja que un cambio pise a otro: si alguien escribió antes, devuelve esa versión para fusionar y reintentar.
 //  2. Página de pedidos: menú, pedidos de clientes y seguimiento.
 import { DurableObject } from 'cloudflare:workers';
+import BASE from '../web/base.json';
 import type { EstadoWeb, MenuWeb, PedidoNuevo, Seguimiento } from './tipos';
 
 interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; ACTIVACION: string; SIN_LIMITE?: string }
@@ -23,19 +24,24 @@ export function enHorario(abre?: string, cierra?: string, t = Date.now()) {
   return a <= c ? m >= a && m < c : m >= a || m < c;
 }
 
+/** Cuándo vuelve a abrir: para dejar listo un pedido hecho fuera de horario. */
+export function abreA(abre: string, t = Date.now()) {
+  const d = bogota(t), m = Number(abre.slice(0, 2)) * 60 + Number(abre.slice(3, 5)), hoy = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return t - (hoy * 60_000 + d.getUTCSeconds() * 1000 + d.getUTCMilliseconds()) + m * 60_000 + (hoy < m ? 0 : 86400_000);
+}
+/** Sala donde esperan los pedidos mientras el negocio conecta la app. Nadie puede entrar a leerla desde afuera. */
+const ESPERA = 'espera';
+
 type Poner = { k: 'poner'; n: number; d: string; base: number; c: string; pub?: { id: string; estado: EstadoWeb; domicilio: number | null; total: number; min?: number; pagado?: boolean; motivo?: string } };
 type Adj = { t: 'equipo'; id: string; sede: string; al?: boolean } | { t: 'cliente'; id: string };
 const PAGINA = 200;
-const VIVO = 150_000; // un equipo cuenta como atendiendo si dio señal hace menos de esto
 
 export class Sala extends DurableObject<Env> {
   private sql = this.ctx.storage.sql;
   private seq = 0;
   private epoca = '';
   private menu: MenuWeb | null = null;
-  private sondeo = new Map<string, number>(); // sede → última consulta por HTTP
   private golpes = new Map<string, number[]>();
-  private nace = Date.now();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -46,7 +52,7 @@ export class Sala extends DurableObject<Env> {
     this.seq = (this.sql.exec('SELECT MAX(seq) m FROM reg').one().m as number) ?? 0;
     this.epoca = this.leer('epoca') ?? '';
     const m = this.leer('menu');
-    this.menu = m ? JSON.parse(m) : null;
+    this.menu = m ? JSON.parse(m) : (BASE as unknown as MenuWeb); // sin app conectada todavía, se vende con la carta de siempre
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'P'));
   }
   private leer(k: string): string | undefined { return this.sql.exec('SELECT v FROM kv WHERE k=?', k).toArray()[0]?.v as string | undefined; }
@@ -90,7 +96,6 @@ export class Sala extends DurableObject<Env> {
     // Camino de respaldo por HTTP, para redes que no dejan pasar conexiones en vivo
     if (!(await this.autorizado((req.headers.get('authorization') ?? '').replace('Bearer ', '')))) return mal('Sin permiso', 401);
     const b = (await req.json()) as { desde: number; epoca?: string; poner?: Poner[]; menu?: MenuWeb; sede?: string };
-    if (b.sede) this.sondeo.set(b.sede, Date.now());
     const r = (b.poner ?? []).slice(0, 100).map((p) => this.poner(p));
     if (b.menu) this.ponerMenu(b.menu);
     const desde = b.epoca === this.epoca ? b.desde : 0;
@@ -107,7 +112,6 @@ export class Sala extends DurableObject<Env> {
     if (m.k === 'menu') return this.ponerMenu(m.menu);
     if (m.k === 'hola') {
       ws.serializeAttachment({ ...a, al: true });
-      if (a.sede && Date.now() - Number(this.leer(`vio:${a.sede}`) ?? 0) > 600_000) this.anotar(`vio:${a.sede}`, String(Date.now()));
       const desde = m.epoca === this.epoca ? Number(m.desde) || 0 : 0;
       ws.send(JSON.stringify({ k: 'hola', epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', hora: Date.now(), desde }));
       for (let s = desde; ;) {
@@ -145,27 +149,21 @@ export class Sala extends DurableObject<Env> {
   }
 
   // ------------------------------------------------------------------ página de pedidos
-  private atendida(sede: string) {
-    const ya = Date.now();
-    // recién reiniciado, los equipos tardan un instante en volver: no se le cierra la puerta al cliente por eso
-    if (ya - this.nace < 25_000 && ya - Number(this.leer(`vio:${sede}`) ?? 0) < 12 * 3600_000) return true;
-    if (ya - (this.sondeo.get(sede) ?? 0) < VIVO) return true;
-    return this.ctx.getWebSockets('equipo').some((w) => {
-      const a = w.deserializeAttachment() as Adj & { sede?: string; al?: boolean };
-      const t = this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime();
-      return a?.sede === sede && !!a.al && (t === undefined || ya - t < VIVO);
-    });
-  }
-  private porque(id: string): '' | 'pausa' | 'horario' | 'nadie' {
-    const s = this.menu?.sedes.find((x) => x.id === id);
-    if (!s || !s.web) return 'pausa';
-    if (!enHorario(s.abre, s.cierra)) return 'horario';
-    return this.atendida(id) ? '' : 'nadie';
-  }
+  /** Un pedido siempre entra: lo único que lo impide es que el dueño ponga la sede en pausa. */
   verMenu() {
     if (!this.menu) return null;
-    return { ...this.menu, dia: diaDe(this.menu.corte), sedes: this.menu.sedes.map((s) => { const p = this.porque(s.id); return { ...s, abierto: !p, porque: p }; }) };
+    return { ...this.menu, dia: diaDe(this.menu.corte), sedes: this.menu.sedes.map((s) => { const h = enHorario(s.abre, s.cierra); return { ...s, abierto: s.web, porque: !s.web ? 'pausa' : '', para: s.web && !h ? abreA(s.abre!) : undefined }; }) };
   }
+  /** Al conectar la app por primera vez, lo que estaba esperando pasa completo a su sala. */
+  entregar() {
+    const l = this.sql.exec("SELECT w.id,w.at,w.v,r.c FROM web w JOIN reg r ON r.d='w/'||w.id ORDER BY w.at").toArray() as { id: string; at: number; v: string; c: string }[];
+    return { l, num: this.sql.exec("SELECT k,v FROM kv WHERE k LIKE 'num:%'").toArray() as { k: string; v: string }[] };
+  }
+  recibir(x: { l: { id: string; at: number; v: string; c: string }[]; num: { k: string; v: string }[] }) {
+    for (const p of x.l) { if (this.ver(p.id)) continue; this.sql.exec('INSERT INTO web(id,at,v) VALUES(?,?,?)', p.id, p.at, p.v); this.escribir(`w/${p.id}`, p.c); }
+    for (const n of x.num) if (!this.leer(n.k)) this.anotar(n.k, n.v);
+  }
+  soltar() { this.sql.exec('DELETE FROM web'); this.sql.exec("DELETE FROM reg WHERE d LIKE 'w/%'"); for (const w of this.ctx.getWebSockets()) try { w.close(4001, 'otra sala'); } catch { /* ya cerrada */ } }
   private frenar(ip: string, n: number, ms: number) {
     if (this.env.SIN_LIMITE === '1') return false;
     const ya = Date.now(), l = (this.golpes.get(ip) ?? []).filter((t) => ya - t < ms);
@@ -183,8 +181,9 @@ export class Sala extends DurableObject<Env> {
     if (ya) return ya; // el mismo envío repetido no crea dos pedidos
     const s = m.sedes.find((x) => x.id === p.sede);
     if (!s) return { error: 'Elige una sede' };
-    const porque = this.porque(s.id);
-    if (porque) return { error: porque === 'horario' ? 'Ya cerramos por hoy' : 'En este momento no estamos recibiendo pedidos', status: 409 };
+    if (!s.web) return { error: 'Esta sede no está recibiendo pedidos en este momento', status: 409 };
+    const para = enHorario(s.abre, s.cierra) ? undefined : abreA(s.abre!);
+    if (para && p.canal === 'aqui') return { error: 'El local está cerrado. Puedes pedir para llevar o a domicilio, para cuando abramos', status: 409 };
     if (this.frenar(ip, 20, 600_000)) return { error: 'Son muchos pedidos seguidos. Espera unos minutos', status: 429 };
     const t = (x: unknown, n: number) => String(x ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, n);
     const nombre = t(p.nombre, 40), celular = String(p.celular ?? '').replace(/\D/g, '').slice(-10), direccion = t(p.direccion, 160);
@@ -194,7 +193,7 @@ export class Sala extends DurableObject<Env> {
     if (p.canal === 'domicilio' && direccion.length < 8) return { error: 'Falta la dirección completa' };
     if (!['efectivo', 'transferencia', 'llave'].includes(p.pago) || (p.pago === 'llave' && !s.llave)) return { error: 'Elige cómo pagas' };
     if (!Array.isArray(p.items) || !p.items.length || p.items.length > 30) return { error: 'Tu pedido está vacío' };
-    const dia = diaDe(m.corte);
+    const dia = diaDe(m.corte, para);
     const items: any[] = [];
     // los precios salen del menú, nunca de lo que mande el celular del cliente
     for (const i of p.items) {
@@ -218,11 +217,11 @@ export class Sala extends DurableObject<Env> {
     this.anotar(k, `${dia}|${numero}`);
     const at = Date.now(), punto = p.canal === 'aqui' && p.punto && p.punto >= 1 && p.punto <= 6 ? p.punto : undefined;
     const seg: Seguimiento = {
-      id: p.idem, numero, sede: s.id, canal: p.canal, punto, estado: 'nuevo', at, subtotal, domicilio, total: subtotal + (domicilio ?? 0), pago: p.pago,
+      id: p.idem, numero, sede: s.id, canal: p.canal, punto, estado: 'nuevo', at, subtotal, domicilio, total: subtotal + (domicilio ?? 0), pago: p.pago, para,
       items: items.map((r) => ({ nombre: r.name, qty: r.qty, valor: valor(r), detalle: [r.note, ...(r.extras ?? []).map((e: any) => `con ${e.name.toLowerCase()}`)].filter(Boolean).join(', ') || undefined })),
     };
     this.sql.exec('INSERT INTO web(id,at,v) VALUES(?,?,?)', p.idem, at, JSON.stringify(seg));
-    this.escribir(`w/${p.idem}`, JSON.stringify({ id: p.idem, sede: s.id, numero, dia, at, canal: p.canal, punto, items, subtotal, domicilio, nombre, celular: celular || undefined, direccion: direccion || undefined, nota: t(p.nota, 140) || undefined, pago: p.pago, billete: p.pago === 'efectivo' && Number(p.billete) > 0 ? Math.min(1e6, Math.floor(Number(p.billete))) : undefined }));
+    this.escribir(`w/${p.idem}`, JSON.stringify({ id: p.idem, sede: s.id, numero, dia, at, para, canal: p.canal, punto, items, subtotal, domicilio, nombre, celular: celular || undefined, direccion: direccion || undefined, nota: t(p.nota, 140) || undefined, pago: p.pago, billete: p.pago === 'efectivo' && Number(p.billete) > 0 ? Math.min(1e6, Math.floor(Number(p.billete))) : undefined }));
     return seg;
   }
   ver(id: string): Seguimiento | null {
@@ -264,10 +263,10 @@ export class Puerta extends DurableObject<Env> {
 }
 
 let abierta: { sala: string; at: number } | null = null; // memoria corta: evita preguntar en cada visita
-async function salaPublica(env: Env): Promise<DurableObjectStub<Sala> | null> {
+async function salaPublica(env: Env): Promise<DurableObjectStub<Sala>> {
   if (!abierta || Date.now() - abierta.at > 60_000) {
     const s = await env.PUERTA.getByName('principal').ver();
-    if (!s) return null;
+    if (!s) return env.SALA.getByName(ESPERA);
     abierta = { sala: s, at: Date.now() };
   }
   return env.SALA.getByName(abierta.sala);
@@ -289,9 +288,10 @@ export default {
         const p = env.PUERTA.getByName('principal');
         if (b.pqr) return json({ l: (await p.ver()) === b.sala ? await p.peticiones() : [] });
         if (b.nueva) { if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido'); await p.pasar(b.sala, b.nueva); abierta = null; return json({ ok: true }); }
-        if (b.codigo === undefined) { const s = await p.ver(); return json({ estado: !s ? 'libre' : s === b.sala ? 'mia' : 'ocupada' }); }
+        if (b.codigo === undefined) { const s = await p.ver(); return json({ estado: !s ? 'libre' : s === b.sala ? 'mia' : 'ocupada', esperan: s ? undefined : (await env.SALA.getByName(ESPERA).entregar()).l.length }); }
         const r = await p.abrir(b.sala, b.codigo);
         abierta = null;
+        if (r === 'ok') { const e = env.SALA.getByName(ESPERA), x = await e.entregar(); if (x.l.length) { await env.SALA.getByName(b.sala).recibir(x); await e.soltar(); } }
         return r === 'ok' ? json({ estado: 'mia' }) : mal(r === 'codigo' ? 'Ese código no es' : 'La página ya está conectada a otro negocio', 403);
       }
       if (u.pathname === '/api/pqr' && req.method === 'POST') {
@@ -302,8 +302,7 @@ export default {
         return r ? json({ radicado: r.radicado, at: r.at }, 201) : mal('Ya recibimos varias. Intenta más tarde', 429);
       }
       const s = await salaPublica(env);
-      if (u.pathname === '/api/menu') { const v = s && (await s.verMenu()); return v ? json(v) : mal('Aún no recibimos pedidos por aquí', 503); }
-      if (!s) return mal('Aún no recibimos pedidos por aquí', 503);
+      if (u.pathname === '/api/menu') { const v = await s.verMenu(); return v ? json(v) : mal('Aún no recibimos pedidos por aquí', 503); }
       if (u.pathname === '/api/pedido' && req.method === 'POST') {
         const t = await req.text();
         if (t.length > 20_000) return mal('Pedido demasiado grande', 413);

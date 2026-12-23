@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb, Seguimiento } from '../src/tipos';
 import { Armar } from './Armar';
-import { acabado, bajo, COMBO, conectada, EXTRAS, h12, mandar, memoria, plata, punto as puntoUrl, PUNTO, useMenu, useSeguir, valor, vende, type Datos, type Linea, type Menu, type Sede } from './datos';
+import { acabado, bajo, COMBO, EXTRAS, h12, mandar, memoria, plata, punto as puntoUrl, PUNTO, useMenu, useSeguir, valor, vende, type Datos, type Linea, type Menu, type Sede } from './datos';
 import './estilo.css';
 import { Boton, Foto, Logo, Plato, seArma, vibra } from './piezas';
 import { A, Ayuda, estadoSede, Inicio, Pie, Privacidad, Tarjeta, tel, Terminos, wa, type Ir } from './Sitio';
@@ -22,7 +22,7 @@ function App() {
   const [armando, setArmando] = useState<{ p: PlatoWeb; l?: Linea } | null>(null);
   const [elige, setElige] = useState<{ luego?: string } | null>(null);
   const [golpe, setGolpe] = useState(0);
-  const s = m.sedes.find((x) => x.id === sedeId) ?? m.sedes.find((x) => x.abierto) ?? m.sedes[m.sedes.length - 1];
+  const s = m.sedes.find((x) => x.id === sedeId) ?? m.sedes.find((x) => x.abierto && !x.para) ?? m.sedes[m.sedes.length - 1];
   const setLineas = (l: Linea[]) => { ponLineas(l); memoria.poner('pz.pedido', { at: Date.now(), l }); };
   const setSede = (x: string) => { ponSede(x); memoria.poner('pz.sede', x); };
   const setCanal = (x: Canal) => { ponCanal(x); if (x !== 'aqui') memoria.poner('pz.canal', x); };
@@ -56,15 +56,15 @@ function App() {
         : <Inicio m={m} ir={ir} sede={s} abrir={abrir} pedir={(c) => { setCanal(c); setElige({ luego: '/carta' }); }} />}
       {!seg && <Pie m={m} ir={ir} />}
       {enCarta && n > 0 && !armando && <button type="button" key={`b${golpe}`} class="flota" onClick={() => ir('/pedido')}><i>{n}</i><span>Ver mi pedido</span><b>{plata(total)}</b></button>}
-      {elige && <div class="velo" onClick={(e) => e.target === e.currentTarget && setElige(null)}><div class="elige" role="dialog" aria-modal="true" aria-label="Elegir sede"><button type="button" class="cierra" aria-label="Cerrar" onClick={() => setElige(null)}>×</button><h2>{elige.luego && canal === 'domicilio' ? '¿Cuál te queda más cerca?' : '¿En cuál sede?'}</h2>{m.sedes.map((x) => <button type="button" key={x.id} class="opcion" aria-pressed={x.id === sedeId} onClick={() => { vibra(8); setSede(x.id); const l = elige.luego; setElige(null); if (l) ir(l); }}><b>{x.nombre}</b><span>{x.direccion}</span><small class={x.abierto ? 'si' : ''}>{estadoSede(x)}</small></button>)}</div></div>}
+      {elige && <div class="velo" onClick={(e) => e.target === e.currentTarget && setElige(null)}><div class="elige" role="dialog" aria-modal="true" aria-label="Elegir sede"><button type="button" class="cierra" aria-label="Cerrar" onClick={() => setElige(null)}>×</button><h2>{elige.luego && canal === 'domicilio' ? '¿Cuál te queda más cerca?' : '¿En cuál sede?'}</h2>{m.sedes.map((x) => <button type="button" key={x.id} class="opcion" aria-pressed={x.id === sedeId} onClick={() => { vibra(8); setSede(x.id); const l = elige.luego; setElige(null); if (l) ir(l); }}><b>{x.nombre}</b><span>{x.direccion}</span><small class={x.abierto && !x.para ? 'si' : ''}>{estadoSede(x)}</small></button>)}</div></div>}
       {armando && <Armar key={armando.l?.k ?? armando.p.id} m={m} sede={s.id} plato={armando.p} linea={armando.l} cerrar={() => history.back()} listo={(l) => { setLineas(armando.l ? vivas.map((x) => (x.k === l.k ? l : x)) : [...vivas, l]); setGolpe(golpe + 1); history.back(); }} />}
     </>
   );
 }
 
 function Cerrado({ s }: { s: Sede }) {
-  if (s.abierto) return null;
-  return <p class="aviso">{s.porque === 'horario' ? `${s.nombre} abre a las ${h12(s.abre)}. Ve armando tu pedido y lo mandas cuando abramos.` : `${s.nombre} no está recibiendo pedidos en este momento.`}{s.whatsapp && <> <a href={wa(s.whatsapp)}>Escríbenos al {tel(s.whatsapp)}</a>.</>}</p>;
+  if (s.abierto && !s.para) return null;
+  return <p class="aviso">{s.abierto ? `${s.nombre} abre a las ${h12(s.abre)}. Pide desde ya y lo preparamos apenas abramos.` : `${s.nombre} no está recibiendo pedidos en este momento.`}</p>;
 }
 const llano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function Carta({ m, s, lineas, setLineas, abrir, ir, total, repetir }: { m: Menu; s: Sede; lineas: Linea[]; setLineas: (l: Linea[]) => void; abrir: (p: PlatoWeb, l?: Linea) => void; ir: Ir; total: number; repetir: (l: Linea[]) => void }) {
@@ -108,7 +108,7 @@ function Lineas({ m, s, lineas, setLineas, cambiar }: { m: Menu; s: Sede; lineas
 const CANALES = { aqui: 'Comer aquí', llevar: 'Paso por él', domicilio: 'A domicilio' } as const;
 const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', llave: 'Llave Bre-B' } as const;
 function Pedido({ m, s, canal, setCanal, setSede, lineas, setLineas, ir, cambiar, hecho }: { m: Menu; s: Sede; canal: Canal; setCanal: (c: Canal) => void; setSede: (x: string) => void; lineas: Linea[]; setLineas: (l: Linea[]) => void; ir: Ir; cambiar: (l: Linea) => void; hecho: (x: Seguimiento) => void }) {
-  const canales = s.canales.filter((c) => (punto ? c !== 'domicilio' : c !== 'aqui')) as Canal[];
+  const canales = s.canales.filter((c) => (punto && !s.para ? c !== 'domicilio' : c !== 'aqui')) as Canal[];
   const como = canales.includes(canal) ? canal : canales[0];
   const [d, setD] = useState<Datos>(() => memoria.leer('pz.yo', { nombre: '', celular: '', direccion: '' }));
   const [pago, setPago] = useState<'efectivo' | 'transferencia' | 'llave'>('efectivo');
@@ -124,15 +124,10 @@ function Pedido({ m, s, canal, setCanal, setSede, lineas, setLineas, ir, cambiar
   const cel = d.celular.replace(/\D/g, '').slice(-10);
   const falta = !d.nombre.trim() ? 'Falta tu nombre' : como !== 'aqui' && !/^3\d{9}$/.test(cel) ? 'Falta tu celular: son 10 números' : como === 'domicilio' && d.direccion.trim().length < 8 ? 'Falta la dirección completa' : como === 'domicilio' && s.minimo && sub < s.minimo ? `El domicilio es desde ${plata(s.minimo)}` : '';
   useEffect(() => setErr(''), [falta]);
-  const porWhatsApp = () => {
-    const l = lineas.map((x) => `${x.qty} ${de(x.id).nombre}${x.extras.map((e) => ` + ${e === COMBO ? 'combo papas y gaseosa' : bajo(de(e).corto)}`).join('')}${x.sin.length ? ` (sin ${bajo(x.sin.join(', '))})` : ''}${x.nota ? ` (${x.nota})` : ''}: ${plata(valor(m, x, s.id))}`);
-    return ['Hola, quiero hacer este pedido:', '', ...l, '', `Total: ${plata(total)}${como === 'domicilio' && !dom ? ' más domicilio' : ''}`, `${CANALES[como]}${punto ? `, ${PUNTO[punto]}` : ''}`, `Nombre: ${d.nombre.trim()}`, ...(como !== 'aqui' ? [`Celular: ${cel}`] : []), ...(como === 'domicilio' ? [`Dirección: ${d.direccion.trim()}`] : []), `Pago: ${bajo(PAGOS[pago])}${billete ? ` con ${plata(billete)}` : ''}`].join('\n');
-  };
   const enviar = async () => {
     if (falta) { setErr(falta); vibra([20, 40, 20]); document.querySelector<HTMLElement>('.datos :invalid')?.focus(); return; }
     setErr(''); memoria.poner('pz.yo', d);
     setVa(true);
-    if (s.porWa && !(await conectada(s.id))) { memoria.poner('pz.siempre', { sede: s.id, l: lineas }); setVa(false); location.href = wa(s.whatsapp, porWhatsApp()); return; }
     try { const r = await mandar({ idem, sede: s.id, punto: punto || undefined, canal: como, items: lineas.map((l) => ({ id: l.id, qty: l.qty, sin: l.sin, extras: l.extras, nota: l.nota })), nombre: d.nombre, celular: cel, direccion: d.direccion, pago, billete: billete || undefined }); vibra([30, 50, 90]); hecho(r); }
     catch (e) { setErr((e as Error).message); setVa(false); }
   };
@@ -156,9 +151,8 @@ function Pedido({ m, s, canal, setCanal, setSede, lineas, setLineas, ir, cambiar
         {pago === 'efectivo' && como === 'domicilio' && billetes.length > 0 && <fieldset><legend>¿Con cuánto pagas?</legend><p class="gris">Así te llevamos las vueltas.</p><div class="ops">{billetes.map((x) => <button type="button" key={x} aria-pressed={billete === x} onClick={() => setBillete(billete === x ? 0 : x)}>{plata(x)}</button>)}</div></fieldset>}
         <dl><div><dt>Tu pedido</dt><dd>{plata(sub)}</dd></div>{como === 'domicilio' && <div><dt>Domicilio</dt><dd>{dom ? plata(dom) : 'Te lo confirmamos'}</dd></div>}<div class="tot"><dt>{como === 'domicilio' && !dom ? 'Total sin domicilio' : 'Total'}</dt><dd>{plata(total)}</dd></div></dl>
         <p class="gris">Al pedir aceptas los <A a="/terminos" ir={ir}>términos</A> y el <A a="/datos" ir={ir}>tratamiento de tus datos</A> para preparar y entregar tu pedido.</p>
-        {err && <p role="alert">{err}{err !== falta && s.whatsapp && <>. <a href={wa(s.whatsapp, porWhatsApp())}>Mandarlo por WhatsApp</a></>}</p>}
-        <Boton c={`g enviar ${s.porWa ? 'verde' : ''}`} disabled={va || !s.abierto} onClick={() => void enviar()}><span>{!s.abierto ? (s.porque === 'horario' ? `Abrimos a las ${h12(s.abre)}` : 'Cerrado por ahora') : va ? 'Enviando' : s.porWa ? 'Pedir por WhatsApp' : 'Hacer mi pedido'}</span>{s.abierto && <b>{plata(total)}</b>}</Boton>
-        {s.porWa && <p class="gris">Se abre WhatsApp con tu pedido ya escrito. Solo tócale enviar.</p>}
+        {err && <p role="alert">{err}</p>}
+        <Boton c="g enviar" disabled={va || !s.abierto} onClick={() => void enviar()}><span>{!s.abierto ? 'No recibe pedidos por ahora' : va ? 'Enviando' : s.para ? `Pedir para las ${h12(s.abre)}` : 'Hacer mi pedido'}</span>{s.abierto && <b>{plata(total)}</b>}</Boton>
       </section>
     </main>
   );
@@ -182,12 +176,14 @@ function Seguir({ id, m, otra }: { id: string; m: Menu; otra: () => void }) {
   const plato = s.items.map((x) => m.platos.find((p) => p.nombre === x.nombre)).find(Boolean);
   const dicho = s.items.find((x) => x.nombre === plato?.nombre)?.detalle?.toLowerCase().split(', con ')[0] ?? '';
   const sinDe = dicho.startsWith('sin ') ? (plato?.ing ?? []).filter((x) => dicho.includes(x.toLowerCase())) : [];
-  const cuerpo = s.estado === 'preparando' ? (quedan > 1 ? `Sale en unos ${quedan} minutos.` : 'Ya casi sale.') : s.estado === 'listo' ? (s.canal === 'domicilio' ? 'Ya sale para tu casa.' : s.punto && s.punto !== 4 ? `Te lo llevamos a ${PUNTO[s.punto]}.` : 'Recógelo en la caja con tu número.') : s.estado === 'cancelado' ? `${s.motivo ?? 'Hoy no alcanzamos'}. No se te cobró nada.` : DICE[s.estado][1];
+  const cuerpo = s.estado === 'preparando' ? (quedan > 1 ? `Sale en unos ${quedan} minutos.` : 'Ya casi sale.') : s.estado === 'listo' ? (s.canal === 'domicilio' ? 'Ya sale para tu casa.' : s.punto && s.punto !== 4 ? `Te lo llevamos a ${PUNTO[s.punto]}.` : 'Recógelo en la caja con tu número.') : s.estado === 'cancelado' ? `${s.motivo ?? 'Hoy no alcanzamos'}. No se te cobró nada.` : s.estado === 'nuevo' && s.para && s.para > Date.now() ? `Queda para cuando abramos, ${new Date(s.para).toLocaleString('es-CO', { timeZone: 'America/Bogota', weekday: 'long', hour: 'numeric', minute: '2-digit' }).replace(/\.$/, '')}. Ahí te confirmamos.` : DICE[s.estado][1];
+  const demora = s.estado === 'nuevo' && Date.now() - Math.max(s.at, s.para ?? 0) > 6 * 60000;
   return (
     <main class={`seguir e-${s.estado}`}>
       <div class="seg-a"><p class="seg-n">Pedido <b>W{s.numero}</b></p><h1 aria-live="polite">{DICE[s.estado][0]}</h1><p>{cuerpo}</p>
         <div class="seg-p">{plato && (seArma(plato) && ['nuevo', 'preparando'].includes(s.estado) ? <Plato p={plato} sin={sinDe} /> : <Foto id={plato.foto} pronto />)}</div></div>
       <div class="seg-b">
+        {demora && <div class="caja"><p><b>Aún no te lo confirman.</b> Tu pedido sí llegó. Si tienes afán, llámanos.</p>{sede?.whatsapp && <a class="btn" href={`tel:+57${sede.whatsapp.replace(/\D/g, '').slice(-10)}`}>Llamar al {tel(sede.whatsapp)}</a>}</div>}
         {s.estado !== 'cancelado' && <ol class="avance">{pasos.map((p, k) => <li key={p} class={k < i ? 'ya' : k === i ? 'ya aqui' : ''} aria-current={k === i ? 'step' : undefined}>{PASO[p]}</li>)}</ol>}
         {s.pago === 'llave' && !s.pagado && !['nuevo', 'cancelado'].includes(s.estado) && sede?.llave && <div class="caja"><h2>Paga con tu llave</h2>
           <button type="button" class="copia" onClick={() => void copiar('l', sede.llave!.valor)}><span><small>Llave{sede.llave.nombre ? `, a nombre de ${sede.llave.nombre}` : ''}</small><b>{sede.llave.valor}</b></span><em>{copio === 'l' ? 'Copiada' : 'Copiar'}</em></button>

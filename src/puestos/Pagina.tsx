@@ -4,7 +4,7 @@ import CARTA43 from '../marca/carta43.json';
 import { ingredientesDe } from '../nucleo/carta';
 import { cambiar, guardarSede, PRACTICA, useCarta, useNegocio } from '../nucleo/datos';
 import { plural } from '../nucleo/formato';
-import { toque } from '../nucleo/plataforma';
+import { compartir, toque } from '../nucleo/plataforma';
 import { motor, useSincro } from '../nucleo/sync/estado';
 import type { Sede } from '../nucleo/tipos';
 import { Foto } from '../ui/foto';
@@ -38,10 +38,11 @@ export function Pagina({ revisar, editar }: { revisar: () => void; editar: (s: S
         {e === 'mia' && <p className="apunte">Conectada. Lo que cambies en la carta sale en prenzao.com al instante.</p>}
         {e === 'ocupada' && <div className="ojo">prenzao.com está conectada a otro negocio. Revisa que este equipo sea del mismo negocio.</div>}
         {e === 'red' && <div className="ojo">No hay internet en este momento.</div>}
-        {n.sedes.map((s) => <Interruptor key={s.id} on={s.web !== false} poner={(web) => { void guardarSede(s.id, { web }); avisar(web ? `${s.nombre} recibe pedidos` : `${s.nombre} en pausa`); }} sub={s.abre ? `De ${h12(s.abre)} a ${h12(s.cierra!)}, si hay un equipo prendido` : 'Sin horario'}>Recibir pedidos en {s.nombre}</Interruptor>)}
+        {n.sedes.map((s) => <Interruptor key={s.id} on={s.web !== false} poner={(web) => { void guardarSede(s.id, { web }); avisar(web ? `${s.nombre} recibe pedidos` : `${s.nombre} en pausa`); }} sub={s.abre ? `De ${h12(s.abre)} a ${h12(s.cierra!)}. Fuera de esa hora quedan para cuando abran` : 'Sin horario'}>Recibir pedidos en {s.nombre}</Interruptor>)}
       </div>
       <div>
         <Renglon t="Revisar ingredientes" hay={faltan} sub={faltan ? 'Hasta que los apruebes, la página no los muestra' : 'Todos los platos están revisados'} onClick={faltan ? revisar : undefined} />
+        <Renglon t="Compartir la página" sub="Manda prenzao.com a tus clientes" onClick={() => void compartir('Pide en Prenzao: https://prenzao.com')} />
         <Renglon t="Peticiones y quejas" hay={pq.length} sub={pq.length ? 'Se responden en máximo 15 días hábiles' : 'No hay ninguna'} onClick={pq.length ? () => setVerPq(true) : undefined} />
         {n.sedes.map((s) => <Renglon key={s.id} t={`Datos de ${s.nombre}`} sub={[s.domicilio ? '' : 'falta el valor del domicilio', s.llave?.valor ? '' : 'falta la llave Bre-B'].filter(Boolean).join(', ').replace(/^f/, 'F') || 'Horario, domicilio y llave'} onClick={() => editar(s)} />)}
       </div>

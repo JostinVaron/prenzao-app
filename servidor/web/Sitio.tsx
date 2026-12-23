@@ -7,7 +7,7 @@ import { Boton, Foto, Logo, Plato, seArma } from './piezas';
 
 export const wa = (n = '', t = '') => `https://wa.me/57${n.replace(/\D/g, '').slice(-10)}${t ? `?text=${encodeURIComponent(t)}` : ''}`;
 export const tel = (n = '') => n.replace(/\D/g, '').slice(-10).replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
-export const estadoSede = (s: Sede) => (s.abierto ? `Abierto hasta las ${h12(s.cierra)}` : s.porque === 'horario' ? `Abre a las ${h12(s.abre)}` : 'Cerrado por ahora');
+export const estadoSede = (s: Sede) => (!s.abierto ? 'No recibe pedidos por ahora' : s.para ? `Abre a las ${h12(s.abre)}` : `Abierto hasta las ${h12(s.cierra)}`);
 const mapa = (s: Sede) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.direccion}, ${s.id === 'trailer' ? 'Ciudad Bolívar, ' : ''}Bogotá`)}`;
 export type Ir = (r: string) => void;
 export const A = ({ a, ir, children, c }: { a: string; ir: Ir; children: ComponentChildren; c?: string }) => <a href={a} class={c} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); ir(a); }}>{children}</a>;
@@ -52,7 +52,7 @@ export const Como = ({ ir }: { ir: Ir }) => (
     <div><h2>Así se pide</h2><ol class="pasos-c"><li><b>Escanea o entra</b><span>Con el QR de tu mesa o desde prenzao.com. No descargas nada ni creas cuenta.</span></li><li><b>Arma tu plato</b><span>Quita, agrega y mira cómo queda antes de pedirlo.</span></li><li><b>Pide y síguelo</b><span>Te decimos en cuánto está y ves cuándo sale de la plancha.</span></li></ol><A a="/carta" ir={ir} c="btn g">Empezar mi pedido</A></div></section>
 );
 export const Sedes = ({ m }: { m: Menu }) => (
-  <section class="sedes-b" id="sedes"><div class="ancho"><h2>Dónde estamos</h2><div class="sedes">{m.sedes.map((s) => <article key={s.id}><h3>Prenzao {s.nombre}</h3><p class={`est ${s.abierto ? 'si' : ''}`}>{estadoSede(s)}</p><p>{s.direccion}<br />{s.abre && `De ${h12(s.abre)} a ${h12(s.cierra)}`}</p><p class="fila"><a class="btn" href={mapa(s)} target="_blank" rel="noopener">Cómo llegar</a>{s.whatsapp && <a class="btn claro" href={wa(s.whatsapp)} target="_blank" rel="noopener">WhatsApp {tel(s.whatsapp)}</a>}</p></article>)}</div></div></section>
+  <section class="sedes-b" id="sedes"><div class="ancho"><h2>Dónde estamos</h2><div class="sedes">{m.sedes.map((s) => <article key={s.id}><h3>Prenzao {s.nombre}</h3><p class={`est ${s.abierto && !s.para ? 'si' : ''}`}>{estadoSede(s)}</p><p>{s.direccion}<br />{s.abre && `De ${h12(s.abre)} a ${h12(s.cierra)}`}</p><p class="fila"><a class="btn" href={mapa(s)} target="_blank" rel="noopener">Cómo llegar</a>{s.whatsapp && <a class="btn claro" href={wa(s.whatsapp)} target="_blank" rel="noopener">WhatsApp {tel(s.whatsapp)}</a>}</p></article>)}</div></div></section>
 );
 function Preguntas({ m }: { m: Menu }) {
   const llave = m.sedes.some((s) => s.llave), dom = m.sedes.filter((s) => s.domicilio > 0);

@@ -23,7 +23,7 @@ import { Pagina, Revisar, usePorRevisar } from './Pagina';
 import { abiertaDe, enHoras, useJornadas } from '../nucleo/jornada';
 import { hayHuella, COMO, ponerHuella, quitarHuella, tieneHuella } from '../acceso/huella';
 
-type V = 'inicio' | 'ventas' | 'carta' | 'cat' | 'equipo' | 'ajustes' | 'este' | 'equipos' | 'sedes' | 'enlace' | 'tiempos' | 'cuentas' | 'datos' | 'registro' | 'seguridad' | 'pagina' | 'revisar';
+type V = 'inicio' | 'ventas' | 'carta' | 'cat' | 'equipo' | 'ajustes' | 'este' | 'equipos' | 'sedes' | 'tiempos' | 'cuentas' | 'datos' | 'registro' | 'seguridad' | 'pagina' | 'revisar';
 type Rango = 'hoy' | 'ayer' | '7' | '30';
 
 /** Para quien ve la plata. Primero la cifra que importa; lo demás, a un toque. */
@@ -45,7 +45,6 @@ export function Negocio({ puestos }: { puestos: () => void }) {
     case 'este': return <Pantalla {...p} titulo="Este equipo"><EsteEquipo /></Pantalla>;
     case 'equipos': return <Pantalla {...p} titulo="Equipos conectados"><Equipos /></Pantalla>;
     case 'sedes': return <Pantalla {...p} titulo="Sedes"><Sedes /></Pantalla>;
-    case 'enlace': return <Pantalla {...p} titulo="Pedidos por enlace"><EnlaceCliente /></Pantalla>;
     case 'tiempos': return <Pantalla {...p} titulo="Tiempos"><Tiempos /></Pantalla>;
     case 'cuentas': return <Pantalla {...p} titulo="Cuentas para recibir"><Cuentas /></Pantalla>;
     case 'pagina': return <Pantalla {...p} titulo="prenzao.com"><PaginaWeb ir={() => ir({ v: 'revisar' })} /></Pantalla>;
@@ -59,7 +58,7 @@ export function Negocio({ puestos }: { puestos: () => void }) {
           <Renglon t="Seguridad" sub="Bloqueo y tu PIN" onClick={() => ir({ v: 'seguridad' })} />
           <Renglon t="Equipos conectados" sub={st.pendientes ? `${st.pendientes} cambios por enviar` : 'Agregar otro o sacar uno perdido'} onClick={() => ir({ v: 'equipos' })} />
           <Renglon t="Sedes" sub={n.sedes.map((s) => s.nombre).join(' y ')} onClick={() => ir({ v: 'sedes' })} />
-          <Renglon t="Pedidos por enlace" sub="El cliente arma su pedido" onClick={() => ir({ v: 'enlace' })} /></div>
+          </div>
         <div><Renglon t="Cuentas para recibir" sub={n.transferAccounts.join(', ')} onClick={() => ir({ v: 'cuentas' })} />
           <Renglon t="Tiempos" sub={`Un pedido debe salir en ${n.prepTargetMin} min`} onClick={() => ir({ v: 'tiempos' })} />
           <Renglon t="Copias y archivos" sub="Respaldo, Excel y práctica" onClick={() => ir({ v: 'datos' })} />
@@ -254,15 +253,6 @@ function Sedes() {
   const n = useNegocio();
   const [s, setS] = useState<Sede | null>(null);
   return <>{n.sedes.map((x) => <Renglon key={x.id} t={x.nombre} sub={`${x.meta ? `Meta ${dinero(x.meta)}` : 'Sin meta'}. Base ${dinero(x.base)}. Domicilio ${dinero(x.domicilio)}`} onClick={() => setS(x)} />)}<EditarSede s={s} cerrar={() => setS(null)} /></>;
-}
-function EnlaceCliente() {
-  const n = useNegocio();
-  const [sede, setSede] = useState<Sede | null>(null);
-  const enviar = async (s: Sede) => {
-    if (!s.whatsapp) { setSede(s); return avisar('Primero pon el WhatsApp de esa sede', 'ojo'); }
-    await compartir(`Pide en Prenzao ${s.nombre}: https://prenzao.com`);
-  };
-  return <><p className="apunte">El cliente arma su pedido en la página y suena aquí, en la caja y en la cocina.</p>{n.sedes.map((s) => <Renglon key={s.id} t={s.nombre} sub={s.whatsapp || 'Falta el WhatsApp'}><Boton tono="naranja" onClick={() => void enviar(s)}>Compartir</Boton></Renglon>)}<EditarSede s={sede} cerrar={() => setSede(null)} /></>;
 }
 function Tiempos() {
   const n = useNegocio();

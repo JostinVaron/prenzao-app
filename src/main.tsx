@@ -19,7 +19,7 @@ class Red extends Component<{ children: ReactNode }, { e?: Error }> {
 }
 
 const raiz = createRoot(document.getElementById('root')!);
-if (location.hash.includes('pedir=')) void import('./pantallas/Pedir').then(({ Pedir }) => raiz.render(<Red><Pedir /></Red>));
+if (location.hash.includes('pedir=')) location.replace('https://prenzao.com/carta');
 else
   void (async () => {
     try {

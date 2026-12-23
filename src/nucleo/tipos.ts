@@ -121,6 +121,7 @@ export interface Pedido extends Sinc {
   pagaCon?: { metodo?: Metodo; cuenta?: string; billete?: number }; // lo que dijo el cliente
   source?: 'caja' | 'whatsapp' | 'link' | 'web';
   punto?: number; // QR desde donde pidió: 1 a 3 mesas, 4 caja, 5 y 6 barra
+  para?: number; // la hora en que abre la sede, si lo pidieron con el local cerrado
   domPend?: boolean; // falta decirle al cliente cuánto vale el domicilio
   prometido?: number; // minutos que se le dijeron al cliente
   log: Suceso[];

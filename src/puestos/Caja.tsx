@@ -163,7 +163,7 @@ const Plato = memo(function Plato({ p, q, precio, ag, primero }: { p: Producto; 
       <button type="button" disabled={ag} data-g={primero ? 'plato' : undefined} aria-label={`Agregar ${p.name}, ${dinero(precio)}`} onClick={() => { toque.tap(); agregar(p); }}>
         <span className="f"><Foto id={p.foto} mini /></span><span className="n">{p.short}</span>{!q && <span className="v">{ag ? 'Se acabó' : dinero(precio)}</span>}
       </button>
-      {q > 0 && <span className="q"><button type="button" aria-label={`Quitar un ${p.name}`} onClick={() => { toque.tap(); quitarUno(p.id); }}><Signo n="menos" t={20} /></button><b className="pr">{q}</b></span>}
+      {q > 0 && <span className="q"><button type="button" aria-label={`Quitar un ${p.name}`} onClick={() => { toque.tap(); quitarUno(p.id); }}><Signo n="menos" t={20} /></button><b>{q}</b><button type="button" aria-label={`Agregar otro ${p.name}`} onClick={() => { toque.tap(); agregar(p); }}><Signo n="mas" t={20} /></button></span>}
     </div>
   );
 });
