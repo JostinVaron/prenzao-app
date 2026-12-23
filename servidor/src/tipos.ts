@@ -14,18 +14,18 @@ export interface PlatoWeb {
   ag?: Record<string, string>; // agotado: 'siempre' o el día
   ing?: string[]; // solo si el dueño ya los confirmó
 }
-export interface MenuWeb { v: string; corte: number; sedes: SedeWeb[]; cats: { id: string; nombre: string }[]; platos: PlatoWeb[] }
+export interface MenuWeb { pasarela?: boolean; v: string; corte: number; sedes: SedeWeb[]; cats: { id: string; nombre: string }[]; platos: PlatoWeb[] }
 export interface ItemWeb { id: string; qty: number; sin?: string[]; extras?: string[]; nota?: string }
 export interface PedidoNuevo {
   idem: string; sede: string; punto?: number; canal: 'aqui' | 'llevar' | 'domicilio'; items: ItemWeb[];
   nombre: string; celular?: string; direccion?: string; nota?: string;
-  pago: 'efectivo' | 'transferencia' | 'llave'; billete?: number;
+  pago: 'efectivo' | 'transferencia' | 'llave' | 'pasarela'; billete?: number;
 }
 export type EstadoWeb = 'nuevo' | 'preparando' | 'listo' | 'enviado' | 'entregado' | 'cancelado';
 /** Lo que el cliente ve de su pedido. */
 export interface Seguimiento {
   id: string; numero: number; sede: string; canal: string; punto?: number; estado: EstadoWeb; at: number;
-  subtotal: number; domicilio: number | null; total: number; min?: number; pagado?: boolean; pago: string; para?: number; // hecho fuera de horario: a qué hora abre la sede
+  subtotal: number; domicilio: number | null; total: number; min?: number; pagado?: boolean; enLinea?: number; txs?: string[]; pago: string; para?: number; // hecho fuera de horario: a qué hora abre la sede
   motivo?: string;
   items: { nombre: string; qty: number; valor: number; detalle?: string }[];
 }

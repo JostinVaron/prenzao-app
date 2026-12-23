@@ -4,7 +4,7 @@ import type { PlatoWeb, Seguimiento } from '../src/tipos';
 import { Armar } from './Armar';
 import { acabado, bajo, COMBO, EXTRAS, h12, mandar, memoria, plata, punto as puntoUrl, PUNTO, useMenu, useSeguir, valor, vende, type Datos, type Linea, type Menu, type Sede } from './datos';
 import './estilo.css';
-import { Boton, Foto, Logo, Plato, seArma, vibra } from './piezas';
+import { Boton, Foto, ingDe, Letras, Logo, Muerde, vibra } from './piezas';
 import { A, Ayuda, estadoSede, Inicio, Pie, Privacidad, Tarjeta, tel, Terminos, wa, type Ir } from './Sitio';
 
 type Canal = 'aqui' | 'llevar' | 'domicilio';
@@ -49,6 +49,7 @@ function App() {
         {n ? <button type="button" key={golpe} class="bolsa" onClick={() => ir('/pedido')} aria-label={`Mi pedido, ${n}, ${plata(total)}`}><i>{n}</i><b>{plata(total)}</b></button> : <A a="/carta" ir={ir} c="btn pid">Pedir</A>}
       </div></header>
       {enCurso && !seg && <button type="button" class="curso" onClick={() => ir(`/seguir/${enCurso}`)}>Tienes un pedido en curso. <u>Ver cómo va</u></button>}
+      {(enCarta || ruta === '/pedido') && <ol class="donde-voy" aria-label="Pasos del pedido">{['Elige', 'Confirma', 'Síguelo'].map((x, k) => <li key={x} aria-current={(ruta === '/pedido' ? 1 : 0) === k ? 'step' : undefined}>{x}</li>)}</ol>}
       {seg ? <Seguir id={seg} m={m} otra={() => ir('/carta')} />
         : enCarta ? <Carta m={m} s={s} lineas={vivas} setLineas={setLineas} abrir={abrir} ir={ir} total={total} repetir={(l) => { vibra(20); setLineas(l.map((x) => ({ ...x, k: crypto.randomUUID() }))); setGolpe(golpe + 1); }} />
         : ruta === '/pedido' ? <Pedido m={m} s={s} canal={canal} setCanal={setCanal} setSede={setSede} lineas={vivas} setLineas={setLineas} ir={ir} cambiar={(l) => abrir(m.platos.find((x) => x.id === l.id)!, l)} hecho={hecho} />
@@ -106,12 +107,12 @@ function Lineas({ m, s, lineas, setLineas, cambiar }: { m: Menu; s: Sede; lineas
 }
 
 const CANALES = { aqui: 'Comer aquí', llevar: 'Paso por él', domicilio: 'A domicilio' } as const;
-const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', llave: 'Llave Bre-B' } as const;
+const PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', llave: 'Llave Bre-B', pasarela: 'PSE o tarjeta' } as const;
 function Pedido({ m, s, canal, setCanal, setSede, lineas, setLineas, ir, cambiar, hecho }: { m: Menu; s: Sede; canal: Canal; setCanal: (c: Canal) => void; setSede: (x: string) => void; lineas: Linea[]; setLineas: (l: Linea[]) => void; ir: Ir; cambiar: (l: Linea) => void; hecho: (x: Seguimiento) => void }) {
   const canales = s.canales.filter((c) => (punto && !s.para ? c !== 'domicilio' : c !== 'aqui')) as Canal[];
   const como = canales.includes(canal) ? canal : canales[0];
   const [d, setD] = useState<Datos>(() => memoria.leer('pz.yo', { nombre: '', celular: '', direccion: '' }));
-  const [pago, setPago] = useState<'efectivo' | 'transferencia' | 'llave'>('efectivo');
+  const [pago, setPago] = useState<'efectivo' | 'transferencia' | 'llave' | 'pasarela'>('efectivo');
   const [billete, setBillete] = useState(0);
   const [va, setVa] = useState(false);
   const [err, setErr] = useState('');
@@ -147,7 +148,7 @@ function Pedido({ m, s, canal, setCanal, setSede, lineas, setLineas, ir, cambiar
         <label class="campo"><span>Tu nombre</span><input required autocomplete="given-name" maxLength={40} value={d.nombre} onInput={(e) => setD({ ...d, nombre: e.currentTarget.value })} /></label>
         {como !== 'aqui' && <label class="campo"><span>Tu celular</span><input required type="tel" inputMode="tel" autocomplete="tel-national" maxLength={16} pattern="[ 0-9+]{10,16}" value={d.celular} onInput={(e) => setD({ ...d, celular: e.currentTarget.value })} /></label>}
         {como === 'domicilio' && <label class="campo"><span>Dirección, torre, apartamento y barrio</span><input required minLength={8} autocomplete="street-address" maxLength={160} value={d.direccion} onInput={(e) => setD({ ...d, direccion: e.currentTarget.value })} /></label>}
-        <fieldset><legend>¿Cómo pagas?</legend><div class="ops">{(['efectivo', 'transferencia', ...(s.llave ? ['llave'] : [])] as (keyof typeof PAGOS)[]).map((v) => <button type="button" key={v} aria-pressed={pago === v} onClick={() => setPago(v)}>{PAGOS[v]}<small>{v === 'llave' ? 'Desde tu banco' : como === 'aqui' ? 'En la caja' : 'Al recibir'}</small></button>)}</div></fieldset>
+        <fieldset><legend>¿Cómo pagas?</legend><div class="ops">{(['efectivo', 'transferencia', ...(s.llave ? ['llave'] : []), ...(m.pasarela ? ['pasarela'] : [])] as (keyof typeof PAGOS)[]).map((v) => <button type="button" key={v} aria-pressed={pago === v} onClick={() => setPago(v)}>{PAGOS[v]}<small>{v === 'llave' ? 'Desde tu banco' : v === 'pasarela' ? 'También Nequi' : como === 'aqui' ? 'En la caja' : 'Al recibir'}</small></button>)}</div></fieldset>
         {pago === 'efectivo' && como === 'domicilio' && billetes.length > 0 && <fieldset><legend>¿Con cuánto pagas?</legend><p class="gris">Así te llevamos las vueltas.</p><div class="ops">{billetes.map((x) => <button type="button" key={x} aria-pressed={billete === x} onClick={() => setBillete(billete === x ? 0 : x)}>{plata(x)}</button>)}</div></fieldset>}
         <dl><div><dt>Tu pedido</dt><dd>{plata(sub)}</dd></div>{como === 'domicilio' && <div><dt>Domicilio</dt><dd>{dom ? plata(dom) : 'Te lo confirmamos'}</dd></div>}<div class="tot"><dt>{como === 'domicilio' && !dom ? 'Total sin domicilio' : 'Total'}</dt><dd>{plata(total)}</dd></div></dl>
         <p class="gris">Al pedir aceptas los <A a="/terminos" ir={ir}>términos</A> y el <A a="/datos" ir={ir}>tratamiento de tus datos</A> para preparar y entregar tu pedido.</p>
@@ -165,6 +166,8 @@ function Seguir({ id, m, otra }: { id: string; m: Menu; otra: () => void }) {
   const [copio, setCopio] = useState('');
   const [, tic] = useState(0);
   const antes = useRef('');
+  // al volver de pagar, el servidor confirma con la pasarela
+  useEffect(() => { const tx = new URLSearchParams(location.search).get('id'); if (tx) void fetch(`/api/pago/${id}?tx=${encodeURIComponent(tx)}`).catch(() => {}); }, []);
   useEffect(() => { const t = setInterval(() => tic((x) => x + 1), 15000); return () => clearInterval(t); }, []);
   useEffect(() => { if (s && antes.current && antes.current !== s.estado) vibra(s.estado === 'listo' ? [80, 60, 80, 60, 160] : 40); if (s) { antes.current = s.estado; document.title = `${DICE[s.estado][0]} | Prenzao`; } }, [s?.estado]);
   if (no) return <main class="texto vacio"><h1>Ese pedido ya no está</h1><Boton c="g" onClick={otra}>Ver la carta</Boton></main>;
@@ -175,19 +178,20 @@ function Seguir({ id, m, otra }: { id: string; m: Menu; otra: () => void }) {
   const copiar = async (k: string, v: string) => { try { await navigator.clipboard.writeText(v); setCopio(k); vibra(10); } catch { setCopio(''); } };
   const plato = s.items.map((x) => m.platos.find((p) => p.nombre === x.nombre)).find(Boolean);
   const dicho = s.items.find((x) => x.nombre === plato?.nombre)?.detalle?.toLowerCase().split(', con ')[0] ?? '';
-  const sinDe = dicho.startsWith('sin ') ? (plato?.ing ?? []).filter((x) => dicho.includes(x.toLowerCase())) : [];
+  const lleva = plato ? ingDe(plato) : [], sinDe = dicho.startsWith('sin ') ? lleva.filter((x) => dicho.includes(x.toLowerCase())) : [];
   const cuerpo = s.estado === 'preparando' ? (quedan > 1 ? `Sale en unos ${quedan} minutos.` : 'Ya casi sale.') : s.estado === 'listo' ? (s.canal === 'domicilio' ? 'Ya sale para tu casa.' : s.punto && s.punto !== 4 ? `Te lo llevamos a ${PUNTO[s.punto]}.` : 'Recógelo en la caja con tu número.') : s.estado === 'cancelado' ? `${s.motivo ?? 'Hoy no alcanzamos'}. No se te cobró nada.` : s.estado === 'nuevo' && s.para && s.para > Date.now() ? `Queda para cuando abramos, ${new Date(s.para).toLocaleString('es-CO', { timeZone: 'America/Bogota', weekday: 'long', hour: 'numeric', minute: '2-digit' }).replace(/\.$/, '')}. Ahí te confirmamos.` : DICE[s.estado][1];
   const demora = s.estado === 'nuevo' && Date.now() - Math.max(s.at, s.para ?? 0) > 6 * 60000;
   return (
     <main class={`seguir e-${s.estado}`}>
       <div class="seg-a"><p class="seg-n">Pedido <b>W{s.numero}</b></p><h1 aria-live="polite">{DICE[s.estado][0]}</h1><p>{cuerpo}</p>
-        <div class="seg-p">{plato && (seArma(plato) && ['nuevo', 'preparando'].includes(s.estado) ? <Plato p={plato} sin={sinDe} /> : <Foto id={plato.foto} pronto />)}</div></div>
+        <div class="seg-p">{plato && (['nuevo', 'preparando'].includes(s.estado) ? lleva.length > 1 && s.estado === 'nuevo' ? <Letras l={lleva} sin={sinDe} /> : <Muerde on={s.estado === 'preparando'}><Foto id={plato.foto} pronto /></Muerde> : <Foto id={plato.foto} pronto />)}</div></div>
       <div class="seg-b">
         {demora && <div class="caja"><p><b>Aún no te lo confirman.</b> Tu pedido sí llegó. Si tienes afán, llámanos.</p>{sede?.whatsapp && <a class="btn" href={`tel:+57${sede.whatsapp.replace(/\D/g, '').slice(-10)}`}>Llamar al {tel(sede.whatsapp)}</a>}</div>}
         {s.estado !== 'cancelado' && <ol class="avance">{pasos.map((p, k) => <li key={p} class={k < i ? 'ya' : k === i ? 'ya aqui' : ''} aria-current={k === i ? 'step' : undefined}>{PASO[p]}</li>)}</ol>}
         {s.pago === 'llave' && !s.pagado && !['nuevo', 'cancelado'].includes(s.estado) && sede?.llave && <div class="caja"><h2>Paga con tu llave</h2>
           <button type="button" class="copia" onClick={() => void copiar('l', sede.llave!.valor)}><span><small>Llave{sede.llave.nombre ? `, a nombre de ${sede.llave.nombre}` : ''}</small><b>{sede.llave.valor}</b></span><em>{copio === 'l' ? 'Copiada' : 'Copiar'}</em></button>
           <button type="button" class="copia" onClick={() => void copiar('v', String(s.total))}><span><small>Valor exacto</small><b>{plata(s.total)}</b></span><em>{copio === 'v' ? 'Copiado' : 'Copiar'}</em></button><p class="gris">Apenas veamos tu pago en la cuenta, aquí sale como pagado.</p></div>}
+        {s.pago === 'pasarela' && !s.pagado && !['nuevo', 'cancelado'].includes(s.estado) && s.domicilio !== null && <div class="caja"><h2>Paga en línea</h2><p>Con PSE, Nequi, Bancolombia o tarjeta. Pagas en la página segura de Wompi y vuelves aquí.</p><a class="btn g" href={`/api/pago/${id}`}>Pagar {plata(s.total)}</a></div>}
         <dl>{s.items.map((x, k) => <div key={k}><dt>{x.qty} {x.nombre}{x.detalle && <small>{x.detalle}</small>}</dt><dd>{plata(x.valor)}</dd></div>)}{s.canal === 'domicilio' && <div><dt>Domicilio</dt><dd>{s.domicilio === null ? 'Por confirmar' : plata(s.domicilio)}</dd></div>}<div class="tot"><dt>{s.pagado ? 'Pagado' : 'Total'}</dt><dd>{plata(s.total)}</dd></div></dl>
         <p class="fila">{sede?.whatsapp && <a class="btn verde" href={wa(sede.whatsapp, `Hola, es por mi pedido W${s.numero} de la página.`)}>Escribirnos</a>}<Boton c="claro" onClick={otra}>Pedir algo más</Boton></p>
       </div>

@@ -18,14 +18,17 @@ async def puesto(p, t): await capa(p, t); await p.wait_for_selector('.pz'); awai
 async def pin(p, x):
     for c in x: await p.locator('.teclado button', has_text=c).first.tap()
     await p.wait_for_timeout(450)
-async def cat(p, c, i): await p.locator('.tm-cats button', has_text=c).tap(); await p.wait_for_timeout(120); await p.locator('.tm-lista section', has=p.locator('h2', has_text=c)).locator('.tm-p > button:first-child').nth(i).tap()
+async def cat(p, c, i): await p.locator('.tm-cats button', has_text=c).tap(); await p.wait_for_timeout(120); await p.locator('.tm-lista section', has=p.locator('h2', has_text=c)).locator('.tm-p > button:first-child').nth(i).tap(); await cierra(p)
+async def cierra(p):
+    await p.wait_for_timeout(80); x = p.locator('.bu-x')
+    if await x.count(): await x.tap()
 async def cuenta(p):
-    v = p.locator('[data-g=ver-cuenta].btn')
+    v = p.locator('button[data-g=ver-cuenta]')
     if await v.count(): await v.tap()
 async def pedido(p, items, pagar=True):
     for c, i in items: await cat(p, c, i)
-    await cuenta(p); await p.locator('[data-g=cobrar]').tap()
-    if pagar: await p.locator('.billete', has_text='Exacto').tap(); await btn(p, 'Cobrar')
+    await p.locator('[data-g=cobrar]').first.tap()
+    if pagar: await p.locator('.billete', has_text='Exacto').tap()
     else: await p.locator('.ficha', has_text='Después').tap(); await btn(p, 'Dejar por cobrar')
     await p.wait_for_selector('.hecho'); n = await p.locator('.sand .num').inner_text(); await btn(p, 'Otro pedido'); await p.wait_for_selector('.tomar'); return n
 LLAVE = """async()=>{const r=await new Promise(ok=>{const q=indexedDB.open('prenzao');q.onsuccess=()=>{const g=q.result.transaction('kv').objectStore('kv').get('sync');g.onsuccess=()=>ok(g.result.value)}});const u=s=>btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');return 'PZ1.'+r.secret+'.'+u(JSON.stringify({n:'P'}))}"""
@@ -85,7 +88,7 @@ async def main():
         # WhatsApp escrito por una persona
         await casa(a); await puesto(a, 'Caja'); await a.locator('[data-g=menu]').tap(); await reng(a, 'WhatsApp'); await a.locator('textarea').fill('Hola buenas noches 😋 me regala 2 prenzados mexicanos y una salchipapa de la casa sin huevo, con 100 mil. cra 26 # 48c-07 sur, soy Camila 3001234567 urgente'); await btn(a, 'Leer pedido')
         t = await a.locator('.cta').inner_text(); ok('Prenzado Mexicano' in t and 'Salchipapa De la Casa' in t and 'huevo' in t.lower(), 'lee el mensaje de WhatsApp'); ok('cra 26 # 48c-07 sur' in t.lower(), 'saca la dirección')
-        await a.locator('[data-g=cobrar]').tap(); ok(await a.locator('.billete[aria-pressed=true]').inner_text() == '$100.000', 'y el billete con que paga'); await btn(a, 'A cocina'); await a.wait_for_selector('.hecho')
+        await a.locator('[data-g=cobrar]').tap(); ok((await a.locator('.billete[aria-pressed=true]').inner_text()).startswith('$100.000'), 'y el billete con que paga'); await btn(a, 'A cocina'); await a.wait_for_selector('.hecho')
         n = await a.locator('.sand .num').inner_text(); await btn(a, 'Otro pedido'); await casa(a); await puesto(a, 'Cocina'); ok(await a.locator('.reloj .num').inner_text() == n, 'el que tiene afán sale de primero'); await btn(a, f'Listo el {n}')
         # domicilio completo desde el otro equipo
         await casa(q); await puesto(q, 'Domicilios'); await q.locator('.reng', has_text='cra 26').tap(); await btn(q, 'Salir con 1'); await q.wait_for_selector('.dir'); tx = await q.locator('.pz').inner_text(); ok('Lleva' in tx and 'de vueltas' in tx, 'la ruta dice cuánto cambio llevar')

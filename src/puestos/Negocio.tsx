@@ -110,6 +110,8 @@ function Ventas() {
   const venta = ps.reduce((x, o) => x + o.total, 0), ef = por('efectivo'), tr = por('transferencia');
   const gasto = gBase.filter((g) => mio(g.sede) && !g.deleted).reduce((x, g) => x + g.amount, 0);
   const mins = ps.map((o) => { const l = o.log.find((e) => e.status === 'listo'); return l ? (l.at - o.createdAt) / 60000 : 0; }).filter((m) => m > 0 && m < 180);
+  const toma = ps.map((o) => o.tomo).filter((t): t is NonNullable<typeof t> => !!t && t.s < 600), prom = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+  const acep = ps.filter((o) => o.source === 'web').map((o) => (o.log.find((e) => e.status === 'preparando')?.at ?? 0) - o.createdAt).filter((m) => m > 0 && m < 3600_000);
   const meta = r === 'hoy' || r === 'ayer' ? n.sedes.filter((s) => mio(s.id)).reduce((x, s) => x + s.meta, 0) : 0;
   const top = masVendidos(ps).slice(0, 6);
   const cierres = turnos.filter((t) => mio(t.sede)).sort((a, b) => b.openedAt - a.openedAt).slice(0, 5);
@@ -125,6 +127,8 @@ function Ventas() {
             <Fila a="Pedidos" b={ps.length} /><Fila a="Promedio por pedido" b={dinero(ps.length ? venta / ps.length : 0)} />
             <Fila a="En efectivo" b={dinero(ef)} /><Fila a="Por transferencia" b={dinero(tr)} /><Fila a="Por cobrar" b={dinero(Math.max(0, venta - ef - tr))} />
             <Fila a="Gastos anotados" b={dinero(gasto)} /><Fila a="Ventas menos gastos" b={dinero(venta - gasto)} />
+            {toma.length > 0 && <Fila a="Promedio en tomar un pedido" b={`${Math.round(prom(toma.map((t) => t.s)))} s, ${Math.round(prom(toma.map((t) => t.t)))} toques`} />}
+            {acep.length > 0 && <Fila a="Promedio en aceptar los de la página" b={`${Math.round(prom(acep) / 1000)} s`} />}
             {mins.length > 0 && <Fila a="Promedio en cocina" b={`${Math.round(mins.reduce((x, y) => x + y, 0) / mins.length)} min`} />}
           </div>
         </div>

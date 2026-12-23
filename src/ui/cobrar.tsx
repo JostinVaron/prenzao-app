@@ -20,6 +20,7 @@ export function Cobrar({ tono, total, sugerido, contraentrega, despues, volver, 
   const [otro, setOtro] = useState(false);
   const [parte, setParte] = useState(0);
   const [cuenta, setCuenta] = useState('');
+  const efectivo = (d: number) => (contraentrega ? listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'efectivo', billete: d || undefined } }) : listo({ pagos: [nuevoPago('efectivo', total, { recibido: d })], cambio: d - total }));
   const cambio = dio - total, resto = total - parte;
   const forma = contraentrega ? [{ v: EF, t: 'Efectivo al recibir' }, { v: TR, t: 'Transferencia al recibir' }, { v: YA, t: 'Ya pagó' }]
     : [{ v: EF, t: 'Efectivo' }, ...n.transferAccounts.map((a) => ({ v: a, t: a })), { v: DOS, t: 'Las dos' }, ...(despues ? [{ v: DESPUES, t: 'Después' }] : [])];
@@ -28,7 +29,7 @@ export function Cobrar({ tono, total, sugerido, contraentrega, despues, volver, 
 
   const pie = m === EF ? (
     <><div className="cuenta-pie"><span>{!dio ? 'Total' : cambio < 0 ? 'Faltan' : cambio ? (contraentrega ? 'Lleva cambio' : 'Devuelve') : 'Completo'}</span><Precio v={dio && cambio ? Math.abs(cambio) : total} /></div>
-      <Boton g data-g="confirmar" disabled={(!dio && !contraentrega) || (dio > 0 && cambio < 0)} onClick={() => (contraentrega ? listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'efectivo', billete: dio || undefined } }) : listo({ pagos: [nuevoPago('efectivo', total, { recibido: dio })], cambio }))}>{contraentrega ? 'A cocina' : dio ? 'Cobrar' : 'Toca un billete'}</Boton></>
+      {(otro || contraentrega || dio > 0) && <Boton g data-g="confirmar" disabled={(!dio && !contraentrega) || (dio > 0 && cambio < 0)} onClick={() => efectivo(dio)}>{contraentrega ? 'A cocina' : 'Cobrar'}</Boton>}</>
   ) : m === TR ? <Boton g onClick={() => listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'transferencia', cuenta: sugerido?.cuenta } })}>A cocina</Boton>
     : m === YA ? <Boton g disabled={!cuenta} onClick={() => listo({ pagos: [nuevoPago('transferencia', total, { cuenta })], cambio: 0 })}>{cuenta ? 'A cocina' : 'Elige la cuenta'}</Boton>
     : m === DOS ? <><div className="cuenta-pie"><span>El resto</span><Precio v={Math.max(0, resto)} /></div><Boton g disabled={!parte || resto <= 0 || !cuenta} onClick={() => listo({ pagos: [nuevoPago('efectivo', parte), nuevoPago('transferencia', resto, { cuenta })], cambio: 0 })}>{parte && resto <= 0 ? 'Muy alto' : parte && !cuenta ? 'Elige cuenta' : 'Cobrar'}</Boton></>
@@ -45,8 +46,8 @@ export function Cobrar({ tono, total, sugerido, contraentrega, despues, volver, 
         <div>
           {m === EF && (otro ? <><Grupo t="¿Cuánto te da?"><Precio llana v={dio} /></Grupo><Teclado v={dio} poner={setDio} /></> : (
             <Grupo t={contraentrega ? '¿Con qué billete? Si no sabes, sigue' : '¿Con cuánto paga?'}><div className="billetes" data-g="billete">
-              <button type="button" className="billete" aria-pressed={dio === total} onClick={() => { toque.tap(); setDio(total); }}>Exacto</button>
-              {billetesProbables(total).slice(0, 4).map((b) => <button type="button" key={b} className="billete" aria-pressed={dio === b} onClick={() => { toque.tap(); setDio(b); }}>{dinero(b)}</button>)}
+              <button type="button" className="billete" onClick={() => { toque.tap(); efectivo(total); }}>Exacto</button>
+              {billetesProbables(total).slice(0, 4).map((b) => <button type="button" key={b} className="billete" aria-pressed={dio === b} onClick={() => { toque.tap(); efectivo(b); }}>{dinero(b)}<small>{contraentrega ? 'Lleva' : 'Devuelve'} {dinero(b - total)}</small></button>)}
               <button type="button" className="billete" onClick={() => { toque.tap(); setDio(0); setOtro(true); }}>Otro</button>
             </div></Grupo>
           ))}

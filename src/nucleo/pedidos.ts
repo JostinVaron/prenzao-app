@@ -25,6 +25,7 @@ export interface Borrador {
   note?: string;
   pagaCon?: Pedido['pagaCon'];
   source?: Pedido['source'];
+  tomo?: Pedido['tomo'];
 }
 
 const limpiarCliente = (c?: Pedido['customer']): Pedido['customer'] => {
@@ -49,7 +50,7 @@ export async function crearPedido(b: Borrador, pagos: Pago[] = []): Promise<Pedi
     const o: Pedido = {
       id: uid(), sede, number, dayKey, createdAt: at, updatedAt: at, createdBy: yo(), device: verAjustes().deviceId, _c: hlcNow(),
       channel: b.channel, items: b.items, subtotal: subtotalDe(b.items), deliveryFee: fee, descuento: b.descuento || undefined, total: totalDe(b.items, fee, b.descuento),
-      customer: limpiarCliente(b.customer), note: b.note?.trim() || undefined, pagaCon: b.pagaCon, source: b.source ?? 'caja',
+      customer: limpiarCliente(b.customer), note: b.note?.trim() || undefined, pagaCon: b.pagaCon, source: b.source ?? 'caja', tomo: b.tomo,
       status, statusAt: at, payments: pagos, payStatus: 'pendiente',
       log: [suceso('preparando', at), ...(status === 'listo' ? [suceso('listo', at + 1)] : []), ...pagos.map((p) => suceso('pago', p.at, detallePago(p)))],
     };
@@ -118,6 +119,7 @@ export async function devolver(id: string, a: Estado) {
 
 export async function pagar(id: string, pagos: Pago[]) {
   const o = await mutar('orders', id, (c) => {
+    pagos = pagos.filter((p) => !c?.payments.some((x) => x.id === p.id)); // el mismo aviso visto por dos equipos no paga dos veces
     if (!c || !pagos.length) return;
     const n: Pedido = { ...c, payments: [...c.payments, ...pagos], updatedAt: Date.now(), lastNudgeAt: undefined, log: [...c.log, ...pagos.map((p) => suceso('pago', p.at, detallePago(p)))] };
     n.payStatus = estadoPago(n);

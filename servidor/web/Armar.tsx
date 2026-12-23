@@ -1,8 +1,8 @@
-// Armar el plato: cada ingrediente cae en su sitio, se quita tocándolo y al final baja la prensa.
+// Armar el plato: lo que lleva está escrito entre los dos panes del logo; se toca para quitarlo y al final los panes se cierran.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import { acabado, bajo, COMBO, EXTRAS, plata, valor, vende, type Linea, type Menu } from './datos';
-import { Boton, enCapas, Foto, Plato, Prensa, seArma, vibra } from './piezas';
+import { Boton, Foto, ingDe, Letras, Pan, vibra } from './piezas';
 
 export function Armar({ m, sede, plato, linea, cerrar, listo }: { m: Menu; sede: string; plato: PlatoWeb; linea?: Linea; cerrar: () => void; listo: (l: Linea) => void }) {
   const [sin, setSin] = useState<string[]>(linea?.sin ?? []);
@@ -11,8 +11,8 @@ export function Armar({ m, sede, plato, linea, cerrar, listo }: { m: Menu; sede:
   const [nota, setNota] = useState(linea?.nota ?? '');
   const [fase, setFase] = useState<'arma' | 'prensa' | 'sale'>('arma');
   const caja = useRef<HTMLDivElement>(null);
-  const dibujado = seArma(plato), dePrensa = plato.cat === 'prenzados';
-  const ing = enCapas(plato.ing ?? []);
+  const dePrensa = plato.cat === 'prenzados';
+  const ing = ingDe(plato);
   const extras = m.platos.filter((x) => (x.cat === EXTRAS || x.cat === 'bebidas') && x.id !== plato.id && vende(m, x, sede) && !acabado(m, x, sede));
   const total = valor(m, { k: '', id: plato.id, qty, sin, extras: ex }, sede);
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && cerrar(); addEventListener('keydown', f); caja.current?.focus({ preventScroll: true }); return () => removeEventListener('keydown', f); }, []);
@@ -23,25 +23,20 @@ export function Armar({ m, sede, plato, linea, cerrar, listo }: { m: Menu; sede:
     const l: Linea = { k: linea?.k ?? crypto.randomUUID(), id: plato.id, qty, sin, extras: ex, nota: nota.trim() || undefined };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return listo(l);
     caja.current?.querySelector('.arm-s')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    const t = dePrensa ? 780 : 0;
+    const t = dePrensa ? 620 : 0;
     if (dePrensa) { setFase('prensa'); setTimeout(() => vibra([30, 40, 60]), 260); } else setFase('sale');
     setTimeout(() => setFase('sale'), t); setTimeout(() => listo(l), t + 700);
   };
-  const adic = ex.filter((e) => e !== COMBO).map((e) => m.platos.find((x) => x.id === e)?.corto ?? '').filter((x) => /salsa/i.test(x));
   const combo = ex.includes(COMBO);
   return (
     <div class="velo" onClick={(e) => e.target === e.currentTarget && cerrar()}>
-      <div class={`arm ${fase} ${dibujado ? '' : 'solo'}`} role="dialog" aria-modal="true" aria-label={plato.nombre} ref={caja} tabIndex={-1}>
+      <div class={`arm ${fase} `} role="dialog" aria-modal="true" aria-label={plato.nombre} ref={caja} tabIndex={-1}>
         <button type="button" class="cierra" aria-label="Cerrar" onClick={cerrar}>×</button>
-        <div class="arm-s"><div class="arm-f">
-          {dibujado && <Plato p={plato} sin={sin} mas={adic} alTocar={quitar} prensa={dePrensa} />}
-          <div class="arm-r"><Foto id={plato.foto} pronto alt={plato.nombre} />{!dibujado && dePrensa && <Prensa />}</div>
-          <i class="humo" /><i class="humo b" />
-        </div>{combo && <div class="arm-c"><Foto id={COMBO} pronto /></div>}</div>
+        <div class="arm-s"><div class="arm-f"><div class="arm-r"><Foto id={plato.foto} pronto alt={plato.nombre} /></div>{dePrensa && <><Pan /><Pan aba /></>}<i class="humo" /><i class="humo b" /></div>
+          {combo && <div class="arm-c"><Foto id={COMBO} pronto /></div>}</div>
         <div class="arm-o">
           <h2>{plato.nombre}</h2><p class="pre">{plata(plato.precio[sede])}</p>
-          {ing.length > 0 ? <fieldset><legend>Ármalo a tu gusto</legend><p class="gris">Toca un ingrediente para quitarlo.</p>
-            <div class="chips">{ing.map((x) => <button type="button" key={x.n} aria-pressed={!sin.includes(x.n)} onClick={() => quitar(x.n)}>{x.n}</button>)}</div></fieldset>
+          {ing.length > 0 ? <fieldset class="arma-l"><legend>Ármalo a tu gusto</legend><p class="gris">Toca lo que no quieras y lo quitamos.</p><Letras l={ing} sin={sin} alTocar={quitar} cierra={fase !== 'arma'} /></fieldset>
             : <p class="aviso">Para saber qué lleva, o si tienes alergias, pregúntanos antes de pedir.</p>}
           {extras.length > 0 && <fieldset><legend>Acompáñalo</legend>{extras.map((x) => <button type="button" key={x.id} class="mas" aria-pressed={ex.includes(x.id)} onClick={() => poner(x.id)}><Foto id={x.foto} pronto /><span><b>{x.id === COMBO ? 'En combo' : x.corto}</b><small>{x.id === COMBO ? 'Papas y gaseosa' : 'Porción adicional'}</small></span><em>+{plata(x.precio[sede])}</em><i class="marca" /></button>)}</fieldset>}
           <label class="campo"><span>¿Algo más para la cocina?</span><input maxLength={80} placeholder="Ejemplo: partido a la mitad" value={nota} onInput={(e) => setNota(e.currentTarget.value)} /></label>

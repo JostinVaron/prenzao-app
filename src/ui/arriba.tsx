@@ -1,6 +1,6 @@
 // Franja de arriba: solo aparece cuando hay algo que atender ya. Empuja la pantalla, no la tapa.
 import { useEffect, useState } from 'react';
-import { valorRenglon } from '../nucleo/cuentas';
+import { saldo, valorRenglon } from '../nucleo/cuentas';
 import { anotar, PRACTICA, rolDe, useNegocio, useSede, useTabla, useYo } from '../nucleo/datos';
 import { celular, dinero, hace, hora, limpiar, plural } from '../nucleo/formato';
 import { useAhora, useEtiquetas, usePedidos } from '../nucleo/hooks';
@@ -9,6 +9,8 @@ import { abrirWhatsApp, avisarYa, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import { useSincro } from '../nucleo/sync/estado';
 import type { Pedido } from '../nucleo/tipos';
+import { asignar, useSueltos } from '../nucleo/cobros';
+import { deQuien } from './pedido';
 import { PUNTO } from '../nucleo/web';
 import { avisar, Boton, Campo, CampoPlata, Fichas, Fila, Grupo, Hoja, Motivo, Precio, Renglon } from './kit';
 
@@ -60,10 +62,15 @@ export function Arriba() {
   const sin = !PRACTICA && st.vinculado && st.conexion === 'sin' && ahora - (st.desde ?? ahora) > 8000;
   const o = porAceptar.find((x) => x.id === ver) ?? null;
   const p = porAceptar[0];
+  const pagos = useSueltos(), pg = pagos[0];
+  const [cual, setCual] = useState(false);
+  const todos = useTabla('orders').filter((x) => !x.deleted && x.status !== 'cancelado' && saldo(x) > 0 && ahora - x.createdAt < 12 * 3600_000).sort((a, b) => Number(pg?.dudas.includes(b.id)) - Number(pg?.dudas.includes(a.id)) || Number(saldo(b) === pg?.valor) - Number(saldo(a) === pg?.valor) || b.createdAt - a.createdAt);
   return (
     <>
       {p ? <button type="button" className="arriba" data-g="web" onClick={() => { toque.tap(); porAceptar.length > 1 ? setLista(true) : setVer(p.id); }}><b className="pr">{porAceptar.length > 1 ? porAceptar.length : et(p)}</b><span>{porAceptar.length > 1 ? 'pedidos de la página' : `${de(p)}, ${dinero(p.total)}`}<small>{p.para && p.para > ahora ? `Para cuando abran, a las ${hora(p.para)}` : hace(p.createdAt, ahora) === 'ahora' ? 'Acaba de llegar' : `Espera desde hace ${hace(p.createdAt, ahora)}`}</small></span><em>Ver</em></button>
         : sin ? <div className="arriba sin" role="status"><span>Sin internet. Sigue trabajando{st.pendientes > 1 ? `: ${st.pendientes} cambios salen al volver` : ''}.</span></div> : null}
+      {pg && <button type="button" className="arriba pago" onClick={() => { toque.tap(); setCual(true); }}><b className="pr">{dinero(pg.valor)}</b><span>Entró un pago<small>{pg.dudas.length > 1 ? 'Hay varios pedidos de ese valor' : 'Ningún pedido espera ese valor'}</small></span><i>¿De quién es?</i></button>}
+      <Hoja abierta={cual && !!pg} cerrar={() => setCual(false)} tono="naranja" titulo={pg ? `¿De quién son los ${dinero(pg.valor)}?` : ''} sub={pg ? `${pg.app}, ${hora(pg.at)}. ${pg.texto}` : ''}>{todos.slice(0, 30).map((x) => <Renglon key={x.id} num={et(x)} t={deQuien(x)} sub={x.items.map((i) => `${i.qty} ${i.name}`).join(', ')} v={dinero(saldo(x))} onClick={() => { setCual(false); void asignar(pg!, x.id); toque.success(); }} />)}<Renglon t="No es de un pedido" sub="Se quita este aviso" onClick={() => { setCual(false); void asignar(pg!); }} /></Hoja>
       <Hoja abierta={lista && porAceptar.length > 0} cerrar={() => setLista(false)} tono="naranja" titulo="Pedidos de la página">{porAceptar.map((x) => <Renglon key={x.id} num={et(x)} t={de(x)} sub={x.items.map((i) => `${i.qty} ${i.name}`).join(', ')} v={dinero(x.total)} onClick={() => setVer(x.id)} />)}</Hoja>
       {o && <Aceptar key={o.id} o={o} n={et(o)} cerrar={() => { setVer(null); if (porAceptar.length < 2) setLista(false); }} />}
     </>
@@ -85,7 +92,7 @@ function Aceptar({ o, n, cerrar }: { o: Pedido; n: string; cerrar: () => void })
       {dom && <p className="dir">{limpiar(o.customer?.address ?? '')}</p>}
       {o.items.map((r) => <Fila key={r.id} a={<><b>{r.qty}</b> {r.name}{r.extras?.map((e) => ` + ${e.name}`)}{r.note && <><br /><b>{limpiar(r.note)}</b></>}</>} b={dinero(valorRenglon(r))} />)}
       {o.note && <div className="ojo">{limpiar(o.note)}</div>}
-      <p className="apunte">{o.pagaCon?.metodo === 'efectivo' ? `Paga en efectivo${o.pagaCon.billete ? ` con ${dinero(o.pagaCon.billete)}` : ''}.` : o.pagaCon?.cuenta ? `Paga a la ${o.pagaCon.cuenta}. Mira en el banco que haya llegado antes de entregar.` : 'Paga por transferencia al recibir.'}</p>
+      <p className="apunte">{o.pagaCon?.metodo === 'efectivo' ? `Paga en efectivo${o.pagaCon.billete ? ` con ${dinero(o.pagaCon.billete)}` : ''}.` : o.pagaCon?.cuenta ? `Paga a la ${o.pagaCon.cuenta}. Queda pagado solo cuando llega el aviso del banco; si no lo tienes activado, míralo antes de entregar.` : 'Paga por transferencia al recibir.'}</p>
       {dom && <Campo t="Valor del domicilio" ayuda={o.domPend ? 'El cliente está esperando este valor.' : undefined}><CampoPlata v={fee} poner={setFee} /></Campo>}
       <Grupo t={dom ? '¿En cuánto le llega?' : '¿En cuánto está?'}><Fichas valor={String(min)} opciones={op.map((x) => ({ v: String(x), t: `${x} min` }))} poner={(v) => setMin(Number(v))} /></Grupo>
       <div className="acc3">{tel && <Boton tono="verde" onClick={() => abrirWhatsApp(tel, `Hola ${limpiar(o.customer?.name ?? '')}, te escribimos de Prenzao por tu pedido ${n}.`)}>Escribirle</Boton>}<Boton tono="suave" onClick={() => setNo(true)}>No podemos</Boton></div>

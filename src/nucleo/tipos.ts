@@ -125,6 +125,7 @@ export interface Pedido extends Sinc {
   domPend?: boolean; // falta decirle al cliente cuánto vale el domicilio
   prometido?: number; // minutos que se le dijeron al cliente
   log: Suceso[];
+  tomo?: { s: number; t: number }; // segundos y toques que costó tomarlo
   lastNudgeAt?: number; // solo de este equipo
 }
 
@@ -236,6 +237,7 @@ export interface Ajustes {
   onboarded: boolean;
   bloqueoMin: number; // minutos sin uso para pedir PIN; 0 = nunca
   liviano?: boolean; // sin animaciones, para equipos lentos
+  guardia?: boolean; // false = este equipo no timbra con la app cerrada
   vistas?: string[]; // lecciones terminadas
   huella?: Record<string, string>; // persona → con qué se reconoce en ESTE equipo
 }

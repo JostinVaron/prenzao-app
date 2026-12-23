@@ -12,6 +12,7 @@ import { alCompartir, leerPortapapeles, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import type { Canal, Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { Cobrar, type Cobrado } from '../ui/cobrar';
+import { Burbuja } from '../ui/burbuja';
 import { aBorrador, agregar, dejarEnEspera, domicilioDe, editarEnComanda, limpiarComanda, notasDe, ponerComanda, ponerRenglon, retomar, totalComanda, useComanda, useEspera, verComanda } from '../ui/comanda';
 import { Foto } from '../ui/foto';
 import { Hecho } from '../ui/hecho';
@@ -41,6 +42,9 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
   const ancho = useAncho();
   const ahora = useAhora();
   const neg = useNegocio();
+  const [bur, setBur] = useState<string | null>(null);
+  const [datos, setDatos] = useState<false | 'ver' | 'cobrar'>(false);
+  const falta = c.channel === 'domicilio' && c.address.trim().length < 5;
 
   const leer = (t: string) => {
     const l = leerWhatsApp(t, mem.products.todos(), sede.id);
@@ -108,8 +112,8 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
   switch (r.v) {
     case 'tomar': return (
       <Pantalla {...base} dir="" titulo={c.editando ? 'Cambiar' : 'Caja'} volver={puestos} volverT="Puestos" sangre ayuda="caja" extra={ancho || cerrada || mano.length || sueltos.length || espera.length ? Pendientes : undefined}
-        pie={!ancho && n > 0 ? <><div className="cuenta-pie"><span>{plural(n, 'producto', 'productos')}</span><Precio v={total} /></div><Boton g data-g="ver-cuenta" onClick={() => ir({ v: 'cuenta' })}>Ver cuenta</Boton></> : undefined}>
-        <div className="tomar"><CartaRapida menu={ancho ? undefined : ElMenu} />{ancho && <aside className="tm-cuenta" data-g="ver-cuenta">{LaCuenta}</aside>}</div>
+        pie={!ancho && n > 0 ? <div className="rapido">{sede.canales.length > 1 && <Canales ver={() => setDatos('ver')} />}<button type="button" className="ver-cta" data-g="ver-cuenta" onClick={() => ir({ v: 'cuenta' })}><Precio v={total} /><span>{plural(n, 'producto', 'productos')}, ver</span></button><Boton g data-g="cobrar" onClick={() => { setBur(null); falta ? setDatos('cobrar') : c.editando ? void guardarCambios() : cobrarONada(); }}>{c.editando ? 'Guardar' : 'Cobrar'}</Boton></div> : undefined}>
+        <div className="tomar"><div className="tm-zona"><CartaRapida menu={ancho ? undefined : ElMenu} elegido={setBur} />{bur && <Burbuja id={bur} seguir={setBur} cerrar={() => setBur(null)} />}</div>{datos && <Datos cerrar={() => setDatos(false)} seguir={() => { const s = datos; setDatos(false); if (s === 'cobrar') c.editando ? void guardarCambios() : cobrarONada(); }} />}{ancho && <aside className="tm-cuenta" data-g="ver-cuenta">{LaCuenta}</aside>}</div>
       </Pantalla>
     );
     case 'cuenta': return <Pantalla {...base} titulo={c.editando ? '¿Cómo queda?' : 'La cuenta'} volver={inicio} volverT="Carta" sangre ayuda="cuenta">{LaCuenta}</Pantalla>;
@@ -157,20 +161,22 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
 }
 type Base = { tono: Tono; dir: '' | 'ade' | 'atr'; nombre: string };
 
-const Plato = memo(function Plato({ p, q, precio, ag, primero }: { p: Producto; q: number; precio: number; ag: boolean; primero?: boolean }) {
+const Plato = memo(function Plato({ p, q, precio, ag, primero, elegido }: { elegido: (id: string | null) => void; p: Producto; q: number; precio: number; ag: boolean; primero?: boolean }) {
   return (
     <div className={`tm-p ${q ? 'lleva' : ''} ${ag ? 'agotado' : ''}`}>
-      <button type="button" disabled={ag} data-g={primero ? 'plato' : undefined} aria-label={`Agregar ${p.name}, ${dinero(precio)}`} onClick={() => { toque.tap(); agregar(p); }}>
+      <button type="button" disabled={ag} data-g={primero ? 'plato' : undefined} aria-label={`Agregar ${p.name}, ${dinero(precio)}`} onClick={() => { toque.tap(); elegido(poner(p)); }}>
         <span className="f"><Foto id={p.foto} mini /></span><span className="n">{p.short}</span>{!q && <span className="v">{ag ? 'Se acabó' : dinero(precio)}</span>}
       </button>
-      {q > 0 && <span className="q"><button type="button" aria-label={`Quitar un ${p.name}`} onClick={() => { toque.tap(); quitarUno(p.id); }}><Signo n="menos" t={20} /></button><b>{q}</b><button type="button" aria-label={`Agregar otro ${p.name}`} onClick={() => { toque.tap(); agregar(p); }}><Signo n="mas" t={20} /></button></span>}
+      {q > 0 && <span className="q"><button type="button" aria-label={`Quitar un ${p.name}`} onClick={() => { toque.tap(); quitarUno(p.id); }}><Signo n="menos" t={20} /></button><b>{q}</b><button type="button" aria-label={`Agregar otro ${p.name}`} onClick={() => { toque.tap(); elegido(poner(p)); }}><Signo n="mas" t={20} /></button></span>}
     </div>
   );
 });
+// las bebidas y las adiciones sueltas no tienen nada que preguntar
+const poner = (p: Producto) => { const id = agregar(p); return p.category === 'bebidas' || p.category === EXTRAS ? null : id; };
 const quitarUno = (id: string) => { const r = [...verComanda().items].reverse().find((x) => x.productId === id); if (r) ponerRenglon(r.id, { qty: r.qty - 1 }); };
 
 /** Toda la carta a la vista: categorías fijas, buscador y lo más pedido de primero. */
-function CartaRapida({ menu }: { menu?: React.ReactNode }) {
+function CartaRapida({ menu, elegido }: { menu?: React.ReactNode; elegido: (id: string | null) => void }) {
   const sede = useSede();
   const dia = useHoy();
   const c = useComanda();
@@ -189,7 +195,7 @@ function CartaRapida({ menu }: { menu?: React.ReactNode }) {
   }, [q, venden, top]);
   const cuenta = useMemo(() => { const m = new Map<string, number>(); c.items.forEach((r) => m.set(r.productId, (m.get(r.productId) ?? 0) + r.qty)); return m; }, [c.items]);
   const activa = cat || grupos[0]?.id;
-  const ver = (id: string) => { toque.tap(); setQ(''); setCat(id); requestAnimationFrame(() => { const t = lista.current, s = t?.querySelector<HTMLElement>(`[data-cat="${id}"]`); if (s) t!.scrollTop = s.offsetTop; }); };
+  const ver = (id: string) => { toque.tap(); elegido(null); setQ(''); setCat(id); requestAnimationFrame(() => { const t = lista.current, s = t?.querySelector<HTMLElement>(`[data-cat="${id}"]`); if (s) t!.scrollTop = s.offsetTop; }); };
   // al deslizar, la categoría marcada es la que se está viendo
   const alDeslizar = () => {
     const t = lista.current; if (!t || q) return;
@@ -204,14 +210,18 @@ function CartaRapida({ menu }: { menu?: React.ReactNode }) {
         <div className="buscar" data-g="buscar"><input type="search" enterKeyHint="search" autoComplete="off" placeholder="Buscar" aria-label="Buscar un plato o ingrediente" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />{q && <button type="button" aria-label="Borrar la búsqueda" onClick={() => setQ('')}><Signo n="x" t={20} /></button>}</div>{menu}
         <nav className="tm-cats" data-g="cats" aria-label="Categorías">{(q ? CATEGORIAS.map((k) => ({ id: k.id, corto: k.corto ?? k.nombre })) : grupos).map((g) => <button type="button" key={g.id} aria-pressed={!q && activa === g.id} onClick={() => ver(g.id)}>{g.corto}</button>)}</nav>
       </div>
-      <div className="tm-lista" ref={lista} onScroll={alDeslizar}>
-        {grupos.map((g, k) => (g.l.length > 0 || g.nombre) && <section key={g.id} data-cat={g.id}>{g.nombre && <h2>{g.nombre}</h2>}<div className="tm-g">{g.l.map((p, i) => <Plato key={p.id} p={p} q={cuenta.get(p.id) ?? 0} precio={precioEn(p, sede.id)} ag={agotadoEn(p, sede.id, dia)} primero={!k && !i} />)}</div></section>)}
+      <div className="tm-lista" ref={lista} onScroll={alDeslizar} onTouchMove={() => elegido(null)} onWheel={() => elegido(null)}>
+        {grupos.map((g, k) => (g.l.length > 0 || g.nombre) && <section key={g.id} data-cat={g.id}>{g.nombre && <h2>{g.nombre}</h2>}<div className="tm-g">{g.l.map((p, i) => <Plato key={p.id} p={p} elegido={elegido} q={cuenta.get(p.id) ?? 0} precio={precioEn(p, sede.id)} ag={agotadoEn(p, sede.id, dia)} primero={!k && !i} />)}</div></section>)}
       </div>
     </section>
   );
 }
 
 const DONDE: Record<Canal, string> = { aqui: 'Aquí', llevar: 'Llevar', domicilio: 'Domicilio' };
+function Canales({ ver }: { ver: () => void }) {
+  const c = useComanda(), sede = useSede();
+  return <div className="cta-canal" data-g="canal">{sede.canales.map((k) => <button type="button" key={k} aria-pressed={c.channel === k} onClick={() => { toque.tap(); ponerComanda({ channel: k }); if (k === 'domicilio' && !c.address) ver(); }}>{DONDE[k]}</button>)}</div>;
+}
 /** La cuenta: al lado en la tablet, en su propia pantalla en el celular. */
 function Cuenta({ cobrar, guardar, borrar, espera }: { cobrar: () => void; guardar: () => void; borrar: () => void; espera: () => void }) {
   const c = useComanda();
@@ -224,7 +234,7 @@ function Cuenta({ cobrar, guardar, borrar, espera }: { cobrar: () => void; guard
   const sigue = () => (falta ? setDatos('cobrar') : c.editando ? guardar() : cobrar());
   return (
     <div className="cta">
-      {sede.canales.length > 1 && <div className="cta-canal" data-g="canal">{sede.canales.map((k) => <button type="button" key={k} aria-pressed={c.channel === k} onClick={() => { toque.tap(); ponerComanda({ channel: k }); if (k === 'domicilio' && !c.address) setDatos('ver'); }}>{DONDE[k]}</button>)}</div>}
+      {sede.canales.length > 1 && <Canales ver={() => setDatos('ver')} />}
       <div className="cta-l">
         {!!c.faltan?.length && <div className="ojo">También pidió algo que hoy no se vende: {c.faltan.join(', ')}. Avísale.</div>}
         {!!c.dudas?.length && c.items.some((x) => c.dudas!.includes(x.id)) && <div className="ojo">Compara con el mensaje lo marcado.</div>}

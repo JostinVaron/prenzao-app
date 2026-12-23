@@ -6,7 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 import BASE from '../web/base.json';
 import type { EstadoWeb, MenuWeb, PedidoNuevo, Seguimiento } from './tipos';
 
-interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; ACTIVACION: string; SIN_LIMITE?: string }
+interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; WOMPI_PUB?: string; WOMPI_INT?: string; WOMPI_EVT?: string; ACTIVACION: string; SIN_LIMITE?: string }
 const enc = new TextEncoder();
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' };
@@ -95,6 +95,7 @@ export class Sala extends DurableObject<Env> {
     }
     // Camino de respaldo por HTTP, para redes que no dejan pasar conexiones en vivo
     if (!(await this.autorizado((req.headers.get('authorization') ?? '').replace('Bearer ', '')))) return mal('Sin permiso', 401);
+    if (u.searchParams.has('timbre')) return json({ l: this.porAceptar() });
     const b = (await req.json()) as { desde: number; epoca?: string; poner?: Poner[]; menu?: MenuWeb; sede?: string };
     const r = (b.poner ?? []).slice(0, 100).map((p) => this.poner(p));
     if (b.menu) this.ponerMenu(b.menu);
@@ -127,7 +128,7 @@ export class Sala extends DurableObject<Env> {
   webSocketError() { /* el equipo vuelve a conectarse solo */ }
 
   private poner(m: Poner, de?: WebSocket) {
-    if (typeof m.d !== 'string' || typeof m.c !== 'string' || m.d.length > 80 || m.d.startsWith('w/')) return { k: 'mal', n: m.n, d: m.d };
+    if (typeof m.d !== 'string' || typeof m.c !== 'string' || m.d.length > 80 || /^[wg]\//.test(m.d)) return { k: 'mal', n: m.n, d: m.d };
     const cur = this.sql.exec('SELECT seq,c FROM reg WHERE d=?', m.d).toArray()[0];
     if (cur && cur.c === m.c) return { k: 'ok', n: m.n, d: m.d, seq: cur.seq }; // reintento de algo que ya había llegado
     if (cur && cur.seq !== m.base) return { k: 'no', n: m.n, d: m.d, seq: cur.seq, c: cur.c };
@@ -164,6 +165,21 @@ export class Sala extends DurableObject<Env> {
     for (const n of x.num) if (!this.leer(n.k)) this.anotar(n.k, n.v);
   }
   soltar() { this.sql.exec('DELETE FROM web'); this.sql.exec("DELETE FROM reg WHERE d LIKE 'w/%'"); for (const w of this.ctx.getWebSockets()) try { w.close(4001, 'otra sala'); } catch { /* ya cerrada */ } }
+  /** Para el timbre del equipo con la app cerrada: solo lo que ya hay que atender. */
+  private porAceptar() {
+    const ya = Date.now(), n = (id: string) => this.menu?.sedes.find((s) => s.id === id)?.nombre ?? '', C: Record<string, string> = { aqui: 'para comer aquí', llevar: 'para llevar', domicilio: 'domicilio' };
+    return (this.sql.exec('SELECT v FROM web WHERE at>? ORDER BY at', ya - 86400_000).toArray().map((x) => JSON.parse(x.v as string)) as Seguimiento[]).filter((s) => s.estado === 'nuevo' && (!s.para || s.para - ya < 600_000)).map((s) => ({ t: `${n(s.sede)}, ${C[s.canal] ?? ''}, $${s.total.toLocaleString('es-CO')}` }));
+  }
+  /** Un pago aprobado por la pasarela: queda en el pedido y llega a todos los equipos. Repetirlo no cobra dos veces. */
+  cobro(id: string, tx: string, valor: number, metodo: string) {
+    const s = this.ver(id);
+    if (!s) return false;
+    if (!this.sql.exec('SELECT d FROM reg WHERE d=?', `g/${id}/${tx}`).toArray().length) this.escribir(`g/${id}/${tx}`, JSON.stringify({ id, tx, valor, metodo, at: Date.now() }));
+    const n = JSON.stringify({ ...s, pagado: valor >= s.total, enLinea: (s.enLinea ?? 0) + (s.txs?.includes(tx) ? 0 : valor), txs: [...new Set([...(s.txs ?? []), tx])] });
+    this.sql.exec('UPDATE web SET v=? WHERE id=?', n, id);
+    for (const w of this.ctx.getWebSockets(`c:${id}`)) try { w.send(n); } catch { /* se fue */ }
+    return true;
+  }
   private frenar(ip: string, n: number, ms: number) {
     if (this.env.SIN_LIMITE === '1') return false;
     const ya = Date.now(), l = (this.golpes.get(ip) ?? []).filter((t) => ya - t < ms);
@@ -191,7 +207,7 @@ export class Sala extends DurableObject<Env> {
     if (!s.canales.includes(p.canal)) return { error: 'Esa forma de entrega no está disponible' };
     if (p.canal !== 'aqui' && !/^3\d{9}$/.test(celular)) return { error: 'Revisa tu celular: son 10 números' };
     if (p.canal === 'domicilio' && direccion.length < 8) return { error: 'Falta la dirección completa' };
-    if (!['efectivo', 'transferencia', 'llave'].includes(p.pago) || (p.pago === 'llave' && !s.llave)) return { error: 'Elige cómo pagas' };
+    if (!['efectivo', 'transferencia', 'llave', 'pasarela'].includes(p.pago) || (p.pago === 'llave' && !s.llave) || (p.pago === 'pasarela' && !this.env.WOMPI_PUB)) return { error: 'Elige cómo pagas' };
     if (!Array.isArray(p.items) || !p.items.length || p.items.length > 30) return { error: 'Tu pedido está vacío' };
     const dia = diaDe(m.corte, para);
     const items: any[] = [];
@@ -231,7 +247,7 @@ export class Sala extends DurableObject<Env> {
   private publicarEstado(p: NonNullable<Poner['pub']>) {
     const s = this.ver(p.id);
     if (!s) return;
-    const n = JSON.stringify({ ...s, estado: p.estado, domicilio: p.domicilio, total: p.total, min: p.min, pagado: p.pagado, motivo: p.motivo?.slice(0, 80) });
+    const n = JSON.stringify({ ...s, estado: p.estado, domicilio: p.domicilio, total: p.total, min: p.min, pagado: p.pagado || (s.enLinea ?? 0) >= p.total, motivo: p.motivo?.slice(0, 80) });
     this.sql.exec('UPDATE web SET v=? WHERE id=?', n, p.id);
     for (const w of this.ctx.getWebSockets(`c:${p.id}`)) try { w.send(n); } catch { /* se fue */ }
   }
@@ -271,6 +287,14 @@ async function salaPublica(env: Env): Promise<DurableObjectStub<Sala>> {
   }
   return env.SALA.getByName(abierta.sala);
 }
+/** Wompi: PSE, Nequi, Bancolombia y tarjetas. Se enciende solo cuando existen sus tres llaves en el servidor. */
+const wompi = (env: Env) => (env.WOMPI_PUB && env.WOMPI_INT && env.WOMPI_EVT ? { pub: env.WOMPI_PUB, api: env.WOMPI_PUB.startsWith('pub_test_') ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1' } : null);
+interface Tx { id: string; status: string; reference: string; amount_in_cents: number; currency: string; payment_method_type?: string }
+async function anotarTx(env: Env, t: Tx) {
+  const id = String(t.reference ?? '').split('.')[0];
+  if (t.status !== 'APPROVED' || t.currency !== 'COP' || !/^[A-Za-z0-9-]{16,40}$/.test(id)) return false;
+  return (await salaPublica(env)).cobro(id, String(t.id).slice(0, 60), Math.round(t.amount_in_cents / 100), { PSE: 'PSE', NEQUI: 'Nequi', CARD: 'Tarjeta' }[t.payment_method_type ?? ''] ?? 'Pago en línea');
+}
 const SALA = /^\/api\/sala\/([a-f0-9]{32})$/;
 
 export default {
@@ -302,12 +326,37 @@ export default {
         return r ? json({ radicado: r.radicado, at: r.at }, 201) : mal('Ya recibimos varias. Intenta más tarde', 429);
       }
       const s = await salaPublica(env);
-      if (u.pathname === '/api/menu') { const v = await s.verMenu(); return v ? json(v) : mal('Aún no recibimos pedidos por aquí', 503); }
+      if (u.pathname === '/api/menu') { const v = await s.verMenu(); return v ? json({ ...v, pasarela: !!wompi(env) }) : mal('Aún no recibimos pedidos por aquí', 503); }
       if (u.pathname === '/api/pedido' && req.method === 'POST') {
         const t = await req.text();
         if (t.length > 20_000) return mal('Pedido demasiado grande', 413);
         const r = await s.pedir(JSON.parse(t), req.headers.get('cf-connecting-ip') ?? 'x');
         return 'error' in r ? mal(r.error, r.status) : json(r, 201);
+      }
+      const pg = u.pathname.match(/^\/api\/pago\/([A-Za-z0-9-]{16,40})$/), W = wompi(env);
+      if (pg) {
+        const v = await s.ver(pg[1]), vuelta = `${u.origin}/seguir/${pg[1]}`;
+        if (!v) return mal('Ese pedido no existe', 404);
+        if (!W) return mal('El pago en línea aún no está activo', 503);
+        const tx = u.searchParams.get('tx');
+        if (tx) { // el cliente volvió de pagar: se le pregunta a Wompi, no al navegador
+          if (/^[\w-]{6,60}$/.test(tx)) { const r = await fetch(`${W.api}/transactions/${tx}`); if (r.ok) { const t = ((await r.json()) as { data: Tx }).data; if (t.reference?.split('.')[0] === pg[1]) await anotarTx(env, t); } }
+          return json(await s.ver(pg[1]));
+        }
+        if (v.pagado || ['nuevo', 'cancelado'].includes(v.estado) || v.domicilio === null) return Response.redirect(vuelta, 302);
+        const ref = `${pg[1]}.${Date.now().toString(36)}`, cent = String(v.total * 100), d = new URL('https://checkout.wompi.co/p/');
+        for (const [k, x] of [['public-key', W.pub], ['currency', 'COP'], ['amount-in-cents', cent], ['reference', ref], ['signature:integrity', await sha(`${ref}${cent}COP${env.WOMPI_INT}`)], ['redirect-url', vuelta]]) d.searchParams.set(k, x);
+        return Response.redirect(d.toString(), 302);
+      }
+      if (u.pathname === '/api/wompi' && req.method === 'POST') {
+        if (!W) return mal('Inactivo', 503);
+        const e = JSON.parse((await req.text()).slice(0, 60_000)) as { event: string; data: Record<string, any>; timestamp: number; signature: { properties: string[]; checksum: string } };
+        const hoja = (r: string) => r.split('.').reduce((o: any, k) => o?.[k], e.data);
+        const suma = await sha(`${(e.signature?.properties ?? []).map(hoja).join('')}${e.timestamp}${env.WOMPI_EVT}`);
+        // la referencia no siempre viene firmada: por eso se confirma la transacción directo con Wompi
+        if (!e.signature?.properties?.length || suma !== String(e.signature.checksum).toLowerCase()) return mal('Firma inválida', 401);
+        if (e.event === 'transaction.updated' && e.data.transaction) await anotarTx(env, e.data.transaction as Tx);
+        return json({ ok: true });
       }
       const q = u.pathname.match(/^\/api\/pedido\/([A-Za-z0-9-]{16,40})$/);
       if (q) {

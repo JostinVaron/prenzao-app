@@ -18,7 +18,9 @@ export interface Comanda {
   editando?: string;
   dudas?: string[]; // renglones que el lector de WhatsApp no vio claros
   faltan?: string[]; // lo que pidió y hoy no se vende
+  desde?: number; toques?: number; // cuánto se demora de verdad tomar un pedido
 }
+addEventListener('pointerdown', () => { if (c?.desde) c.toques = (c.toques ?? 1) + 1; }, true);
 const vacia = (channel: Canal = 'aqui'): Comanda => ({ channel, items: [], name: '', phone: '', address: '', urgent: false, fee: null, descuento: 0, note: '' });
 const LLAVE = PRACTICA ? 'pz.comanda.practica' : 'pz.comanda';
 let c: Comanda = (() => {
@@ -36,21 +38,32 @@ export function ponerComanda(x: Partial<Comanda>) {
 }
 export const useComanda = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => c);
 export const verComanda = () => c;
-export const limpiarComanda = () => ponerComanda({ ...vacia(c.channel === 'domicilio' ? 'aqui' : c.channel), pagaCon: undefined, source: undefined, editando: undefined, dudas: undefined, faltan: undefined });
+export const limpiarComanda = () => ponerComanda({ ...vacia(c.channel === 'domicilio' ? 'aqui' : c.channel), pagaCon: undefined, source: undefined, editando: undefined, dudas: undefined, faltan: undefined, desde: undefined, toques: undefined });
 
 export const domicilioDe = (x: Comanda) => (x.channel === 'domicilio' ? x.fee ?? verSede().domicilio : 0);
 export const totalComanda = (x: Comanda) => totalDe(x.items, domicilioDe(x), x.descuento);
 export const cuantos = (x: Comanda, id: string) => x.items.reduce((a, r) => a + (r.productId === id ? r.qty : 0), 0);
 
-export function agregar(p: Producto) {
+export function agregar(p: Producto): string {
+  const id = cortoId(), nuevo = !c.items.length && !c.editando ? { desde: Date.now(), toques: 1 } : {};
   const i = c.items.findIndex((r) => r.productId === p.id && !r.note && !r.extras?.length);
-  ponerComanda({ items: i >= 0 ? c.items.map((r, k) => (k === i ? { ...r, qty: r.qty + 1 } : r)) : [...c.items, { id: cortoId(), productId: p.id, name: p.name, price: precioEn(p, verSede().id), qty: 1 }] });
+  ponerComanda({ items: i >= 0 ? c.items.map((r, k) => (k === i ? { ...r, qty: r.qty + 1 } : r)) : [...c.items, { id, productId: p.id, name: p.name, price: precioEn(p, verSede().id), qty: 1 }], ...nuevo });
+  return i >= 0 ? c.items[i].id : id;
+}
+/** Cambiarle algo a un renglón. «Dos, uno sin lechuga»: si hay varios iguales solo cambia uno, y devuelve cuál quedó. */
+export function modificar(id: string, x: Pick<Renglon, 'note' | 'extras'>, todos: boolean): string {
+  const r = c.items.find((y) => y.id === id);
+  if (!r) return id;
+  if (r.qty < 2 || todos) { ponerRenglon(id, x); return id; }
+  const n = cortoId();
+  ponerComanda({ items: c.items.flatMap((y) => (y.id === id ? [{ ...y, qty: y.qty - 1 }, { ...y, ...x, id: n, qty: 1 }] : [y])) });
+  return n;
 }
 export const ponerRenglon = (id: string, x: Partial<Renglon>) =>
   ponerComanda({ items: x.qty === 0 ? c.items.filter((r) => r.id !== id) : c.items.map((r) => (r.id === id ? { ...r, ...x } : r)) });
 
 export const aBorrador = (x: Comanda): Borrador => ({
-  channel: x.channel, items: x.items, deliveryFee: domicilioDe(x), descuento: x.descuento, note: x.note, pagaCon: x.pagaCon, source: x.source,
+  channel: x.channel, items: x.items, deliveryFee: domicilioDe(x), descuento: x.descuento, note: x.note, tomo: x.desde && !x.editando ? { s: Math.round((Date.now() - x.desde) / 1000), t: x.toques ?? 0 } : undefined, pagaCon: x.pagaCon, source: x.source,
   customer: { name: x.name, phone: x.phone, address: x.channel === 'domicilio' ? x.address : '', urgent: x.urgent },
 });
 export function editarEnComanda(o: Pedido) {

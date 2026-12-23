@@ -17,7 +17,8 @@ import { DondeEsta, Inicio } from './pantallas/Inicio';
 import { Caja } from './puestos/Caja';
 import { Cocina } from './puestos/Cocina';
 import { Domicilios } from './puestos/Domicilios';
-import { alLogo, Avisos, Capa, Capas, Enlace, Hoja, irAtras, Renglon, type Tono } from './ui/kit';
+import { motor, useSincro } from './nucleo/sync/estado';
+import { avisar, alLogo, Avisos, Capa, Capas, Enlace, Hoja, irAtras, Renglon, type Tono } from './ui/kit';
 import { BotonAyuda } from './ayuda/BotonAyuda';
 import { EmpezarTurno, TerminarTurno } from './pantallas/Turno';
 import { enHoras, minutosDe, useMiJornada } from './nucleo/jornada';
@@ -25,7 +26,9 @@ import { useAhora, usePedidos } from './nucleo/hooks';
 import { turnoAbierto } from './nucleo/pedidos';
 import { diaDe, hora } from './nucleo/formato';
 import { Arriba, Esperan } from './ui/arriba';
-import { Foto } from './ui/foto';
+import { ArteCaja, ArteCocina, ArteDomicilios, ArteNegocio } from './ui/arte';
+import { alConfirmar, enAndroid, montarGuardia, vigilarPagos } from './nucleo/cobros';
+import { Lista, useFaltan } from './pantallas/Lista';
 import { Conectar } from './ui/conectar';
 import { Vigia } from './ui/vigia';
 
@@ -42,6 +45,11 @@ export default function App() {
   useEffect(() => { document.documentElement.classList.toggle('liviano', !!a.liviano); }, [a.liviano]);
   useEffect(() => ajustarSonido(a.soundOn, a.fuerte), [a.soundOn, a.fuerte]);
   useEffect(() => { addEventListener('pointerdown', despertarAudio); if (isNative) void prepararAvisos(); return () => removeEventListener('pointerdown', despertarAudio); }, []);
+  const hs = useNegocio().sedes.map((s) => `${s.web}${s.abre}${s.cierra}`).join();
+  const vinc = useSincro().vinculado;
+  useEffect(() => { alConfirmar((t) => avisar(t)); return vigilarPagos(); }, []);
+  // con la app cerrada, este teléfono sigue pendiente de prenzao.com
+  useEffect(() => { if (enAndroid && a.onboarded) void motor().then((m) => { const t = m.timbre(); return montarGuardia(!!t && a.guardia !== false, t?.url, t?.clave); }); }, [vinc, a.onboarded, a.guardia, hs]);
   return <>{!a.onboarded ? <Inicio /> : !a.sede ? <DondeEsta /> : !dentro || !a.personId ? <div className="todo"><Esperan /><div className="cuerpo"><Entrar /></div></div> : <Jornada />}<Autorizaciones /><Avisos />{PRACTICA && <Suspense><Guia /></Suspense>}</>;
 }
 
@@ -120,6 +128,9 @@ function Puestos({ mios, entrar, otro, empezar: aEmpezar, aCaja }: { mios: Puest
   const turno = turnoAbierto(useTabla('turnos'), sede.id);
   const [terminar, setTerminar] = useState(false);
   const [donde, setDonde] = useState(false);
+  const [revisa, setRevisa] = useState(false);
+  const falta = useFaltan();
+  const hoyOs = useTabla('orders').filter((o) => o.dayKey === diaDe(ahora, n.dayCutoffHour) && !o.deleted && o.status !== 'cancelado' && o.status !== 'nuevo');
   const [aprender, setAprender] = useState(false);
   const mias = (Object.keys(LECCIONES) as Leccion[]).filter((k) => mios.includes(LEC[k]));
   const { cocina, listos, camino, porCobrar } = usePedidos();
@@ -136,25 +147,27 @@ function Puestos({ mios, entrar, otro, empezar: aEmpezar, aCaja }: { mios: Puest
     : cajero && mano ? { t: `${mano} ${mano === 1 ? 'pedido listo' : 'pedidos listos'} por entregar`, b: 'Entregar', fn: (e) => entrar('caja', e) }
     : mios.includes('domicilios') && dom ? { t: `${dom} ${dom === 1 ? 'domicilio listo' : 'domicilios listos'} para llevar`, b: 'Llevar', fn: (e) => entrar('domicilios', e) }
     : mios.includes('cocina') && cocina.length ? { t: `${cocina.length} ${cocina.length === 1 ? 'pedido' : 'pedidos'} en cocina`, b: 'Ver', fn: (e) => entrar('cocina', e) } : null;
-  const vendido = useTabla('orders').filter((o) => o.dayKey === diaDe(ahora, n.dayCutoffHour) && !o.deleted && o.status !== 'cancelado' && o.status !== 'nuevo').reduce((a, o) => a + o.total, 0);
-  const T: { p: Puesto; foto: string; nom: string; que: string; hay?: boolean }[] = [
-    { p: 'caja', foto: 'prenzado-de-la-casa', nom: 'Caja', que: mano ? `${mano} por entregar` : cobrar ? `${cobrar} por cobrar` : 'Tomar pedidos', hay: !!(mano || cobrar) },
-    { p: 'cocina', foto: 'hamburguesa-especial', nom: 'Cocina', que: cocina.length ? `${cocina.length} por hacer` : 'Nada pendiente', hay: !!cocina.length },
-    { p: 'domicilios', foto: 'combo-papas-y-gaseosa', nom: 'Domicilios', que: dom ? `${dom} por llevar` : camino.length ? `${camino.length} en camino` : 'Nada por llevar', hay: !!(dom || camino.length) },
-    { p: 'negocio', foto: 'salchipapa-de-la-casa', nom: 'Negocio', que: vendido ? `Hoy ${dinero(vendido)}` : 'Ventas, carta y equipo', hay: !!vendido },
+  const vendido = hoyOs.reduce((a, o) => a + o.total, 0);
+  const T: { p: Puesto; arte: React.ReactNode; nom: string; que: string; hay?: boolean }[] = [
+    { p: 'caja', arte: <ArteCaja o={hoyOs.filter((o) => o.sede === sede.id).sort((x, y) => y.createdAt - x.createdAt)[0]} />, nom: 'Caja', que: mano ? `${mano} por entregar` : cobrar ? `${cobrar} por cobrar` : 'Tomar pedidos', hay: !!(mano || cobrar) },
+    { p: 'cocina', arte: <ArteCocina n={cocina.length} />, nom: 'Cocina', que: cocina.length ? `${cocina.length} por hacer` : 'Al día', hay: !!cocina.length },
+    { p: 'domicilios', arte: <ArteDomicilios n={dom + camino.length} />, nom: 'Domicilios', que: dom ? `${dom} por llevar` : camino.length ? `${camino.length} en camino` : 'Sin pedidos', hay: !!(dom || camino.length) },
+    { p: 'negocio', arte: <ArteNegocio os={hoyOs} />, nom: 'Negocio', que: vendido ? `Hoy ${dinero(vendido)}` : 'Ventas y equipo', hay: !!vendido },
   ];
   return (
     <div className="puestos">
       <header><Logo alto={56} />
         <div className="soy"><button type="button" onClick={() => setDonde(true)}>{sede.nombre}</button><button type="button" onClick={otro}><b>{primerNombre(yo?.name)}</b></button></div><BotonAyuda tema="puestos" /></header>
-      <h1>¿Dónde vas a trabajar?</h1>
+      <h1>¿Dónde trabajas hoy?</h1>
       {mios.includes('negocio') && <Conectar />}
+      {mios.includes('negocio') && !PRACTICA && falta > 0 && <button type="button" className="sigue rev" onClick={() => setRevisa(true)}><span>Antes de abrir<small>{falta === 1 ? 'Falta 1 cosa' : `Faltan ${falta} cosas`} por dejar lista</small></span><b className="pr">{falta}</b></button>}
       {(sinDisco && !PRACTICA) && <div className="ojo" style={{ margin: 0 }}>Este navegador no guarda datos. Instala la app.</div>}
       {sigue && <div className="sigue"><span><small>Ahora</small>{sigue.t}</span><button type="button" className="btn b-espresso" onClick={sigue.fn}><span>{sigue.b}</span></button></div>}
-      <Capas>{T.filter((t) => mios.includes(t.p)).map((t) => <Capa key={t.p} tono={TONO[t.p]} nom={t.nom} que={t.que} hay={t.hay} foto={<Foto id={t.foto} pronto />} onClick={(e) => entrar(t.p, e)} />)}</Capas>
+      <Capas>{T.filter((t) => mios.includes(t.p)).map((t) => <Capa key={t.p} tono={TONO[t.p]} nom={t.nom} que={t.que} hay={t.hay} foto={t.arte} onClick={(e) => entrar(t.p, e)} />)}</Capas>
       <div className="pie-p">{j && !PRACTICA && <Enlace onClick={() => setTerminar(true)}>Terminar turno <small>{enHoras(minutosDe(j, ahora))}, desde las {hora(j.inicio)}</small></Enlace>}<Enlace onClick={() => setAprender(true)}>Aprender a usarla</Enlace><Enlace onClick={(e) => entrar('turnos', e)}>Pantalla del cliente</Enlace>{PRACTICA && <span className="practica">Práctica</span>}</div>
       <TerminarTurno abierta={terminar} cerrar={() => setTerminar(false)} aCaja={() => aCaja(true)} />
       <Hoja abierta={aprender} cerrar={() => setAprender(false)} titulo="Aprender a usarla" sub="Con pedidos inventados. La app te señala qué tocar y no puedes dañar nada.">{mias.map((k) => <Renglon key={k} t={LECCIONES[k].nombre} sub={hechas().includes(k) ? 'Ya la hiciste. Puedes repetirla' : LECCIONES[k].que} onClick={() => empezar(k)} />)}</Hoja>
+      <Lista abierta={revisa} cerrar={() => setRevisa(false)} negocio={(e) => { setRevisa(false); entrar('negocio', e); }} />
       <Hoja abierta={donde} cerrar={() => setDonde(false)} titulo="¿En qué sede estás?" sub="Los pedidos y la caja de cada sede van aparte.">{n.sedes.map((s) => <Renglon key={s.id} t={s.nombre} sub={s.id === sede.id ? 'Aquí está este equipo' : undefined} onClick={() => { void ajustar({ sede: s.id }); setDonde(false); }} />)}</Hoja>
     </div>
   );

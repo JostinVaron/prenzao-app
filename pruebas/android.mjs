@@ -36,6 +36,10 @@ try {
   const v = (await js(`${A}.estado()`)).vistos; ok(v.length === 1 && /1\.000/.test(v[0].texto), `aprende cuál es el banco: ${JSON.stringify(v)}`);
   await js(`${A}.fijar({pkg:'com.android.shell',on:true}).then(()=>1)`); sh(`shell "cmd notification post -t Banco dos 'Recibiste \\$24.500 de LAURA GOMEZ'"`); sh(`shell "cmd notification post -t Banco tres 'Tu clave cambio'"`); await duerme(3);
   const c = (await js(`${A}.tomar()`)).l; ok(c.length === 1 && /24\.500/.test(c[0].texto), `lee el pago y no lo demás: ${JSON.stringify(c)}`);
+  // y ahora entero: un pedido por cobrar en la app, el banco avisa y el pedido queda pagado sin tocar nada
+  await js(`(async()=>{await pz.guardarNegocio({});await pz.ajustar({onboarded:true,sede:'tunal'});await pz.crearPedido({channel:'llevar',items:[{id:'a',productId:'x',name:'Prueba',price:31300,qty:1}],deliveryFee:0,customer:{name:'Laura'},pagaCon:{metodo:'transferencia',cuenta:'Llave Bre-B'}});return 1})()`);
+  sh('shell input keyevent KEYCODE_HOME'); await duerme(2); sh(`shell "cmd notification post -t Banco cuatro 'Recibiste \\$31.300 de LAURA GOMEZ'"`); await duerme(3); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(25);
+  const o = await js(`pz.mem.orders.todos().map((o)=>[o.total,o.payStatus,o.payments.map((p)=>p.cuenta)])`); ok(o[0]?.[1] === 'pagado', `el pedido se marcó pagado solo: ${JSON.stringify(o)}`); sh('exec-out screencap -p > /tmp/pagado.png');
   await js(`${A}.soltar({ids:['${c[0]?.id}']}).then(()=>1)`); ok((await js(`${A}.tomar()`)).l.length === 0, 'lo suelta cuando ya se usó');
 } catch (e) { ok(false, String(e)); }
 const err = sh('logcat -d').split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: |ForegroundService.*Exception/.test(l)); ok(!err.length, `sin cierres inesperados ${err.slice(0, 12).join('\n')}`);

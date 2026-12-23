@@ -189,6 +189,8 @@ class Motor {
     if (this.tVolver) clearTimeout(this.tVolver);
     this.tVolver = setTimeout(() => { this.tVolver = null; this.conectar(); }, ms);
   }
+  /** Por dónde pregunta el servicio que timbra con la app cerrada. */
+  timbre() { return this.llaves && { url: `${this.servidor()}/api/sala/${this.llaves.sala}?timbre`, clave: this.llaves.clave }; }
   /** Cada 2 s: confirmaciones que no llegaron, cambio de sede, y el camino de respaldo si lo directo no pasa. */
   private vigilar() {
     if (this.abierto) {
@@ -227,8 +229,10 @@ class Motor {
   private async aplicar(filas: Fila[]) {
     if (!filas.length || !this.llaves) return;
     const por = new Map<NombreTabla, Sinc[]>();
+    const cobros: { id: string; tx: string; valor: number; metodo: string; at: number }[] = [];
     await Promise.all(filas.map(async ([d, seq, c]) => {
       this.seqs.set(d, seq);
+      if (d.startsWith('g/')) { try { cobros.push(JSON.parse(c)); } catch { /* dañado */ } return; }
       try {
         const p: Paquete = d.startsWith('w/') ? { t: 'orders', r: pedidoDeWeb(JSON.parse(c) as CrudoWeb) as never } : await open<Paquete>(this.llaves!, c);
         if (!TABLAS.includes(p.t) || !p.r?.id) return;
@@ -237,6 +241,7 @@ class Motor {
       } catch { /* dañado o de otra llave */ }
     }));
     for (const [t, l] of por) await recibirLote(t, l);
+    if (cobros.length) void import('../pedidos').then(({ pagar }) => cobros.forEach((g) => void pagar(`web-${g.id}`, [{ id: `pas-${g.tx}`, metodo: 'transferencia', cuenta: g.metodo, monto: g.valor, at: g.at }])));
     this.cfg.seq = Math.max(this.cfg.seq ?? 0, filas[filas.length - 1][1]);
     this.tCfg ??= setTimeout(() => { this.tCfg = null; void this.guardarCfg(); }, 400);
     this.recibidos += filas.length;

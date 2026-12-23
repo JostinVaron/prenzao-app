@@ -6,7 +6,7 @@ import { mem, verNegocio } from './datos';
 import { SEMILLA } from './carta';
 import type { Canal, Pedido, Renglon } from './tipos';
 
-export interface CrudoWeb { id: string; sede: string; numero: number; dia: string; at: number; para?: number; canal: Canal; punto?: number; items: Renglon[]; subtotal: number; domicilio: number | null; nombre: string; celular?: string; direccion?: string; nota?: string; pago: 'efectivo' | 'transferencia' | 'llave'; billete?: number }
+export interface CrudoWeb { id: string; sede: string; numero: number; dia: string; at: number; para?: number; canal: Canal; punto?: number; items: Renglon[]; subtotal: number; domicilio: number | null; nombre: string; celular?: string; direccion?: string; nota?: string; pago: 'efectivo' | 'transferencia' | 'llave' | 'pasarela'; billete?: number }
 const WEB = 'web-';
 export const PUNTO: Record<number, string> = { 1: 'Mesa 1', 2: 'Mesa 2', 3: 'Mesa 3', 4: 'Caja', 5: 'Barra 1', 6: 'Barra 2' };
 
@@ -17,7 +17,7 @@ export function pedidoDeWeb(w: CrudoWeb): Pedido {
     id: WEB + w.id, sede: w.sede, number: w.numero, dayKey: w.dia, createdAt: w.at, updatedAt: w.at, _hlc: h, _c: h, channel: w.canal, items: w.items,
     subtotal: w.subtotal, deliveryFee: w.domicilio ?? 0, domPend: w.domicilio === null || undefined, total: w.subtotal + (w.domicilio ?? 0), punto: w.punto, para: w.para,
     customer: { name: w.nombre, phone: w.celular, address: w.direccion }, note: w.nota, status: 'nuevo', statusAt: w.at, payments: [], payStatus: 'pendiente',
-    pagaCon: w.pago === 'efectivo' ? { metodo: 'efectivo', billete: w.billete } : { metodo: 'transferencia', cuenta: w.pago === 'llave' ? 'Llave Bre-B' : undefined },
+    pagaCon: w.pago === 'efectivo' ? { metodo: 'efectivo', billete: w.billete } : { metodo: 'transferencia', cuenta: w.pago === 'llave' ? 'Llave Bre-B' : w.pago === 'pasarela' ? 'En línea' : undefined },
     source: 'web', log: [{ status: 'nuevo', at: w.at, detail: 'Pidió en la página' }],
   };
 }

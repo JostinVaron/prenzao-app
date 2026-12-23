@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import { COMBO, EXTRAS, h12, plata, radicar, type Menu, type Sede } from './datos';
-import { Boton, Foto, Logo, Plato, seArma } from './piezas';
+import { Boton, Foto, ingDe, Letras, Logo, Muerde } from './piezas';
 
 export const wa = (n = '', t = '') => `https://wa.me/57${n.replace(/\D/g, '').slice(-10)}${t ? `?text=${encodeURIComponent(t)}` : ''}`;
 export const tel = (n = '') => n.replace(/\D/g, '').slice(-10).replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
@@ -12,33 +12,39 @@ const mapa = (s: Sede) => `https://www.google.com/maps/search/?api=1&query=${enc
 export type Ir = (r: string) => void;
 export const A = ({ a, ir, children, c }: { a: string; ir: Ir; children: ComponentChildren; c?: string }) => <a href={a} class={c} onClick={(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); ir(a); }}>{children}</a>;
 
-/** Un prenzado que se arma solo, una y otra vez, con platos de la carta. */
-function SeArma({ m }: { m: Menu }) {
-  const l = m.platos.filter((p) => p.cat === 'prenzados' && seArma(p));
-  const [i, setI] = useState(0);
+/** Se mueve solo cuando se ve, y se queda quieto para quien pidió menos movimiento. */
+function useVuelta(n: number, ms: number) {
   const ref = useRef<HTMLDivElement>(null);
+  const [i, setI] = useState(0);
   const [ve, setVe] = useState(false);
-  useEffect(() => { const o = new IntersectionObserver(([e]) => setVe(e.isIntersecting), { threshold: .35 }); if (ref.current) o.observe(ref.current); return () => o.disconnect(); }, []);
-  useEffect(() => { if (!ve || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const t = setInterval(() => setI((x) => x + 1), 4600); return () => clearInterval(t); }, [ve]);
-  const p = l[i % l.length];
-  return <div class="se-arma" ref={ref}>{p && ve && <><div class="ciclo" key={i}><Plato p={p} /></div><p>{p.nombre}</p></>}</div>;
+  useEffect(() => { const o = new IntersectionObserver(([e]) => setVe(e.isIntersecting), { threshold: .3 }); if (ref.current) o.observe(ref.current); return () => o.disconnect(); }, []);
+  useEffect(() => { if (!ve || n < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const t = setTimeout(() => setI((i + 1) % n), ms); return () => clearTimeout(t); }, [ve, i, n]);
+  return { ref, i, setI, ve };
 }
+/** El sándwich de letra: caen los ingredientes, los panes se cierran y sale el plato de verdad. */
+function SeArma({ m }: { m: Menu }) {
+  const l = m.platos.filter((p) => p.cat === 'prenzados' && ingDe(p).length > 1);
+  const { ref, i, ve } = useVuelta(l.length, 5600);
+  const p = l[i];
+  return <div class="se-arma" ref={ref}>{p && <div class={`acto ${ve ? 'va-a' : ''}`} key={i}><Letras l={ingDe(p)} /><div class="acto-f"><Foto id={p.foto} pronto alt={p.nombre} /></div><b>{p.nombre}</b></div>}</div>;
+}
+const COLOR: Record<string, string> = { prenzados: 'n', hamburguesas: 'd', hotdogs: 'e', salchipapas: 'v', patacones: 'n', mazorcadas: 'd', mazorcada: 'd', bebidas: 'e' };
 
 export function Inicio({ m, ir, pedir, abrir, sede }: { m: Menu; ir: Ir; pedir: (canal: 'domicilio' | 'llevar') => void; abrir: (p: PlatoWeb) => void; sede: Sede }) {
   const cats = m.cats.filter((c) => c.id !== EXTRAS && m.platos.some((p) => p.cat === c.id));
   const cara: Record<string, string> = { prenzados: 'prenzado-de-la-casa', hamburguesas: 'hamburguesa-criolla', hotdogs: 'hotdog-sencillo', salchipapas: 'salchipapa-de-la-casa', patacones: 'patacon-mixto' };
   const riel = m.platos.filter((p) => p.cat === 'prenzados' && p.precio[sede.id] > 0);
-  const combo = m.platos.find((p) => p.id === COMBO), listos = m.platos.find((p) => p.cat === 'prenzados' && seArma(p));
+  const combo = m.platos.find((p) => p.id === COMBO), listos = m.platos.find((p) => p.cat === 'prenzados' && ingDe(p).length > 1);
   return (
     <main>
       <section class="hero"><img src="/sitio/mesa.webp" alt="Prenzado, hamburguesa y patacón de Prenzao servidos en la mesa" fetchpriority="high" />
         <div class="hero-t"><h1>Sazón colombiano, bien prenzao</h1><p>Prenzados, hamburguesas, salchipapas y patacones, hechos al momento.</p>
           <div class="fila"><Boton c="g" onClick={() => pedir('domicilio')}>Pedir a domicilio</Boton><Boton c="g claro" onClick={() => pedir('llevar')}>Pasar por él</Boton></div></div></section>
-      <section class="ancho"><h2>¿De qué te antojas?</h2><div class="cats-i">{cats.map((c) => <A key={c.id} a={`/carta#${c.id}`} ir={ir}><span><Foto id={cara[c.id] ?? m.platos.find((p) => p.cat === c.id)?.foto} pronto /></span>{c.nombre}</A>)}</div></section>
+      <section class="ancho"><h2>¿De qué te antojas?</h2><div class="cats-i">{cats.map((c, k) => <A key={c.id} a={`/carta#${c.id}`} ir={ir} c={`f-${COLOR[c.id] ?? 'ndev'[k % 4]}`}><span><Foto id={cara[c.id] ?? m.platos.find((p) => p.cat === c.id)?.foto} pronto /></span>{c.nombre}</A>)}</div></section>
       <section class="ancho"><div class="tit"><h2>Los prenzados</h2><A a="/carta" ir={ir}>Ver toda la carta</A></div><div class="riel">{riel.map((p) => <Tarjeta key={p.id} p={p} precio={p.precio[sede.id]} abrir={() => abrir(p)} />)}</div></section>
-      <section class="arma-b"><div class="ancho"><SeArma m={m} /><div><h2>Ármalo y míralo pasar por la prensa</h2><p>Quita lo que no te gusta, súmale lo que sí. Lo ves armarse antes de pedirlo, y así mismo llega a la cocina.</p>{listos && <Boton c="g claro" onClick={() => abrir(listos)}>Armar un {listos.corto}</Boton>}</div></div></section>
-      {combo && combo.precio[sede.id] > 0 && <section class="combo"><div class="ancho"><div><h2>En combo sabe mejor</h2><p>Súmale papas y gaseosa a cualquier plato por <b>{plata(combo.precio[sede.id])}</b> más.</p><Boton c="g" onClick={() => ir('/carta')}>Elegir mi plato</Boton></div><Foto id={COMBO} alt="Papas y gaseosa" /></div></section>}
-      <Como ir={ir} />
+      {listos && <section class="bloque arma-b"><SeArma m={m} /><div><h2>Tú dices qué lleva, nosotros lo prenzamos</h2><p>Toca lo que no quieras y se va. Así mismo le llega a la cocina.</p><Boton c="g claro" onClick={() => abrir(listos)}>Armar un {listos.corto}</Boton></div></section>}
+      {combo && combo.precio[sede.id] > 0 && <section class="bloque combo"><div><h2>En combo sabe mejor</h2><p>Súmale papas y gaseosa a cualquier plato por <b>{plata(combo.precio[sede.id])}</b> más.</p><Boton c="g" onClick={() => ir('/carta')}>Elegir mi plato</Boton></div><Foto id={COMBO} alt="Papas y gaseosa" /></section>}
+      <Como m={m} ir={ir} />
       <Sedes m={m} />
       <section class="ancho estr"><h2>Preguntas frecuentes</h2><Preguntas m={m} /><p><A a="/ayuda" ir={ir}>Más ayuda, peticiones y quejas</A></p></section>
     </main>
@@ -47,17 +53,26 @@ export function Inicio({ m, ir, pedir, abrir, sede }: { m: Menu; ir: Ir; pedir: 
 export function Tarjeta({ p, precio, abrir, lleva = 0, ag, dice }: { dice?: boolean; p: PlatoWeb; precio: number; abrir: () => void; lleva?: number; ag?: boolean }) {
   return <button type="button" class={`tarj c-${p.cat} ${ag ? 'ag' : ''}`} disabled={ag} onClick={abrir} aria-label={`${p.nombre}, ${ag ? 'agotado por hoy' : plata(precio)}`}><span class="tarj-f"><Foto id={p.foto} /></span><b>{p.corto}</b>{dice && p.ing && <small>{p.ing.filter((x) => !/^pan\b/i.test(x)).join(', ')}</small>}<span class="tarj-p"><em>{ag ? 'Agotado hoy' : plata(precio)}</em>{!ag && <i class={lleva ? 'n' : ''}>{lleva || '+'}</i>}</span></button>;
 }
-export const Como = ({ ir }: { ir: Ir }) => (
-  <section class="ancho como" id="como"><div class="como-v"><video src="/sitio/como-pedir.mp4" poster="/sitio/como-pedir.webp" controls playsInline preload="none" aria-label="Video: cómo pedir en prenzao.com" /></div>
-    <div><h2>Así se pide</h2><ol class="pasos-c"><li><b>Escanea o entra</b><span>Con el QR de tu mesa o desde prenzao.com. No descargas nada ni creas cuenta.</span></li><li><b>Arma tu plato</b><span>Quita, agrega y mira cómo queda antes de pedirlo.</span></li><li><b>Pide y síguelo</b><span>Te decimos en cuánto está y ves cuándo sale de la plancha.</span></li></ol><A a="/carta" ir={ir} c="btn g">Empezar mi pedido</A></div></section>
-);
+const PASOS: [string, string][] = [['Escanea o entra', 'Con el QR de tu mesa o en prenzao.com. Sin descargar nada ni crear cuenta.'], ['Ármalo a tu gusto', 'Quita, agrega y mira cuánto vale antes de pedir.'], ['Pide y síguelo', 'Te decimos en cuánto está y ves cuándo sale de la plancha.']];
+/** Tres escenas que corren solas. Tocar un paso lleva a su escena. */
+export function Como({ m, ir }: { m: Menu; ir: Ir }) {
+  const p = m.platos.find((x) => x.cat === 'prenzados' && ingDe(x).length > 3) ?? m.platos[0], ing = ingDe(p), fuera = ing.find((x) => /tomate|cebolla|lechuga/i.test(x)) ?? ing[0];
+  const { ref, i, setI, ve } = useVuelta(3, 4800);
+  return (
+    <section class="ancho como" id="como"><div class="esc" ref={ref} aria-hidden="true"><div class="cel" key={i}>{ve && (
+      i === 0 ? <div class="es es-1"><Logo /><div class="qr"><img src="/sitio/qr.svg" alt="" /><u /></div><b>Pide aquí</b></div>
+      : i === 1 ? <div class="es es-2"><Foto id={p.foto} pronto />{ing.length > 0 && <Letras l={ing.slice(0, 5).concat(ing.slice(0, 5).includes(fuera) ? [] : [fuera])} sin={[fuera]} />}<span class="btn">Prénzalo</span><em class="dedo" /></div>
+      : <div class="es es-3"><b>En la plancha</b><Muerde on><Foto id={p.foto} pronto /></Muerde><ol><li /><li /><li /></ol><b class="ya-l">¡Ya está listo!</b></div>)}</div></div>
+      <div><h2>Así se pide</h2><ol class="pasos-c">{PASOS.map(([t, d], k) => <li key={t} class={k === i ? 'va-p' : ''}><button type="button" onClick={() => setI(k)}><b>{t}</b><span>{d}</span><i key={`${i}${ve}`} /></button></li>)}</ol><A a="/carta" ir={ir} c="btn g">Empezar mi pedido</A></div></section>
+  );
+}
 export const Sedes = ({ m }: { m: Menu }) => (
-  <section class="sedes-b" id="sedes"><div class="ancho"><h2>Dónde estamos</h2><div class="sedes">{m.sedes.map((s) => <article key={s.id}><h3>Prenzao {s.nombre}</h3><p class={`est ${s.abierto && !s.para ? 'si' : ''}`}>{estadoSede(s)}</p><p>{s.direccion}<br />{s.abre && `De ${h12(s.abre)} a ${h12(s.cierra)}`}</p><p class="fila"><a class="btn" href={mapa(s)} target="_blank" rel="noopener">Cómo llegar</a>{s.whatsapp && <a class="btn claro" href={wa(s.whatsapp)} target="_blank" rel="noopener">WhatsApp {tel(s.whatsapp)}</a>}</p></article>)}</div></div></section>
+  <section class="bloque sedes-b" id="sedes"><div><h2>Dónde estamos</h2><div class="sedes">{m.sedes.map((s) => <article key={s.id}><h3>Prenzao {s.nombre}</h3><p class={`est ${s.abierto && !s.para ? 'si' : ''}`}>{estadoSede(s)}</p><p>{s.direccion}<br />{s.abre && `De ${h12(s.abre)} a ${h12(s.cierra)}`}</p><p class="fila"><a class="btn" href={mapa(s)} target="_blank" rel="noopener">Cómo llegar</a>{s.whatsapp && <a class="btn claro" href={wa(s.whatsapp)} target="_blank" rel="noopener">WhatsApp {tel(s.whatsapp)}</a>}</p></article>)}</div></div></section>
 );
 function Preguntas({ m }: { m: Menu }) {
   const llave = m.sedes.some((s) => s.llave), dom = m.sedes.filter((s) => s.domicilio > 0);
   const l: [string, string][] = [
-    ['¿Cómo puedo pagar?', `En efectivo o por transferencia al recibir${llave ? ', o con llave Bre-B desde la página' : ''}. Todavía no recibimos tarjeta ni PSE por la página.`],
+    ['¿Cómo puedo pagar?', `En efectivo o por transferencia al recibir${llave ? ', o con llave Bre-B desde la página' : ''}. ${m.pasarela ? 'También en línea con PSE, Nequi o tarjeta.' : 'Todavía no recibimos tarjeta ni PSE por la página.'}`],
     ['¿Cuánto vale el domicilio?', dom.length === m.sedes.length ? dom.map((s) => `${s.nombre}: ${plata(s.domicilio)}`).join('. ') : 'Depende de la dirección. Te confirmamos el valor apenas recibimos tu pedido, antes de prepararlo.'],
     ['¿Hasta dónde llevan?', 'Depende de tu dirección y de la sede. Haz el pedido con tu dirección completa y te confirmamos si llegamos antes de prepararlo.'],
     ['¿Puedo cambiar o cancelar mi pedido?', 'Sí, mientras no hayamos empezado a prepararlo. Escríbenos por WhatsApp con el número de tu pedido.'],

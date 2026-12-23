@@ -21,6 +21,9 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WOMPI_PUB: ${{ secrets.WOMPI_PUB }}
+      WOMPI_INT: ${{ secrets.WOMPI_INT }}
+      WOMPI_EVT: ${{ secrets.WOMPI_EVT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,3 +42,12 @@ jobs:
         run: npm ci && npm run typecheck && npx vitest run && npx vite build --outDir servidor/public/app --emptyOutDir
       - run: npx wrangler deploy
         working-directory: servidor
+      # Pagos en línea: se encienden solos el día que existan estos tres secretos
+      - name: Llaves de Wompi
+        if: ${{ env.WOMPI_PUB != '' && env.WOMPI_INT != '' && env.WOMPI_EVT != '' }}
+        working-directory: servidor
+        env:
+          WOMPI_PUB: ${{ secrets.WOMPI_PUB }}
+          WOMPI_INT: ${{ secrets.WOMPI_INT }}
+          WOMPI_EVT: ${{ secrets.WOMPI_EVT }}
+        run: node -e "console.log(JSON.stringify({WOMPI_PUB:process.env.WOMPI_PUB,WOMPI_INT:process.env.WOMPI_INT,WOMPI_EVT:process.env.WOMPI_EVT}))" | npx wrangler secret bulk

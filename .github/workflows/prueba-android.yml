@@ -3,7 +3,7 @@ name: Prueba en Android
 on:
   push:
     branches: ['v1-*']
-    paths: ['android/**', 'pruebas/android.mjs', '.github/workflows/prueba-android.yml']
+    paths: ['android/**', 'src/nucleo/cobros.ts', 'src/nucleo/plata.ts', 'pruebas/android.mjs', '.github/workflows/prueba-android.yml']
   workflow_dispatch:
 jobs:
   prueba:
@@ -15,7 +15,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: npm ci && npx vite build && npx cap sync android
+      - run: npm ci && VITE_PRUEBA=1 npx vite build && npx cap sync android
       - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
         working-directory: android
       - run: |
