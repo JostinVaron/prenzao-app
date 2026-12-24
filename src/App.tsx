@@ -387,7 +387,6 @@ function Puestos({
       </header>
       <h1>¿Dónde trabajas hoy?</h1>
       <BotonAyuda tema="puestos" texto="Pregúntale a la app" />
-      {mios.includes('negocio') && <Conectar />}
       {mios.includes('negocio') && !PRACTICA && falta > 0 && (
         <button type="button" className="sigue rev" onClick={() => setRevisa(true)}>
           <span>
@@ -401,15 +400,18 @@ function Puestos({
           Este navegador no guarda datos. Instala la app.
         </div>
       )}
-      {sigue && (
-        <div className="sigue">
+      {/* siempre ocupa su puesto: si apareciera de golpe, correría los puestos debajo del dedo */}
+      {!PRACTICA && (
+        <div className={`sigue ahora ${sigue ? '' : 'nada'}`}>
           <span>
             <small>Ahora</small>
-            {sigue.t}
+            {sigue?.t ?? 'Todo al día'}
           </span>
-          <button type="button" className="btn b-espresso" onClick={sigue.fn}>
-            <span>{sigue.b}</span>
-          </button>
+          {sigue && (
+            <button type="button" className="btn b-espresso" onClick={sigue.fn}>
+              <span>{sigue.b}</span>
+            </button>
+          )}
         </div>
       )}
       <Capas>
@@ -417,6 +419,7 @@ function Puestos({
           <Capa key={t.p} tono={TONO[t.p]} nom={t.nom} que={t.que} hay={t.hay} foto={t.arte} onClick={(e) => entrar(t.p, e)} />
         ))}
       </Capas>
+      {mios.includes('negocio') && <Conectar />}
       <div className="pie-p">
         {j && !PRACTICA && (
           <Enlace onClick={() => setTerminar(true)}>

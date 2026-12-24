@@ -5,16 +5,17 @@ import { leerPortapapeles, toque } from '../nucleo/plataforma';
 import { motor, useSincro } from '../nucleo/sync/estado';
 import { avisar, Boton } from './kit';
 
+let ultimo: { estado?: string; esperan?: number } | undefined; // lo que dijo la última vez, para no aparecer tarde
 export function Conectar() {
   const st = useSincro();
-  const [e, setE] = useState<{ estado?: string; esperan?: number }>();
+  const [e, setE] = useState(ultimo);
   const [c, setC] = useState('');
   const [va, setVa] = useState(false);
   useEffect(() => {
     if (!PRACTICA && st.conexion !== 'sin')
       void motor()
         .then((m) => m.pagina())
-        .then(setE);
+        .then((r) => setE((ultimo = r)));
   }, [st.conexion]);
   if (PRACTICA || !e || !['libre', 'ocupada'].includes(e.estado ?? '')) return null;
   const unir = async (x: string) => {
@@ -24,7 +25,7 @@ export function Conectar() {
     if (r.estado === 'mia') {
       toque.success();
       avisar('Listo. Los pedidos de prenzao.com llegan aquí');
-      setE(r);
+      setE((ultimo = r));
     } else avisar(r.error ?? 'Intenta otra vez', 'ojo');
   };
   const listo = c.replace(/\W/g, '').length >= 12;
