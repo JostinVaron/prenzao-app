@@ -54,7 +54,7 @@ export default function App() {
 }
 
 const TONO: Record<Puesto, Tono> = { caja: 'naranja', cocina: 'espresso', domicilios: 'dorado', negocio: 'ajo', turnos: 'naranja' };
-const BARRA: Record<Tono, string> = { naranja: '#E65404', espresso: '#30261D', dorado: '#E1A526', ajo: '#EFDBB4' };
+const BARRA: Record<Tono, string> = { naranja: '#E65404', espresso: '#30261D', dorado: '#E1A526', ajo: '#EFDBB4', verde: '#006939' };
 
 /** Primero el turno, después el trabajo. */
 let mirando = false; // «solo vengo a mirar»: vale hasta cerrar sesión
@@ -109,7 +109,7 @@ function Trabajo({ empezar }: { empezar: () => void }) {
   if (otro) return <Entrar cambiando cerrar={() => setOtro(false)} />;
   return (
     <div className="todo">
-      {puesto !== 'turnos' && <Arriba />}<div className="cuerpo">
+      {puesto !== 'turnos' && <Arriba cocina={puesto === 'cocina'} />}<div className="cuerpo">
       {puesto === 'caja' ? <Caja aLaPlata={plata} puestos={salir} aDomicilios={() => poner('domicilios')} /> : puesto === 'cocina' ? <Cocina puestos={salir} /> : puesto === 'domicilios' ? <Domicilios puestos={salir} />
         : puesto === 'negocio' && mios.includes('negocio') ? <Suspense><Negocio puestos={salir} /></Suspense> : puesto === 'turnos' ? <Suspense><Turnos salir={salir} /></Suspense> : <Puestos mios={mios} entrar={entrar} otro={() => setOtro(true)} empezar={empezar} aCaja={(p) => { setPlata(!!p); poner('caja'); }} />}</div>
       {gota && <div className={`t-${TONO[gota.p]}`}>{gota.abierta ? <div className="telon" /> : <div className="gota" style={{ left: gota.x, top: gota.y }} />}</div>}

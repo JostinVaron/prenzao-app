@@ -40,4 +40,4 @@ export async function leerEnlace(hash: string): Promise<LinkMenu | null> {
 }
 
 /** Dirección pública. Cuando app.prenzao.com apunte aquí, se cambia sola (o con VITE_WEB al compilar). */
-export const WEB: string = import.meta.env.VITE_WEB ?? (typeof location !== 'undefined' && location.hostname.endsWith('prenzao.com') ? `${location.origin}/` : 'https://jostinvaron.github.io/prenzao-app/');
+export const WEB: string = import.meta.env.VITE_WEB ?? (typeof location !== 'undefined' && location.hostname.endsWith('prenzao.com') ? `${location.origin}/` : 'https://prenzao.com/app/');

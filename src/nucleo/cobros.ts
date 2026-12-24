@@ -38,11 +38,13 @@ let andando = false;
 export async function revisarPagos() {
   if (andando || PRACTICA) return;
   andando = true;
+  let espera = false;
   try {
     const { l } = await Avisos.tomar(), fuera: string[] = [], quedan: Suelto[] = [];
     for (const a of l) {
       const v = entro(a.texto);
       if (!v || Date.now() - a.at > 20 * 3600_000) { fuera.push(a.id); continue; }
+      if (!a.srv && Date.now() - a.at < 25_000) { espera = true; continue; } // primero le preguntamos a la página si es de un pedido en línea
       const c = cruzar(a, v, mem.orders.todos());
       if ('id' in c) {
         const o = await pagar(c.id, [pagoDe(a, v)]);
@@ -53,7 +55,7 @@ export async function revisarPagos() {
     if (fuera.length) await Avisos.soltar({ ids: fuera });
     if (quedan.length > sueltos.length) { sonar('pendiente'); toque.warn(); }
     poner(quedan);
-  } catch { /* no hay lector en este equipo */ } finally { andando = false; }
+  } catch { /* no hay lector en este equipo */ } finally { andando = false; if (espera) setTimeout(() => void revisarPagos(), 4000); }
 }
 export async function asignar(s: Suelto, pedido?: string) { if (pedido) await pagar(pedido, [pagoDe(s, s.valor)]); await Avisos.soltar({ ids: [s.id] }); poner(sueltos.filter((x) => x.id !== s.id)); }
 export function vigilarPagos() {

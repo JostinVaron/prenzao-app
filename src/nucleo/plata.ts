@@ -2,7 +2,7 @@
 import { saldo } from './cuentas';
 import type { Pedido } from './tipos';
 
-export interface AvisoBanco { id: string; pkg: string; app: string; texto: string; at: number }
+export interface AvisoBanco { id: string; pkg: string; app: string; texto: string; at: number; srv?: string }
 const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const SALE = /\b(pagaste|enviaste|envio exitoso|transferiste|compraste|compra (?:por|aprobada|de)|retiraste|retiro|hiciste|realizaste|debito|debitamos|descontamos|tu pago (?:de|por|fue)|cobro|factura|cuota|avance|rechaz\w*|devol\w*)\b/;
 const ENTRA = /\b(recibi\w*|te (?:envi|transfiri|pag|consign|mand)\w*|lleg\w*|abon\w*|consignaci\w*|entr[oa]\w*|ingres\w*)\b/;

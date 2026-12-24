@@ -4,11 +4,11 @@
 //  · Si otro equipo cambió lo mismo antes, el servidor devuelve su versión, aquí se fusionan y se reintenta.
 //  · Lo que llega se aplica en orden y se recuerda hasta dónde: al volver, solo se trae lo que falta.
 //  · El contenido viaja cifrado; el servidor no puede leerlo.
-import { db, mutar, onCambioLocal, recibirLote, verAjustes } from '../datos';
+import { db, mem, mutar, onCambioLocal, recibirLote, verAjustes } from '../datos';
 import { menuPublico, pedidoDeWeb, estadoParaWeb, type CrudoWeb } from '../web';
 import { TABLAS, type NombreTabla, type Pedido, type Sinc } from '../tipos';
 import { b64url, deriveKeys, fromB64url, makePairCode, opaqueId, open, randomSecret, seal, type BizKeys } from './cifrado';
-import { publicar } from './estado';
+import { ponerEsperan, publicar, type Esperando } from './estado';
 
 const SERVIDORES: string[] = (() => {
   try { const o = localStorage.getItem('prenzao.servidor'); if (o) return [o]; } catch { /* sin almacenamiento */ }
@@ -151,7 +151,8 @@ class Motor {
     if (!this.vivo || !this.llaves || this.ws) return;
     const a = verAjustes();
     this.sede = a.sede ?? '';
-    const w = new WebSocket(`${this.servidor().replace(/^http/, 'ws')}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(this.sede)}`, ['pz', this.llaves.clave]);
+    this.todo = this.manda();
+    const w = new WebSocket(`${this.servidor().replace(/^http/, 'ws')}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.todo}`, ['pz', this.llaves.clave]);
     this.ws = w;
     const tarda = setTimeout(() => { if (w.readyState !== 1) this.caer(w); }, 7000);
     w.onopen = () => { clearTimeout(tarda); w.send(JSON.stringify({ k: 'hola', desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca })); };
@@ -165,6 +166,9 @@ class Motor {
     };
     w.onclose = w.onerror = () => { clearTimeout(tarda); this.caer(w); };
   }
+  private todo = 0;
+  /** Dueño y encargados atienden las dos sedes: el servidor lo sabe para no recibir plata donde no hay nadie. */
+  private manda() { const p = mem.people.m.get(verAjustes().personId ?? ''); return p && (p.owner || p.rol === 'dueno' || p.rol === 'encargado') ? 1 : 0; }
   private latir(ms: number) {
     const w = this.ws;
     if (!w || w.readyState !== 1 || this.tPong) return;
@@ -190,13 +194,18 @@ class Motor {
     this.tVolver = setTimeout(() => { this.tVolver = null; this.conectar(); }, ms);
   }
   /** Por dónde pregunta el servicio que timbra con la app cerrada. */
-  timbre() { return this.llaves && { url: `${this.servidor()}/api/sala/${this.llaves.sala}?timbre`, clave: this.llaves.clave }; }
+  timbre() { const a = verAjustes(); return this.llaves && { url: `${this.servidor()}/api/sala/${this.llaves.sala}?timbre&eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(a.sede ?? '')}&todo=${this.manda()}`, clave: this.llaves.clave }; }
+  /** Una persona miró el banco: el pago está, o no está. */
+  async resolver(id: string, si: boolean) {
+    if (!this.llaves) return false;
+    try { const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?resolver`, { method: 'POST', headers: { authorization: `Bearer ${this.llaves.clave}` }, body: JSON.stringify({ id, si, by: verAjustes().personId }), signal: AbortSignal.timeout(9000) }); return r.ok && !!((await r.json()) as { ok: boolean }).ok; } catch { return false; }
+  }
   /** Cada 2 s: confirmaciones que no llegaron, cambio de sede, y el camino de respaldo si lo directo no pasa. */
   private vigilar() {
     if (this.abierto) {
       const viejo = Math.min(...[...this.vuelos.values()].map((v) => v.t0));
       if (Date.now() - viejo > 8000) return this.caer();
-      if ((verAjustes().sede ?? '') !== this.sede) { this.fallos = 0; return this.caer(); }
+      if ((verAjustes().sede ?? '') !== this.sede || this.manda() !== this.todo) { this.fallos = 0; return this.caer(); }
       if (!this.vuelos.size) this.pronto(0);
     } else if (this.fallos >= 3 && navigator.onLine !== false) void this.sondear();
   }
@@ -215,7 +224,8 @@ class Motor {
     } else if (m.k === 'lote') {
       await this.aplicar(m.f);
       if (m.fin) await this.alDia();
-    } else if (m.k === 'f') await this.aplicar([m.f]);
+    } else if (m.k === 'esperan') ponerEsperan(m.l as Esperando[]);
+    else if (m.k === 'f') await this.aplicar([m.f]);
     else await this.respuesta(m);
   }
   private async alDia() {
@@ -229,10 +239,11 @@ class Motor {
   private async aplicar(filas: Fila[]) {
     if (!filas.length || !this.llaves) return;
     const por = new Map<NombreTabla, Sinc[]>();
+    const llaves: { id: string; llave: string }[] = [];
     const cobros: { id: string; tx: string; valor: number; metodo: string; at: number }[] = [];
     await Promise.all(filas.map(async ([d, seq, c]) => {
       this.seqs.set(d, seq);
-      if (d.startsWith('g/')) { try { cobros.push(JSON.parse(c)); } catch { /* dañado */ } return; }
+      if (d.startsWith('g/')) { try { const x = JSON.parse(c); if (d.endsWith('/dev')) llaves.push(x); else cobros.push(x); } catch { /* dañado */ } return; }
       try {
         const p: Paquete = d.startsWith('w/') ? { t: 'orders', r: pedidoDeWeb(JSON.parse(c) as CrudoWeb) as never } : await open<Paquete>(this.llaves!, c);
         if (!TABLAS.includes(p.t) || !p.r?.id) return;
@@ -241,6 +252,7 @@ class Motor {
       } catch { /* dañado o de otra llave */ }
     }));
     for (const [t, l] of por) await recibirLote(t, l);
+    if (llaves.length) void import('../pedidos').then(({ llaveDevolucion }) => llaves.forEach((g) => void llaveDevolucion(`web-${g.id}`, g.llave)));
     if (cobros.length) void import('../pedidos').then(({ pagar }) => cobros.forEach((g) => void pagar(`web-${g.id}`, [{ id: `pas-${g.tx}`, metodo: 'transferencia', cuenta: g.metodo, monto: g.valor, at: g.at }])));
     this.cfg.seq = Math.max(this.cfg.seq ?? 0, filas[filas.length - 1][1]);
     this.tCfg ??= setTimeout(() => { this.tCfg = null; void this.guardarCfg(); }, 400);
@@ -297,6 +309,7 @@ class Motor {
     if (m.k === 'no') await this.aplicarUna(m.d, m.seq, m.c!); // otro llegó antes: se fusiona y la cola lo vuelve a mandar
     else {
       if (m.k === 'ok') { this.seqs.set(m.d, m.seq); publicar({ demora: Date.now() - v.t0 }); }
+      if (/^(config|products)\//.test(v.key)) void this.menu(); // lo que cambio en este mismo equipo también cambia en la página
       // si cambió otra vez mientras viajaba, sigue en la cola
       await db.transaction('rw', db.table('outbox'), async () => { const cur = await db.table('outbox').get(v.key); if (cur && cur.at === v.at) await db.table('outbox').delete(v.key); });
     }
@@ -314,12 +327,13 @@ class Motor {
     try {
       const l = await this.preparar(40);
       l.forEach(({ v, m }) => this.vuelos.set((m as { n: number }).n, v));
-      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}`, { method: 'POST', headers: { authorization: `Bearer ${this.llaves.clave}` }, body: JSON.stringify({ desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca, sede: this.sede, poner: l.map((x) => x.m) }), signal: AbortSignal.timeout(9000) }).then((x) => { if (!x.ok) throw new Error(String(x.status)); return x.json(); });
+      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(verAjustes().deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.manda()}`, { method: 'POST', headers: { authorization: `Bearer ${this.llaves.clave}` }, body: JSON.stringify({ desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca, sede: this.sede, poner: l.map((x) => x.m) }), signal: AbortSignal.timeout(9000) }).then((x) => { if (!x.ok) throw new Error(String(x.status)); return x.json(); });
       if (this.abierto) return;
       this.entrada = this.entrada.then(async () => {
         if (r.epoca !== this.cfg.epoca) { this.seqs.clear(); this.cfg = { ...this.cfg, epoca: r.epoca, seq: 0, todo: 1 }; }
         for (const x of r.r) await this.respuesta(x);
         await this.aplicar(r.f);
+        if (r.esperan) ponerEsperan(r.esperan);
         if (r.fin && this.cfg.todo) { await this.republicar(); delete this.cfg.todo; }
         await this.guardarCfg();
       });

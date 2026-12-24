@@ -11,10 +11,12 @@ export interface Cobrado { pagos: Pago[]; cambio: number; pagaCon?: Pedido['paga
 const EF = '~efectivo', TR = '~transferencia', YA = '~ya', DOS = '~dos', DESPUES = '~despues'; // ~ para no chocar con el nombre de una cuenta
 
 /** Cobrar en una sola pantalla: cómo paga a un lado, y al otro solo lo que esa forma necesita. */
-export function Cobrar({ tono, total, sugerido, contraentrega, despues, volver, listo }: {
+export function Cobrar({ tono, total, sugerido, contraentrega: alRecibir, despues: luego, volver, listo }: {
   tono: Tono; total: number; sugerido?: Pedido['pagaCon']; contraentrega?: boolean; despues?: boolean; volver: () => void; listo: (c: Cobrado) => void;
 }) {
   const n = useNegocio();
+  // primero se paga y después se cocina: sin plata el pedido queda esperando, no entra a la plancha
+  const primero = n.pagaPrimero !== false, contraentrega = alRecibir && !primero, despues = luego || (alRecibir && primero);
   const [m, setM] = useState<string>(sugerido?.metodo === 'transferencia' ? (contraentrega ? TR : sugerido.cuenta && n.transferAccounts.includes(sugerido.cuenta) ? sugerido.cuenta : n.transferAccounts[0] ?? EF) : EF);
   const [dio, setDio] = useState(sugerido?.billete && sugerido.billete >= total ? sugerido.billete : 0);
   const [otro, setOtro] = useState(false);
@@ -23,7 +25,7 @@ export function Cobrar({ tono, total, sugerido, contraentrega, despues, volver, 
   const efectivo = (d: number) => (contraentrega ? listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'efectivo', billete: d || undefined } }) : listo({ pagos: [nuevoPago('efectivo', total, { recibido: d })], cambio: d - total }));
   const cambio = dio - total, resto = total - parte;
   const forma = contraentrega ? [{ v: EF, t: 'Efectivo al recibir' }, { v: TR, t: 'Transferencia al recibir' }, { v: YA, t: 'Ya pagó' }]
-    : [{ v: EF, t: 'Efectivo' }, ...n.transferAccounts.map((a) => ({ v: a, t: a })), { v: DOS, t: 'Las dos' }, ...(despues ? [{ v: DESPUES, t: 'Después' }] : [])];
+    : [{ v: EF, t: 'Efectivo' }, ...n.transferAccounts.map((a) => ({ v: a, t: a })), { v: DOS, t: 'Las dos' }, ...(despues ? [{ v: DESPUES, t: primero ? 'Aún no paga' : 'Después' }] : [])];
   const deCuenta = n.transferAccounts.includes(m);
   const Cuentas = <Fichas valor={cuenta} opciones={n.transferAccounts} poner={setCuenta} />;
 
@@ -33,7 +35,7 @@ export function Cobrar({ tono, total, sugerido, contraentrega, despues, volver, 
   ) : m === TR ? <Boton g onClick={() => listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'transferencia', cuenta: sugerido?.cuenta } })}>A cocina</Boton>
     : m === YA ? <Boton g disabled={!cuenta} onClick={() => listo({ pagos: [nuevoPago('transferencia', total, { cuenta })], cambio: 0 })}>{cuenta ? 'A cocina' : 'Elige la cuenta'}</Boton>
     : m === DOS ? <><div className="cuenta-pie"><span>El resto</span><Precio v={Math.max(0, resto)} /></div><Boton g disabled={!parte || resto <= 0 || !cuenta} onClick={() => listo({ pagos: [nuevoPago('efectivo', parte), nuevoPago('transferencia', resto, { cuenta })], cambio: 0 })}>{parte && resto <= 0 ? 'Muy alto' : parte && !cuenta ? 'Elige cuenta' : 'Cobrar'}</Boton></>
-    : m === DESPUES ? <Boton g onClick={() => listo({ pagos: [], cambio: 0 })}>Dejar por cobrar</Boton>
+    : m === DESPUES ? <Boton g onClick={() => listo({ pagos: [], cambio: 0 })}>{primero ? 'Dejarlo esperando' : 'Dejar por cobrar'}</Boton>
     : <>{despues && <Enlace onClick={() => listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'transferencia', cuenta: m } })}>No ha llegado</Enlace>}<Boton g data-g="confirmar" onClick={() => listo({ pagos: [nuevoPago('transferencia', total, { cuenta: m })], cambio: 0 })}>Sí, ya llegó</Boton></>;
 
   return (
@@ -51,11 +53,11 @@ export function Cobrar({ tono, total, sugerido, contraentrega, despues, volver, 
               <button type="button" className="billete" onClick={() => { toque.tap(); setDio(0); setOtro(true); }}>Otro</button>
             </div></Grupo>
           ))}
-          {deCuenta && <Grupo t={`Mira en ${m} que haya llegado`} ayuda="No te fíes del pantallazo del cliente: revisa tu propia cuenta."><Precio v={total} /></Grupo>}
+          {deCuenta && <Grupo t={`Mira en ${m} que haya llegado`} ayuda={primero && despues ? 'No te fíes del pantallazo: revisa tu cuenta. Si aún no llega, toca «No ha llegado»: entra a la cocina solo, cuando el banco avise.' : 'No te fíes del pantallazo del cliente: revisa tu propia cuenta.'}><Precio v={total} /></Grupo>}
           {m === TR && <p className="apunte">El domiciliario confirma la transferencia al entregar.</p>}
           {m === YA && <Grupo t="¿A qué cuenta llegó?">{Cuentas}</Grupo>}
           {m === DOS && <><Grupo t="¿Cuánto en efectivo?"><Precio llana v={parte} /></Grupo><Teclado v={parte} poner={setParte} /><div style={{ height: '1.5rem' }} /><Grupo t="El resto llega a">{Cuentas}</Grupo></>}
-          {m === DESPUES && <p className="apunte">El pedido sale a cocina y la app te recuerda cobrarlo cada {n.reminderMinutes} minutos.</p>}
+          {m === DESPUES && <p className="apunte">{primero ? 'Queda guardado, sin entrar a la cocina. Apenas pague, entra solo y suena.' : `El pedido sale a cocina y la app te recuerda cobrarlo cada ${n.reminderMinutes} minutos.`}</p>}
         </div>
       </div>
     </Pantalla>

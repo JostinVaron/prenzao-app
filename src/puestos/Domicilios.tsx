@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { pagosVivos, saldo } from '../nucleo/cuentas';
+import { desdeCocina, pagosVivos, saldo } from '../nucleo/cuentas';
 import { useSede, useTabla, useYo } from '../nucleo/datos';
 import { celular, dinero, limpiar, minutos, primerNombre } from '../nucleo/formato';
 import { useAhora, useEtiquetas, usePedidos } from '../nucleo/hooks';
@@ -61,7 +61,7 @@ export function Domicilios({ puestos }: { puestos: () => void }) {
       pie={elegidos.length ? <><div className="cuenta-pie"><span>{cambioDe(elegidos) ? 'Carga de cambio' : 'Vas a cobrar'}</span><Precio v={cambioDe(elegidos) || elegidos.reduce((a, x) => a + Math.max(0, saldo(x)), 0)} /></div><Boton g onClick={async () => { toque.success(); for (const x of elegidos) await avanzar(x.id, 'enviado'); setLleva([]); inicio(); }}>Salir con {elegidos.length}</Boton></> : undefined}>
       {salen.map((x) => <Renglon key={x.id} num={et(x)} t={limpiar(x.customer?.address ?? deQuien(x))} sub={`${queLleva(x)}. ${saldo(x) > 0 ? `Cobras ${dinero(saldo(x))}` : 'Ya está pago'}. Espera ${hace(x.statusAt, ahora).replace('hace ', 'desde hace ')}`} marcado={lleva.includes(x.id)} onClick={() => setLleva(lleva.includes(x.id) ? lleva.filter((i) => i !== x.id) : [...lleva, x.id])} />)}
       {!salen.length && !faltan.length && !mia.total && <Vacio t="Nada por llevar">Cuando un domicilio esté listo suena y aparece aquí.</Vacio>}
-      {faltan.length > 0 && <><h2 className="sub">Ya casi salen</h2>{faltan.map((x) => <Renglon key={x.id} num={et(x)} t={limpiar(x.customer?.address ?? deQuien(x))} sub={`En cocina, entró ${hace(x.createdAt, ahora)}`} />)}</>}
+      {faltan.length > 0 && <><h2 className="sub">Ya casi salen</h2>{faltan.map((x) => <Renglon key={x.id} num={et(x)} t={limpiar(x.customer?.address ?? deQuien(x))} sub={`En cocina, entró ${hace(desdeCocina(x), ahora)}`} />)}</>}
       {Plata}
     </Pantalla>
   );

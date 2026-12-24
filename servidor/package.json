@@ -13,6 +13,7 @@
     "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "preact": "^11.3.0"
+    "preact": "^11.3.0",
+    "uqr": "^0.1.3"
   }
 }

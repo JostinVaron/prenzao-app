@@ -27,7 +27,7 @@ export interface Sede {
   cierra?: string;
   web?: boolean; // recibe pedidos por prenzao.com
   minimo?: number; // desde cuánto se lleva a domicilio
-  llave?: { valor: string; banco?: string; nombre?: string };
+  llave?: { valor: string; banco?: string; nombre?: string; qr?: string };
 }
 
 /** Turno de trabajo de una persona: cuándo entró y cuándo salió. */
@@ -81,7 +81,7 @@ export interface Pago {
   recibido?: number; // con cuánto pagó
   at: number;
   by?: string;
-  anulado?: { at: number; by?: string; motivo?: string };
+  anulado?: { at: number; by?: string; motivo?: string; medio?: Metodo }; // medio: cómo se devolvió, si no fue por donde entró
 }
 
 export interface Suceso {
@@ -125,6 +125,10 @@ export interface Pedido extends Sinc {
   domPend?: boolean; // falta decirle al cliente cuánto vale el domicilio
   prometido?: number; // minutos que se le dijeron al cliente
   log: Suceso[];
+  espera?: number; // se tomó sin pagar: no entra a la cocina hasta que pague
+  entro?: number; // cuándo entró de verdad a la cocina
+  visto?: { at: number; by?: string }; // alguien del equipo ya vio este pedido pagado de la página
+  devol?: { monto: number; estado: 'pendiente' | 'hecha'; medio?: Metodo; at: number; by?: string; llave?: string }; // plata que hay que devolverle al cliente
   tomo?: { s: number; t: number }; // segundos y toques que costó tomarlo
   lastNudgeAt?: number; // solo de este equipo
 }
@@ -222,6 +226,7 @@ export interface Negocio extends Sinc {
   deliveryMinutes: number;
   dayCutoffHour: number;
   prepTargetMin: number;
+  pagaPrimero?: boolean; // false = se puede cocinar sin haber cobrado
 }
 
 /** Ajustes de ESTE equipo. No se sincronizan. */

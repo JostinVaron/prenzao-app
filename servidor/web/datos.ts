@@ -62,17 +62,20 @@ export async function mandar(x: PedidoNuevo): Promise<Seguimiento> {
     catch (e) { if ((e as { status?: number }).status || i >= 3) throw (e as { status?: number }).status ? e : new Error('No hay señal. Tu pedido no salió: intenta otra vez'); await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
   }
 }
+export const hacer = (id: string, que: 'avise' | 'devolver' | 'suelta', x: object) => pedirJson<Seguimiento>(`/api/pedido/${id}/${que}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x) }).then(leido);
+const leido = (s: Seguimiento) => ({ ...s, leido: Date.now() });
 export function useSeguir(id: string | null) {
   const [s, setS] = useState<Seguimiento | null>(null);
   const [no, setNo] = useState(false);
   useEffect(() => {
     if (!id) return;
+    setS(null); setNo(false);
     let vivo = true, w: WebSocket | null = null, t: ReturnType<typeof setTimeout>, n = 0;
-    const mirar = () => pedirJson<Seguimiento>(`/api/pedido/${id}`).then((x) => vivo && setS(x)).catch((e) => vivo && e.status === 404 && setNo(true));
+    const mirar = () => pedirJson<Seguimiento>(`/api/pedido/${id}`).then((x) => vivo && setS(leido(x))).catch((e) => vivo && e.status === 404 && setNo(true));
     const abrir = () => {
       if (!vivo) return;
       w = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/pedido/${id}`);
-      w.onmessage = (e) => { if (e.data !== 'P') { n = 0; setS(JSON.parse(e.data)); } };
+      w.onmessage = (e) => { if (e.data !== 'P') { n = 0; setS(leido(JSON.parse(e.data))); } };
       w.onclose = () => { if (!vivo) return; void mirar(); t = setTimeout(abrir, Math.min(15000, 1000 * 2 ** n++)); };
     };
     void mirar(); abrir();
@@ -81,5 +84,5 @@ export function useSeguir(id: string | null) {
     document.addEventListener('visibilitychange', v);
     return () => { vivo = false; clearTimeout(t); clearInterval(late); document.removeEventListener('visibilitychange', v); w?.close(); };
   }, [id]);
-  return { s, no };
+  return { s, no, poner: (x: Seguimiento) => setS(leido(x)) };
 }

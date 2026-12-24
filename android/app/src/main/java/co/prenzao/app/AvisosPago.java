@@ -41,6 +41,38 @@ public class AvisosPago extends NotificationListenerService {
         } catch (Exception e) { /* aviso raro: se ignora */ }
     }
 
+    static boolean lee(Context c) { return androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.getPackageName()) && !bancos(c).isEmpty(); }
+
+    /** Le cuenta el pago al servidor al instante, con la pantalla apagada y la app cerrada. Si no hay señal, el servicio lo reintenta. */
+    static void contar(Context c) { new Thread(() -> enviar(c), "pago").start(); }
+
+    private static final Object UNO = new Object();
+    static void enviar(Context c) {
+        synchronized (UNO) {
+            JSONArray l;
+            try { l = new JSONArray(prefs(c).getString("cola", "[]")); } catch (Exception e) { return; }
+            for (int i = 0; i < l.length(); i++) {
+                try {
+                    JSONObject x = l.getJSONObject(i);
+                    if (x.has("srv") || System.currentTimeMillis() - x.getLong("at") > 7_200_000L) continue;
+                    JSONObject r = GuardiaService.pedir(c, "aviso", x);
+                    marcar(c, x.getString("id"), r.optBoolean("usado"));
+                } catch (Exception e) { return; /* sin señal: se reintenta */ }
+            }
+        }
+        Runnable r = alLlegar;
+        if (r != null) r.run();
+    }
+
+    /** Usado: ya pagó un pedido de la página, sale de la lista. Si no, queda para que la app busque entre los pedidos de la caja. */
+    private static synchronized void marcar(Context c, String id, boolean usado) {
+        try {
+            JSONArray l = new JSONArray(prefs(c).getString("cola", "[]")), n = new JSONArray();
+            for (int i = 0; i < l.length(); i++) { JSONObject y = l.getJSONObject(i); if (y.getString("id").equals(id)) { if (usado) continue; y.put("srv", "no"); } n.put(y); }
+            prefs(c).edit().putString("cola", n.toString()).commit();
+        } catch (Exception e) { /* se reintenta */ }
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification s) {
         try {
@@ -62,6 +94,7 @@ public class AvisosPago extends NotificationListenerService {
             x.put("texto", t);
             x.put("at", s.getPostTime());
             sumar(this, banco ? "cola" : "vistos", x);
+            if (banco) contar(getApplicationContext());
             Runnable r = alLlegar;
             if (r != null) r.run();
         } catch (Exception e) { /* nunca tumba el servicio */ }

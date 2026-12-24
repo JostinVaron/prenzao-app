@@ -95,6 +95,16 @@ function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   // Plata: se suman los pagos de todos; una anulación nunca se deshace
   out.payments = union(a.payments, b.payments, (p) => p.id, unirPago);
   out.payStatus = estadoPago(out);
+  // lo visto queda visto, y una devolución hecha no se vuelve pendiente
+  out.visto = !a.visto ? b.visto : !b.visto ? a.visto : a.visto.at <= b.visto.at ? a.visto : b.visto;
+  const da = a.devol, db = b.devol, peso = (d: NonNullable<typeof da>) => `${d.estado === 'hecha' ? 1 : 0}${String(d.at).padStart(14, '0')}${canon(d)}`;
+  out.devol = !da ? db : !db ? da : { ...(peso(da) >= peso(db) ? da : db) };
+  if (out.devol && !out.devol.llave && (da?.llave || db?.llave)) out.devol.llave = da?.llave ?? db?.llave;
+  out.espera = a.espera ?? b.espera; out.entro = a.entro && b.entro ? Math.min(a.entro, b.entro) : a.entro ?? b.entro;
+  if (!out.espera) delete out.espera;
+  if (!out.entro) delete out.entro;
+  if (!out.visto) delete out.visto;
+  if (!out.devol) delete out.devol;
   out.log = union<Suceso>(a.log, b.log, deSuceso);
   out.updatedAt = Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0);
   out.lastNudgeAt = Math.max(a.lastNudgeAt ?? 0, b.lastNudgeAt ?? 0) || undefined;

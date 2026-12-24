@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { agotadoEn, CATEGORIAS, EXTRAS, ingredientesDe, llano, visibleEn } from '../nucleo/carta';
-import { unidades } from '../nucleo/cuentas';
+import { desdeCocina, unidades } from '../nucleo/cuentas';
 import { mem, mutar, PRACTICA, useCarta, useNegocio, useSede } from '../nucleo/datos';
 import { hora, limpiar, minutos, plural } from '../nucleo/formato';
 import { hlcNow } from '../nucleo/hlc';
 import { useAhora, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
-import { anotarEnPedido, avanzar, CANAL, devolver } from '../nucleo/pedidos';
+import { anotarEnPedido, avanzar, CANAL, devolver, marcarVisto } from '../nucleo/pedidos';
 import { pantallaEncendida, toque } from '../nucleo/plataforma';
 import { sonar, useTimbreBloqueado } from '../nucleo/sonido';
 import type { Pedido, Producto, Renglon as R } from '../nucleo/tipos';
@@ -44,15 +44,15 @@ export function Cocina({ puestos }: { puestos: () => void }) {
   const hayNuevos = nuevos.map(llave).join();
   const primera = useRef(true);
   useEffect(() => {
-    if (primera.current) { primera.current = false; cocina.forEach((x) => vistos.add(llave(x))); re((x) => x + 1); return; }
+    if (primera.current) { primera.current = false; cocina.forEach((x) => { if (x.source !== 'web' || x.visto || x.payStatus !== 'pagado') vistos.add(llave(x)); }); re((x) => x + 1); return; }
     if (!hayNuevos) return;
     sonar('nuevo'); toque.warn();
     const t = setInterval(() => sonar('nuevo'), 20000);
     return () => clearInterval(t);
   }, [hayNuevos]);
-  const visto = () => { if (nuevos.length) { nuevos.forEach((x) => vistos.add(llave(x))); re((x) => x + 1); } };
+  const visto = () => { if (nuevos.length) { nuevos.forEach((x) => { vistos.add(llave(x)); if (x.source === 'web' && !x.visto) void marcarVisto(x.id); }); re((x) => x + 1); } };
   // avisa una sola vez: pedido que se pasó de tiempo, y plato que ya cumplió sus minutos en la plancha
-  const tarde = cocina.filter((x) => minutos(x.createdAt, ahora) >= n.prepTargetMin).length;
+  const tarde = cocina.filter((x) => minutos(desdeCocina(x), ahora) >= n.prepTargetMin).length;
   const antes = useRef(tarde);
   useEffect(() => { if (tarde > antes.current) sonar('pendiente'); antes.current = tarde; }, [tarde]);
   useEffect(() => {
@@ -70,8 +70,8 @@ export function Cocina({ puestos }: { puestos: () => void }) {
     avisar(`${num} listo`, 'ok', { t: 'Deshacer', fn: () => { void devolver(x.id, 'preparando'); setFoco(x.id); } });
   };
   const tocar = (x: Pedido, i: R) => { toque.tap(); const f = fase(x, i); ponerFase(x, i, !f ? 'plancha' : f.e === 'plancha' ? 'hecho' : undefined); pintar(); };
-  const quedan = (x: Pedido) => { const m = n.prepTargetMin - minutos(x.createdAt, ahora); return { tarde: m <= 0, t: m > 0 ? `Quedan ${m} min` : m === 0 ? 'Sale ya' : `Va ${-m} min tarde` }; };
-  const promedio = useMemo(() => { const l = hoy.map((x) => { const e = x.log.find((y) => y.status === 'listo'); return e ? (e.at - x.createdAt) / 60000 : 0; }).filter((m) => m > 0 && m < 180); return l.length > 2 ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : 0; }, [hoy]);
+  const quedan = (x: Pedido) => { const m = n.prepTargetMin - minutos(desdeCocina(x), ahora); return { tarde: m <= 0, t: m > 0 ? `Quedan ${m} min` : m === 0 ? 'Sale ya' : `Va ${-m} min tarde` }; };
+  const promedio = useMemo(() => { const l = hoy.map((x) => { const e = x.log.find((y) => y.status === 'listo'); return e ? (e.at - desdeCocina(x)) / 60000 : 0; }).filter((m) => m > 0 && m < 180); return l.length > 2 ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : 0; }, [hoy]);
   const p = { tono: 'espresso' as const, dir, nombre: r.v };
 
   if (r.v === 'acabo') return <SeAcabo base={p} volver={volver} />;

@@ -35,7 +35,7 @@ export function irAtras(): boolean {
 if (typeof addEventListener !== 'undefined') addEventListener('keydown', (e) => { if (e.key === 'Escape') irAtras(); });
 
 // ---------------- Pantalla: una pregunta arriba, una acción abajo ----------------
-export type Tono = 'naranja' | 'espresso' | 'dorado' | 'ajo';
+export type Tono = 'naranja' | 'espresso' | 'dorado' | 'ajo' | 'verde';
 let aPuestos: () => void = () => {};
 export const alLogo = (fn: () => void) => { aPuestos = fn; };
 

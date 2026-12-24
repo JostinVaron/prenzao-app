@@ -25,7 +25,8 @@ export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string
   ] },
   cobrar: { titulo: 'Cobrar', leccion: 'caja', l: [
     ['En efectivo', 'Toca el billete que te dan. Queda cobrado y sale en grande cuánto devolver.'],
-    ['Por transferencia', 'Toca la cuenta, mira en tu celular que la plata llegó y confirma. Si no ha llegado, queda por cobrar y la app te lo recuerda.'],
+    ['Por transferencia', 'Toca la cuenta, mira en tu celular que la plata llegó y confirma. Si no ha llegado, toca «No ha llegado»: el pedido queda esperando y entra solo a la cocina cuando el banco avise.'],
+    ['Todavía no paga', 'Toca «Aún no paga». Primero se paga y después se cocina: queda en «Esperan pagar» y no gasta comida.'],
     ['Paga una parte y una parte', 'Toca Las dos y escribe cuánto da en efectivo.'],
   ] },
   entregar: { titulo: 'Entregar', l: [['¿Cuándo toco Entregado?', 'Cuando el cliente ya lo tiene en la mano.'], ['¿Lo marqué por error?', 'Toca Deshacer en el aviso de abajo.']] },

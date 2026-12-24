@@ -10,6 +10,10 @@ export const totalDe = (rs: Renglon[], domicilio = 0, descuento = 0) => Math.max
 export const pagosVivos = (o: Pick<Pedido, 'payments'>): Pago[] => o.payments.filter((p) => !p.anulado);
 export const pagado = (o: Pick<Pedido, 'payments'>) => pagosVivos(o).reduce((a, p) => a + p.monto, 0);
 export const saldo = (o: Pick<Pedido, 'payments' | 'total' | 'status'>) => (o.status === 'cancelado' ? 0 : o.total - pagado(o));
+/** Primero se paga y después se cocina: este pedido todavía está esperando la plata. */
+export const sinPagar = (o: Pedido) => !!o.espera && !o.entro && o.status === 'preparando' && saldo(o) > 0;
+/** Desde cuándo corre el tiempo de la cocina. */
+export const desdeCocina = (o: Pick<Pedido, 'entro' | 'createdAt'>) => o.entro ?? o.createdAt;
 export const estadoPago = (o: Pick<Pedido, 'payments' | 'total' | 'status'>): Pedido['payStatus'] => (saldo(o) > 0 ? 'pendiente' : 'pagado');
 
 export function textoPago(o: Pedido): string {
@@ -35,7 +39,7 @@ export function flujo(pedidos: Pedido[]): { at: number; monto: number; metodo: M
   for (const o of pedidos)
     for (const p of o.payments) {
       out.push({ at: p.at, monto: p.monto, metodo: p.metodo, cuenta: p.cuenta });
-      if (p.anulado) out.push({ at: p.anulado.at, monto: -p.monto, metodo: p.metodo, cuenta: p.cuenta });
+      if (p.anulado) out.push({ at: p.anulado.at, monto: -p.monto, metodo: p.anulado.medio ?? p.metodo, cuenta: p.cuenta });
     }
   return out;
 }

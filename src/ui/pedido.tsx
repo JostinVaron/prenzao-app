@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { pagado, saldo, textoPago, valorRenglon } from '../nucleo/cuentas';
+import { saldo, sinPagar, textoPago, valorRenglon } from '../nucleo/cuentas';
 import { pedirPermiso } from '../acceso/Autorizar';
 import { anotar, usePersonas, useTabla } from '../nucleo/datos';
 import { celular, dinero, hora, limpiar } from '../nucleo/formato';
 import { useEtiquetas } from '../nucleo/hooks';
-import { anularPago, avanzar, cancelar, CANAL, devolver, ESTADO, mensajeCliente, siguiente } from '../nucleo/pedidos';
+import { anularPago, avanzar, CANAL, cocinarSinPagar, devolver, ESTADO, mensajeCliente, siguiente } from '../nucleo/pedidos';
 import { abrirWhatsApp, toque } from '../nucleo/plataforma';
 import type { Estado, Pedido } from '../nucleo/tipos';
+import { Cancelar } from './devolver';
 import { avisar, Boton, Enlace, Fila, Motivo, nombreCorto, Pantalla, Renglon, type Tono } from './kit';
 
 export const HACE: Record<string, string> = { listo: 'Listo', enviado: 'Salió', entregado: 'Entregado' };
@@ -41,7 +42,7 @@ export function VerPedido({ id, tono, volver, cambiar, cobrar }: { id: string; t
       pie={!vivo ? undefined : debe > 0 ? <><div className="cuenta-pie"><span>Por cobrar</span><span className="precio">{dinero(debe)}</span></div><Boton g onClick={() => cobrar(o)}>Cobrar</Boton></> : sig ? <Boton g onClick={() => void avanzarConDeshacer(o, et(o))}>{sig === 'listo' ? 'Ya está listo' : HACE[sig]}</Boton> : undefined}>
       <div className="dos">
         <div>
-          <p className="apunte">{CANAL[o.channel]}. {ESTADO[o.status]}. Entró a las {hora(o.createdAt)}.</p>
+          <p className="apunte">{CANAL[o.channel]}. {sinPagar(o) ? 'Espera el pago para entrar a la cocina' : ESTADO[o.status]}. Entró a las {hora(o.createdAt)}.</p>
           {o.items.map((r) => <Fila key={r.id} a={<><b>{r.qty}</b> {r.name}{r.extras?.map((e) => ` + ${e.name}`)}{r.note && <><br /><b>{limpiar(r.note)}</b></>}</>} b={dinero(valorRenglon(r))} />)}
           {o.deliveryFee > 0 && <Fila a="Domicilio" b={dinero(o.deliveryFee)} />}
           {!!o.descuento && <Fila a="Descuento" b={dinero(-o.descuento)} />}
@@ -54,6 +55,7 @@ export function VerPedido({ id, tono, volver, cambiar, cobrar }: { id: string; t
         </div>
         <div>
           {o.payments.map((p) => <Renglon key={p.id} t={p.metodo === 'efectivo' ? 'Efectivo' : p.cuenta ?? 'Transferencia'} sub={p.anulado ? `Devuelto: ${p.anulado.motivo ?? ''}` : `Pagó a las ${hora(p.at)}`} v={dinero(p.monto)}>{!p.anulado && vivo && <Enlace onClick={() => setDev(p.id)}>Devolver</Enlace>}</Renglon>)}
+          {sinPagar(o) && <Renglon t="Cocinar sin cobrar" sub="Lo decide el encargado" onClick={async () => { if (!(await pedirPermiso(`Cocinar el ${et(o)} sin cobrar`))) return; void anotar('caja', `Mandó a cocina el ${et(o)} sin cobrar`); await cocinarSinPagar(o.id); avisar(`${et(o)} entró a la cocina`); }} />}
           {vivo && <Renglon t="Cambiar el pedido" onClick={() => cambiar(o)} />}
           <Renglon t="Avisar por WhatsApp" onClick={() => abrirWhatsApp(o.customer?.phone, mensajeCliente(o, et(o)))} />
           {['listo', 'enviado', 'entregado'].includes(o.status) && <Renglon t="Devolver a cocina" onClick={() => { void devolver(o.id, 'preparando'); avisar(`${et(o)} volvió a la cocina`); }} />}
@@ -62,10 +64,9 @@ export function VerPedido({ id, tono, volver, cambiar, cobrar }: { id: string; t
           {historia && [...o.log].reverse().map((e, k) => <Fila key={k} a={<>{e.status === 'pago' ? 'Cobrado' : e.status === 'devolucion' ? 'Devolución' : e.status === 'cambio' ? 'Cambio' : e.status === 'aviso' ? 'Cocina' : ESTADO[e.status as Estado] ?? 'Nota'}{e.detail ? `: ${limpiar(e.detail)}` : ''}{e.by ? `, por ${nombreCorto(personas, e.by)}` : ''}</>} b={hora(e.at)} />)}
         </div>
       </div>
-      <Motivo abierta={baja} titulo={`¿Por qué se cancela?`} sub={pagado(o) ? `Hay que devolverle ${dinero(pagado(o))} al cliente. Se descuenta de la caja.` : 'Queda registrado. Ningún pedido se borra.'} opciones={MOTIVOS} boton={pagado(o) ? 'Devolver y cancelar' : 'Cancelar pedido'} cerrar={() => setBaja(false)}
-        listo={async (m) => { if (!(await pedirPermiso(`Cancelar el pedido ${et(o)}`))) return; setBaja(false); void anotar('cancelacion', `Canceló el ${et(o)} de ${dinero(o.total)}. ${m}`); await cancelar(o.id, m); toque.warn(); avisar(`${et(o)} cancelado`, 'ojo'); volver(); }} />
+      <Cancelar o={o} n={et(o)} abierta={baja} cerrar={() => setBaja(false)} motivos={MOTIVOS} fin={volver} />
       <Motivo abierta={!!dev} titulo="¿Por qué se devuelve?" sub="La plata sale de la caja y el pedido queda por cobrar." opciones={['Se cobró dos veces', 'Era otra forma de pago', 'Reclamo del cliente']} boton="Devolver el pago" cerrar={() => setDev(null)} listo={async (m) => { if (!(await pedirPermiso(`Devolver un pago del pedido ${et(o)}`))) return; void anotar('devolucion', `Devolvió un pago del ${et(o)}. ${m}`); await anularPago(o.id, dev!, m); setDev(null); avisar('Pago devuelto'); }} />
     </Pantalla>
   );
 }
-export const estadoCorto = (o: Pedido) => (o.status === 'cancelado' ? 'Cancelado' : saldo(o) > 0 ? 'Por cobrar' : textoPago(o));
+export const estadoCorto = (o: Pedido) => (o.status === 'cancelado' ? 'Cancelado' : sinPagar(o) ? 'Espera el pago' : saldo(o) > 0 ? 'Por cobrar' : textoPago(o));

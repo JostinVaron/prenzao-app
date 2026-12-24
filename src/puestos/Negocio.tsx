@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { agotadoEn, CATEGORIAS, nombreCompleto, precioEn } from '../nucleo/carta';
-import { cuentaCaja, masVendidos } from '../nucleo/cuentas';
+import { cuentaCaja, desdeCocina, masVendidos } from '../nucleo/cuentas';
 import { ajustar, anotar, guardar, guardarNegocio, guardarSede, historia, PRACTICA, rolDe, uid, useAjustes, useCarta, useNegocio, usePersonas, useSede, useTabla } from '../nucleo/datos';
 import { diaCorto, dinero, hace, horaCorta, inicioDelDia, moverDia, plural } from '../nucleo/formato';
 import { hlcNow } from '../nucleo/hlc';
@@ -109,7 +109,7 @@ function Ventas() {
   const por = (m: string) => f.filter((p) => p.metodo === m).reduce((x, p) => x + p.monto, 0);
   const venta = ps.reduce((x, o) => x + o.total, 0), ef = por('efectivo'), tr = por('transferencia');
   const gasto = gBase.filter((g) => mio(g.sede) && !g.deleted).reduce((x, g) => x + g.amount, 0);
-  const mins = ps.map((o) => { const l = o.log.find((e) => e.status === 'listo'); return l ? (l.at - o.createdAt) / 60000 : 0; }).filter((m) => m > 0 && m < 180);
+  const mins = ps.map((o) => { const l = o.log.find((e) => e.status === 'listo'); return l ? (l.at - desdeCocina(o)) / 60000 : 0; }).filter((m) => m > 0 && m < 180);
   const toma = ps.map((o) => o.tomo).filter((t): t is NonNullable<typeof t> => !!t && t.s < 600), prom = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
   const acep = ps.filter((o) => o.source === 'web').map((o) => (o.log.find((e) => e.status === 'preparando')?.at ?? 0) - o.createdAt).filter((m) => m > 0 && m < 3600_000);
   const meta = r === 'hoy' || r === 'ayer' ? n.sedes.filter((s) => mio(s.id)).reduce((x, s) => x + s.meta, 0) : 0;
@@ -264,6 +264,7 @@ function Tiempos() {
   return (
     <div className="angosto">
       <Grupo t="Un pedido debe salir en"><Fichas valor={String(n.prepTargetMin)} opciones={min(['6', '8', '10', '12', '15'])} poner={(v) => void guardarNegocio({ prepTargetMin: Number(v) })} /></Grupo>
+      <Interruptor on={n.pagaPrimero !== false} poner={(pagaPrimero) => void guardarNegocio({ pagaPrimero })} sub="El pedido entra a la cocina cuando está pago. Apagado, se puede cocinar y cobrar después.">Primero se paga, después se cocina</Interruptor>
       <Grupo t="Recordar un cobro a los"><Fichas valor={String(n.reminderMinutes)} opciones={min(['3', '5', '10', '15'])} poner={(v) => void guardarNegocio({ reminderMinutes: Number(v) })} /></Grupo>
       <Grupo t="El día termina a las" ayuda="Lo que vendan después de medianoche cuenta para el día anterior."><Fichas valor={String(n.dayCutoffHour)} opciones={['0', '2', '4', '6'].map((v) => ({ v, t: horaCorta(Number(v)) }))} poner={(v) => void guardarNegocio({ dayCutoffHour: Number(v) })} /></Grupo>
     </div>
@@ -366,9 +367,9 @@ function EditarSede({ s, cerrar }: { s: Sede | null; cerrar: () => void }) {
       <Campo t="WhatsApp de esta sede" ayuda="El cliente puede escribir a este número."><input className="entrada" inputMode="tel" value={d.whatsapp ?? ''} onChange={(e) => poner({ whatsapp: e.target.value })} /></Campo>
       <Campo t="Dirección" ayuda="Sale en el mensaje al cliente que recoge."><input className="entrada" value={d.direccion ?? ''} onChange={(e) => poner({ direccion: e.target.value })} /></Campo>
       <div className="pareja"><Campo t="Abre"><input className="entrada" type="time" value={d.abre ?? ''} onChange={(e) => poner({ abre: e.target.value || undefined })} /></Campo><Campo t="Cierra"><input className="entrada" type="time" value={d.cierra ?? ''} onChange={(e) => poner({ cierra: e.target.value || undefined })} /></Campo></div>
-      <Campo t="Valor del domicilio" ayuda="En cero, la caja lo pone al aceptar cada pedido."><CampoPlata v={d.domicilio} poner={(domicilio) => poner({ domicilio })} /></Campo>
+      <Campo t="Valor del domicilio" ayuda="En cero no se cobra. El cliente paga el total antes de que cocines, así que tiene que quedar cerrado."><CampoPlata v={d.domicilio} poner={(domicilio) => poner({ domicilio })} /></Campo>
       <Campo t="Domicilio desde" ayuda="Pedido mínimo para llevarlo. En cero, sin mínimo."><CampoPlata v={d.minimo ?? 0} poner={(v) => poner({ minimo: v || undefined })} /></Campo>
-      <Campo t="Llave Bre-B" ayuda="Con ella el cliente puede pagar desde la página. La caja confirma que llegó."><input className="entrada" autoComplete="off" value={d.llave?.valor ?? ''} onChange={(e) => poner({ llave: { ...d.llave, valor: e.target.value.trim() } })} /></Campo>
+      <Campo t="Llave Bre-B" ayuda="Sin llave la página no recibe pedidos: primero se paga y después se cocina."><input className="entrada" autoComplete="off" value={d.llave?.valor ?? ''} onChange={(e) => poner({ llave: { ...d.llave, valor: e.target.value.trim() } })} /></Campo>
       {d.llave?.valor && <Campo t="¿A nombre de quién?" ayuda="El cliente lo compara antes de enviar la plata."><input className="entrada" value={d.llave.nombre ?? ''} onChange={(e) => poner({ llave: { ...d.llave!, nombre: e.target.value } })} /></Campo>}
       <Campo t="Meta de venta al día" ayuda="En cero no se muestra."><CampoPlata v={d.meta} poner={(meta) => poner({ meta })} /></Campo>
       <Campo t="Base de la caja"><CampoPlata v={d.base} poner={(base) => poner({ base })} /></Campo>

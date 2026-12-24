@@ -55,9 +55,10 @@ export async function crearPedido(b: Borrador, pagos: Pago[] = []): Promise<Pedi
       log: [suceso('preparando', at), ...(status === 'listo' ? [suceso('listo', at + 1)] : []), ...pagos.map((p) => suceso('pago', p.at, detallePago(p)))],
     };
     o.payStatus = estadoPago(o);
+    if (n.pagaPrimero !== false && o.payStatus === 'pendiente' && status === 'preparando') { o.espera = at; o.log = [suceso('nota', at, 'Espera el pago para entrar a la cocina')]; }
     await guardar('orders', o);
     recordarCliente(o);
-    if (o.payStatus === 'pendiente' && o.channel !== 'domicilio') avisoCobro(o.id, `Falta cobrar el ${o.number}`, `${dinero(saldo(o))} sin confirmar`, n.reminderMinutes);
+    if (o.payStatus === 'pendiente' && (o.espera || o.channel !== 'domicilio')) avisoCobro(o.id, `Falta cobrar el ${o.number}`, `${dinero(saldo(o))} sin confirmar`, n.reminderMinutes);
     return o;
   } finally {
     creando = false;
@@ -117,13 +118,17 @@ export async function devolver(id: string, a: Estado) {
   });
 }
 
+/** Pagó: ahora sí corre el tiempo de la cocina. */
+const entrar = (o: Pedido, por?: string): Pedido => (!o.espera || o.entro ? o : { ...o, entro: Date.now(), statusAt: Date.now(), log: [...o.log, suceso('preparando', Date.now(), por)] });
+/** Solo el encargado: cocinar antes de cobrar. Queda escrito quién lo decidió. */
+export const cocinarSinPagar = (id: string) => mutar('orders', id, (c) => (c?.espera && !c.entro ? { ...entrar(c, 'Sin cobrar'), updatedAt: Date.now() } : undefined));
 export async function pagar(id: string, pagos: Pago[]) {
   const o = await mutar('orders', id, (c) => {
     pagos = pagos.filter((p) => !c?.payments.some((x) => x.id === p.id)); // el mismo aviso visto por dos equipos no paga dos veces
     if (!c || !pagos.length) return;
     const n: Pedido = { ...c, payments: [...c.payments, ...pagos], updatedAt: Date.now(), lastNudgeAt: undefined, log: [...c.log, ...pagos.map((p) => suceso('pago', p.at, detallePago(p)))] };
     n.payStatus = estadoPago(n);
-    return n;
+    return n.payStatus === 'pagado' ? entrar(n) : n;
   });
   if (o?.payStatus === 'pagado') quitarAvisoCobro(id);
   return o;
@@ -140,16 +145,16 @@ export function anularPago(id: string, pagoId: string, motivo: string) {
   });
 }
 
-/** Cancelar devuelve lo pagado: la salida de plata queda registrada en la caja. */
-export async function cancelar(id: string, motivo: string) {
+/** Cancelar un pedido pago siempre dice qué pasó con la plata: se devolvió ya, y cómo, o queda pendiente a la vista de todos. */
+export async function cancelar(id: string, motivo: string, medio: Metodo | 'pendiente' | 'igual' = 'igual') {
   const o = await mutar('orders', id, (c) => {
     if (!c || c.status === 'cancelado') return;
-    const at = Date.now();
-    const vivos = pagosVivos(c);
+    const at = Date.now(), vivos = pagosVivos(c), monto = pagado(c), luego = medio === 'pendiente';
     const n: Pedido = {
       ...c, status: 'cancelado', statusAt: at, updatedAt: at, cancelReason: motivo,
-      payments: c.payments.map((p) => (p.anulado ? p : { ...p, anulado: { at, by: yo(), motivo } })),
-      log: [...c.log, ...vivos.map((p) => suceso('devolucion', at, detallePago(p))), suceso('cancelado', at, motivo)],
+      payments: luego ? c.payments : c.payments.map((p) => (p.anulado ? p : { ...p, anulado: { at, by: yo(), motivo, ...(medio !== 'igual' && medio !== p.metodo ? { medio } : {}) } })),
+      ...(monto > 0 ? { devol: { ...c.devol, monto, estado: luego ? ('pendiente' as const) : ('hecha' as const), at, by: yo(), ...(luego ? {} : { medio: medio === 'igual' ? vivos[0].metodo : medio as Metodo }) } } : {}),
+      log: [...c.log, ...(luego ? [] : vivos.map((p) => suceso('devolucion', at, detallePago({ ...p, metodo: medio === 'igual' ? p.metodo : (medio as Metodo) })))), suceso('cancelado', at, luego && monto ? `${motivo}. Falta devolver ${dinero(monto)}` : motivo)],
     };
     n.payStatus = estadoPago(n);
     return n;
@@ -157,6 +162,16 @@ export async function cancelar(id: string, motivo: string) {
   quitarAvisoCobro(id);
   return o;
 }
+/** La plata que había quedado pendiente ya se devolvió. */
+export const devolverPlata = (id: string, medio: Metodo) => mutar('orders', id, (c) => {
+  if (!c?.devol || c.devol.estado === 'hecha') return;
+  const at = Date.now();
+  return { ...c, updatedAt: at, devol: { ...c.devol, estado: 'hecha' as const, medio, at, by: yo() }, payments: c.payments.map((p) => (p.anulado ? p : { ...p, anulado: { at, by: yo(), motivo: 'Devolución', ...(medio !== p.metodo ? { medio } : {}) } })), log: [...c.log, suceso('devolucion', at, `${medio === 'efectivo' ? 'Efectivo' : 'Transferencia'} ${dinero(c.devol.monto)}`)] };
+});
+export const marcarVisto = (id: string) => mutar('orders', id, (c) => (c && !c.visto ? { ...c, visto: { at: Date.now(), by: yo() }, updatedAt: Date.now() } : undefined));
+export const llaveDevolucion = (id: string, llave: string) => mutar('orders', id, (c) => (c?.devol && c.devol.llave !== llave ? { ...c, devol: { ...c.devol, llave }, updatedAt: Date.now() } : undefined));
+/** Se demora más o menos: el cliente lo ve al instante. */
+export const cambiarMinutos = (id: string, prometido: number) => mutar('orders', id, (c) => (c ? { ...c, prometido, _c: hlcNow(), updatedAt: Date.now() } : undefined));
 
 /** "Después": solo calla el aviso en este equipo. */
 export async function posponer(id: string) {

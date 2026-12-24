@@ -6,13 +6,14 @@ on:
     branches: ['v1-prenzao']
     paths: ['servidor/**', 'src/**', 'public/**', 'package.json', 'vite.config.ts', '.github/workflows/servidor.yml']
   workflow_dispatch:
+  workflow_call: # lo llama la compilación de Android para dejar el APK nuevo en prenzao.com/app
 
 permissions:
   contents: read
 
 concurrency:
   group: servidor
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publicar:
@@ -40,6 +41,18 @@ jobs:
         working-directory: servidor
       - name: App del equipo en prenzao.com/app (iPhone y computador)
         run: npm ci && npm run typecheck && npx vitest run && npx vite build --outDir servidor/public/app --emptyOutDir
+      # El repositorio es privado: el instalador se baja de prenzao.com, no de GitHub
+      - name: Instalador de Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          R=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=5" --jq '[.[] | select(.draft|not) | {t: .tag_name, a: [.assets[] | select(.name|endswith(".apk"))][0].url} | select(.a != null)][0]')
+          U=$(echo "$R" | jq -r .a); T=$(echo "$R" | jq -r .t)
+          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$U" -o servidor/public/app/Prenzao.apk
+          unzip -tq servidor/public/app/Prenzao.apk
+          node -e "const t='$T';require('fs').writeFileSync('servidor/public/app/version.json',JSON.stringify({v:t.replace(/^v/,''),n:Number(t.split('build.')[1]||0)}))"
+          ls -la servidor/public/app/Prenzao.apk; cat servidor/public/app/version.json
       - run: npx wrangler deploy
         working-directory: servidor
       # Pagos en línea: se encienden solos el día que existan estos tres secretos

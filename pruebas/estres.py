@@ -8,8 +8,8 @@ from playwright.async_api import async_playwright
 APP = os.environ.get('URL_APP', 'http://localhost:4180/'); SRV = os.environ.get('SRV', 'http://localhost:8787'); N = int(os.environ.get('EQUIPOS', 10)); SEG = int(os.environ.get('SEG', 60))
 MAL = []; random.seed(7)
 def ok(c, m): print('OK   ' if c else 'FALLA', m, flush=True); c or MAL.append(m)
-def http(ruta, cuerpo=None):
-    r = urllib.request.Request(SRV + ruta, data=json.dumps(cuerpo).encode() if cuerpo is not None else None, headers={'content-type': 'application/json'})
+def http(ruta, cuerpo=None, clave=None):
+    r = urllib.request.Request(SRV + ruta, data=json.dumps(cuerpo).encode() if cuerpo is not None else None, headers={'content-type': 'application/json', **({'authorization': 'Bearer ' + clave} if clave else {})})
     try:
         with urllib.request.urlopen(r, timeout=20) as x: return x.status, json.load(x)
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}')
@@ -26,7 +26,7 @@ async def main():
             await c.add_init_script(f"localStorage.setItem('prenzao.servidor','{SRV}')")
             p = await c.new_page(); p.on('pageerror', lambda e: ok(False, f'error en el equipo {i}: {e}')); await p.goto(APP); await p.wait_for_function('window.pz'); E.append((c, p)); return p
         a = await equipo(0)
-        await a.evaluate("async()=>{const id=pz.uid();await pz.guardar('people',{id,name:'Prueba',owner:true,rol:'dueno',tono:0,active:true,createdAt:1});await pz.guardarNegocio({});for(const s of ['trailer','tunal'])await pz.guardarSede(s,{abre:'00:00',cierra:'23:59',web:true});await pz.motor.crear('Prueba');await pz.ajustar({onboarded:true,sede:'trailer',personId:id})}")
+        await a.evaluate("async()=>{const id=pz.uid();await pz.guardar('people',{id,name:'Prueba',owner:true,rol:'dueno',tono:0,active:true,createdAt:1});await pz.guardarNegocio({});for(const s of ['trailer','tunal'])await pz.guardarSede(s,{llave:{valor:'@prueba',nombre:'Prueba'},abre:'00:00',cierra:'23:59',web:true});await pz.motor.crear('Prueba');await pz.ajustar({onboarded:true,sede:'trailer',personId:id})}")
         cod = await a.evaluate('pz.motor.codigo()'); sec = cod.split('.')[1]
         for i in range(1, N):
             p = await equipo(i)
@@ -60,10 +60,16 @@ async def main():
                 await asyncio.sleep(random.uniform(4, 14)); await c.set_offline(True); await asyncio.sleep(random.uniform(1, 7)); await c.set_offline(False)
         async def clientes(j):
             while time.time() < fin:
-                q = {'idem': str(uuid.uuid4()), 'sede': random.choice(['trailer', 'trailer', 'tunal']), 'canal': 'aqui', 'punto': random.randint(1, 6), 'items': [{'id': random.choice(platos), 'qty': random.randint(1, 3)}], 'nombre': f'Cliente {j}', 'pago': 'efectivo'}
+                q = {'idem': str(uuid.uuid4()), 'sede': random.choice(['trailer', 'trailer', 'tunal']), 'canal': 'aqui', 'punto': random.randint(1, 6), 'items': [{'id': random.choice(platos), 'qty': random.randint(1, 3)}], 'nombre': f'Cliente {j}', 'pago': 'llave'}
                 t = time.time(); s, r = await ahttp('/api/pedido', q)
                 while s in (0, 500, 502, 503): await asyncio.sleep(.8); s, r = await ahttp('/api/pedido', q)
-                (web.append(q['idem']) if s == 201 else fallos.append((s, r))); TW.append(time.time() - t)
+                if s != 201: fallos.append((s, r)); continue
+                TW.append(time.time() - t); web.append(q['idem'])
+                t = time.time(); av = {'id': 'a' + q['idem'], 'texto': f"Recibiste ${r['total']:,}", 'at': int(t * 1000)}
+                s1, x = await ahttp(BANCO[0], av, BANCO[1])
+                while s1 != 200: await asyncio.sleep(.8); s1, x = await ahttp(BANCO[0], av, BANCO[1])
+                PG.append(time.time() - t)
+                if x.get('pedido') != r['id']: fallos.append(('pago cruzado', x, r['id']))
                 if random.random() < .2: s2, r2 = await ahttp('/api/pedido', q); assert s != 201 or s2 not in (200, 201) or r2['numero'] == r['numero'], 'el reenvío duplicó'
                 await asyncio.sleep(random.uniform(.1, .8))
         async def apagon():
@@ -72,12 +78,14 @@ async def main():
                 t = time.time(); await asyncio.sleep(2)
                 while (await ahttp('/api/vivo'))[0] != 200: await asyncio.sleep(.5)
                 print(f'     volvió a los {time.time()-t:.0f} s', flush=True)
-        TW = []
+        TW = []; PG = []
+        tb = await a.evaluate('pz.motor.timbre()'); BANCO = (tb['url'].replace(SRV, '').replace('?timbre', '?aviso'), tb['clave'])
         await asyncio.gather(*(trabaja(i, c, p) for i, (c, p) in enumerate(E)), *(cortes(c) for c, _ in E[:5]), *(clientes(j) for j in range(6)), apagon())
         for c, _ in E: await c.set_offline(False)
         hechos = [h for h in hechos if h]; todos = set(hechos) | {f'web-{w}' for w in web}
         print(f'     {len(hechos)} pedidos en caja y {len(web)} de la página en {SEG} s ({(len(hechos)+len(web))/SEG*60:.0f} por minuto), 5 equipos perdiendo la señal')
         TW.sort(); ok(not fallos, f'la página aceptó todos: mitad en {st.median(TW)*1000:.0f} ms, 95 % en {TW[int(len(TW)*.95)]*1000:.0f} ms' + (f' · fallos {fallos[:3]}' if fallos else ''))
+        PG.sort(); ok(len(PG) == len(web), f'cada pago quedó en su pedido: {len(PG)} pagos, mitad en {st.median(PG)*1000:.0f} ms, 95 % en {PG[int(len(PG)*.95)]*1000:.0f} ms')
         async def iguales(seg):
             t = time.time()
             while time.time() - t < seg:
@@ -102,7 +110,7 @@ async def main():
         c = await b.new_context(service_workers='block'); await c.add_init_script(f"localStorage.setItem('prenzao.servidor','{SRV}');window.WebSocket=class{{constructor(){{this.readyState=0;setTimeout(()=>this.onerror&&this.onerror(),30)}}send(){{}}close(){{}}}}")
         p = await c.new_page(); await p.goto(APP); await p.wait_for_function('window.pz'); await p.evaluate("async(s)=>{const u=Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));await pz.ajustar({onboarded:true,sede:'trailer'});await pz.motor.unirse(u,'P')}", sec)
         await p.wait_for_function(f"pz.mem.orders.m.size>={len(ids)}", timeout=40000); i = await p.evaluate(VENDER, 5); await a.wait_for_function("i=>pz.mem.orders.m.has(i)", arg=i, timeout=15000); ok(True, 'con la conexión en vivo bloqueada también recibe y envía')
-        s, r = await ahttp('/api/pedido', {'idem': str(uuid.uuid4()), 'sede': 'trailer', 'canal': 'aqui', 'items': [{'id': platos[0], 'qty': 1, 'precio': 1}], 'nombre': 'x', 'pago': 'efectivo'}); ok(s == 201 and r['total'] > 10000, 'el precio lo pone el servidor, no el celular del cliente')
+        s, r = await ahttp('/api/pedido', {'idem': str(uuid.uuid4()), 'sede': 'trailer', 'canal': 'aqui', 'items': [{'id': platos[0], 'qty': 1, 'precio': 1}], 'nombre': 'x', 'pago': 'llave'}); ok(s == 201 and r['total'] > 10000, 'el precio lo pone el servidor, no el celular del cliente')
         await b.close()
     print(f'\n{len(MAL)} fallas'); sys.exit(bool(MAL))
 asyncio.run(main())

@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { hoy, useAjustes, useNegocio, useTabla } from './datos';
-import { estadoPago, etiquetas } from './cuentas';
+import { desdeCocina, estadoPago, etiquetas, sinPagar } from './cuentas';
 import type { Pedido } from './tipos';
 
 // Un solo reloj para toda la app: menos trabajo y todos los tiempos cambian a la vez.
@@ -45,9 +45,9 @@ export function usePedidos(sede?: string) {
     const porHora = (a: Pedido, b: Pedido) => a.createdAt - b.createdAt;
     const activos = propios.filter((o) => ACTIVOS.includes(o.status)).sort(porHora);
     return {
-      activos,
+      activos: activos.filter((o) => !sinPagar(o)),
       porAceptar: propios.filter((o) => o.status === 'nuevo').sort(porHora),
-      cocina: activos.filter((o) => o.status === 'preparando').sort((a, b) => Number(!!b.customer?.urgent) - Number(!!a.customer?.urgent) || porHora(a, b)),
+      cocina: activos.filter((o) => o.status === 'preparando' && !sinPagar(o)).sort((a, b) => Number(!!b.customer?.urgent) - Number(!!a.customer?.urgent) || desdeCocina(a) - desdeCocina(b)),
       listos: activos.filter((o) => o.status === 'listo').sort((a, b) => a.statusAt - b.statusAt),
       camino: activos.filter((o) => o.status === 'enviado').sort((a, b) => a.statusAt - b.statusAt),
       porCobrar: propios.filter((o) => o.status !== 'cancelado' && o.status !== 'nuevo' && estadoPago(o) === 'pendiente').sort(porHora),

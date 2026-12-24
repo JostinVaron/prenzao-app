@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { resumenItems } from '../nucleo/cuentas';
+import { resumenItems, sinPagar } from '../nucleo/cuentas';
 import { useAjustes, useNegocio } from '../nucleo/datos';
 import { useAhora, useEtiquetas, usePedidos } from '../nucleo/hooks';
 import { posponer } from '../nucleo/pedidos';
@@ -36,7 +36,7 @@ export function Vigia({ puesto }: { puesto?: Puesto }) {
       void avisarYa(`El ${et(o)} está listo`, dom ? 'Para salir a domicilio' : 'Para entregar', o.id + 'l');
     }
   }, [activos, puesto]);
-  const debe = puesto === 'caja' ? porCobrar.find((o) => (o.channel !== 'domicilio' || o.status === 'entregado') && ahora - Math.max(o.createdAt, o.lastNudgeAt ?? 0) >= n.reminderMinutes * 60000) : undefined;
+  const debe = puesto === 'caja' ? porCobrar.find((o) => (o.channel !== 'domicilio' || o.status === 'entregado' || sinPagar(o)) && ahora - Math.max(o.createdAt, o.lastNudgeAt ?? 0) >= n.reminderMinutes * 60000) : undefined;
   useEffect(() => {
     if (!debe) return;
     sonar('pendiente');

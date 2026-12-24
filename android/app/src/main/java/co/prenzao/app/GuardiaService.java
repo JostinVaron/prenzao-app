@@ -96,7 +96,8 @@ public class GuardiaService extends Service {
             boolean turno = enHoras();
             try {
                 if (turno) despierto.acquire(120_000);
-                if (!visible) {
+                AvisosPago.enviar(this); // pagos que no alcanzaron a salir por falta de señal
+                if (!visible || AvisosPago.lee(this)) {
                     JSONObject r = preguntar();
                     fallas = 0;
                     ultima = System.currentTimeMillis();
@@ -127,12 +128,19 @@ public class GuardiaService extends Service {
         return false;
     }
 
-    private JSONObject preguntar() throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(prefs(this).getString("url", "")).openConnection();
+    private JSONObject preguntar() throws Exception { return pedir(this, "timbre", null); }
+
+    /** Habla con el servidor de Prenzao. Siempre por conexión cifrada y con la clave del negocio. */
+    static JSONObject pedir(Context x, String que, JSONObject cuerpo) throws Exception {
+        String u = prefs(x).getString("url", "");
+        if (u.isEmpty()) throw new Exception("sin conectar");
+        u = u.replaceFirst("\\?timbre", "?" + que) + "&lector=" + (AvisosPago.lee(x) ? "1" : "0");
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
         c.setConnectTimeout(9000);
         c.setReadTimeout(9000);
-        c.setRequestProperty("Authorization", "Bearer " + prefs(this).getString("clave", ""));
+        c.setRequestProperty("Authorization", "Bearer " + prefs(x).getString("clave", ""));
         try {
+            if (cuerpo != null) { byte[] b = cuerpo.toString().getBytes("UTF-8"); c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.length); c.getOutputStream().write(b); }
             if (c.getResponseCode() != 200) throw new Exception("http " + c.getResponseCode());
             InputStream in = c.getInputStream();
             ByteArrayOutputStream o = new ByteArrayOutputStream();

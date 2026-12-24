@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { pedirPermiso } from '../acceso/Autorizar';
 import { Signo } from '../marca/Signo';
 import { agotadoEn, CATEGORIAS, COMBO, EXTRAS, llano, precioEn, visibleEn } from '../nucleo/carta';
-import { masVendidos, resumenItems, saldo, unidades, valorRenglon } from '../nucleo/cuentas';
+import { masVendidos, resumenItems, saldo, sinPagar, unidades, valorRenglon } from '../nucleo/cuentas';
 import { mem, useCarta, useNegocio, useSede, useTabla, verSede } from '../nucleo/datos';
 import { celular, dinero, hora, limpiar, plural, soloDigitos } from '../nucleo/formato';
 import { useAhora, useAncho, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
@@ -12,6 +12,8 @@ import { alCompartir, leerPortapapeles, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import type { Canal, Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { Cobrar, type Cobrado } from '../ui/cobrar';
+import { Mirar } from '../ui/arriba';
+import { useEsperan, type Esperando } from '../nucleo/sync/estado';
 import { Burbuja } from '../ui/burbuja';
 import { aBorrador, agregar, dejarEnEspera, domicilioDe, editarEnComanda, limpiarComanda, notasDe, ponerComanda, ponerRenglon, retomar, totalComanda, useComanda, useEspera, verComanda } from '../ui/comanda';
 import { Foto } from '../ui/foto';
@@ -34,7 +36,9 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
   const turnos = useTabla('turnos');
   const { listos, porCobrar, hoy } = usePedidos();
   const mano = listos.filter((o) => o.channel !== 'domicilio');
-  const sueltos = porCobrar.filter((o) => o.channel !== 'domicilio' || o.status === 'entregado');
+  const sueltos = porCobrar.filter((o) => o.channel !== 'domicilio' || o.status === 'entregado' || sinPagar(o));
+  const web = useEsperan().filter((e) => e.sede === sede.id);
+  const [mira, setMira] = useState<Esperando | null>(null);
   const base = { tono: 'naranja' as Tono, dir, nombre: `${r.v}${r.id ?? ''}` };
   const n = unidades(c.items);
   const total = totalComanda(c);
@@ -69,11 +73,13 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
 
   const terminar = async ({ pagos, cambio, pagaCon }: Cobrado) => {
     if (r.id) {
+      const estaba = pedidos.find((x) => x.id === r.id);
+      if (!pagos.length) return volver();
       const o = await pagar(r.id, pagos);
       if (!o) return volver();
       if (pagos.length) sonar('cobrado');
       if (pagos.length && o.status === 'listo' && o.channel !== 'domicilio') await avanzar(o.id, 'entregado');
-      return pagos.length ? irA({ v: 'hecho', hecho: { numero: et(o), titulo: 'Cobrado', cambio, tono: 'verde' } }) : inicio();
+      return pagos.length ? irA({ v: 'hecho', hecho: { numero: et(o), titulo: estaba && sinPagar(estaba) ? 'Pagado, ya está en cocina' : 'Cobrado', cambio, tono: 'verde' } }) : inicio();
     }
     if (pagaCon) ponerComanda({ pagaCon });
     const o = await crearPedido(aBorrador(verComanda()), pagos);
@@ -81,7 +87,7 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
     toque.success();
     if (pagos.length) sonar('cobrado');
     limpiarComanda();
-    irA({ v: 'hecho', hecho: { numero: String(o.number), titulo: o.status === 'listo' ? 'Listo para entregar' : 'Ya está en cocina', cambio, tono: 'naranja' } });
+    irA({ v: 'hecho', hecho: { numero: String(o.number), titulo: sinPagar(o) ? 'Esperando el pago' : o.status === 'listo' ? 'Listo para entregar' : 'Ya está en cocina', cambio, tono: 'naranja' } });
   };
   const guardarCambios = async () => {
     const o = await editarPedido(c.editando!, aBorrador(c));
@@ -120,7 +126,7 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
     case 'menu': return (
       <Pantalla {...base} titulo="Caja" volver={volver} ayuda="caja"><div className="dos"><div>
         <Renglon t="Por entregar" sub={mano.length ? undefined : 'Nada esperando'} hay={mano.length} onClick={() => ir({ v: 'entregar' })} />
-        <Renglon t="Por cobrar" sub={sueltos.length ? undefined : 'Todo está cobrado'} hay={sueltos.length} onClick={() => ir({ v: 'porcobrar' })} />
+        <Renglon t="Esperan pagar" sub={sueltos.length + web.length ? undefined : 'Todo está cobrado'} hay={sueltos.length + web.length} onClick={() => ir({ v: 'porcobrar' })} />
         <Renglon t="En espera" sub={espera.length ? undefined : 'Pedidos a medio tomar'} hay={espera.length} onClick={() => ir({ v: 'espera' })} />
       </div><div>
         <Renglon t="Llegó por WhatsApp" sub="Pega el mensaje y se arma solo" onClick={() => ir({ v: 'whatsapp' })} />
@@ -148,9 +154,11 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
       </Pantalla>
     );
     case 'porcobrar': return (
-      <Pantalla {...base} titulo="¿Cuál vas a cobrar?" volver={volver}>
+      <Pantalla {...base} titulo="Esperan pagar" volver={volver}>
         {sueltos.map((o) => <Renglon key={o.id} num={et(o)} t={deQuien(o)} sub={queLleva(o)} v={dinero(saldo(o))} onClick={() => ir({ v: 'cobrar', id: o.id })} />)}
-        {!sueltos.length && <Vacio t="Todo cobrado" />}
+        {web.length > 0 && <><h2 className="sub">En la página, pagando</h2>{web.map((e) => <Renglon key={e.id} num={`W${e.numero}`} t={limpiar(e.nombre)} sub={e.estado === 'vencido' ? 'Se le venció el tiempo' : e.aviso ? 'Dice que ya pagó' : `Pidió a las ${hora(e.at)}`} v={dinero(e.valor)} onClick={() => setMira(e)} />)}<p className="apunte">Entran solos cuando el banco avisa. Tócalos solo si ya viste la plata en la cuenta.</p></>}
+        {!sueltos.length && !web.length && <Vacio t="Todo cobrado" />}
+        <Mirar e={mira} cerrar={() => setMira(null)} />
       </Pantalla>
     );
     case 'pedidos': return <Lista base={base} hoy={hoy} et={et} volver={volver} ver={(id) => ir({ v: 'pedido', id })} />;

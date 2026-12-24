@@ -15,6 +15,13 @@ export function publicar(c: Partial<EstadoSincro>) {
 }
 export const useSincro = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => e);
 
+/** Clientes que están pagando en la página: todavía no son pedidos. */
+export interface Esperando { id: string; sede: string; numero: number; nombre: string; celular?: string; valor: number; at: number; estado: string; aviso?: number; quien?: string; lector: boolean }
+let esperan: Esperando[] = [];
+export function ponerEsperan(l: Esperando[]) { if (JSON.stringify(l) === JSON.stringify(esperan)) return; esperan = l; oy.forEach((o) => o()); }
+export const verEsperan = () => esperan;
+export const useEsperan = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => esperan);
+
 export const motor = async () => (await import('./motor')).motor;
 export async function arrancarSincro() {
   if (PRACTICA || sinDisco) return;
