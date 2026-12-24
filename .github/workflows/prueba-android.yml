@@ -35,6 +35,3 @@ jobs:
           disk-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: adb install -r android/app/build/outputs/apk/release/app-release.apk && node pruebas/android.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: pantallas, path: /tmp/*.png, if-no-files-found: ignore }

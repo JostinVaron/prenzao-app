@@ -1,6 +1,6 @@
 # Casos de la vida real que no son el camino feliz: mesa con QR, local cerrado, sin llave, plata que llega tarde, dos pestañas, devolver y cambiar el pedido.
 import asyncio, json, sys, time, uuid, urllib.request
-sys.path.insert(0,'/home/claude/w')
+sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from playwright.async_api import async_playwright
 from siembra import equipo, SRV
 M=[]

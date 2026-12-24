@@ -41,6 +41,12 @@ export function Arma({ m, sede, abrir }: { m: Menu; sede: Sede; abrir: (p: Plato
         <div class="fila"><Boton c="g claro" onClick={() => abrir(p, sin)}>{sin.length ? 'Pedirlo así' : `Pedirlo, ${plata(p.precio[sede.id])}`}</Boton>{l.length > 1 && <button type="button" class="otro" onClick={() => { vibra(8); setSolo(false); setSin([]); setI(i + 1); }}>Ver otro</button>}</div></div></section>
   );
 }
+/** La comida de cerca, apenas se baja: es lo que abre el hambre. El plato de la foto es el que se pide. */
+export function Corte({ m, sede, abrir }: { m: Menu; sede: Sede; abrir: (p: PlatoWeb) => void }) {
+  const p = m.platos.find((x) => x.id === 'prenzado-pollo-teriyaki'), v = p?.precio[sede.id], u = '/sitio/corte';
+  return p && v ? <section class="corte"><div><h2><Llena t="MIRA" /><Llena t="ADENTRO" /></h2><Boton c="g" onClick={() => abrir(p)}>{p.nombre}, {plata(v)}</Boton></div>
+    <picture><source type="image/avif" srcset={`${u}-s.avif 1000w, ${u}.avif 1624w`} sizes="(min-width: 56rem) 70vw, 165vw" /><img src={`${u}-s.webp`} srcset={`${u}-s.webp 1000w, ${u}.webp 1624w`} sizes="(min-width: 56rem) 70vw, 165vw" width="1624" height="725" loading="lazy" decoding="async" alt={`${p.nombre} partido por la mitad, visto de cerca`} /></picture></section> : null;
+}
 export function Combo({ m, sede, ir }: { m: Menu; sede: Sede; ir: Ir }) {
   const c = m.platos.find((p) => p.id === COMBO), v = c?.precio[sede.id];
   return c && v ? <section class="comb"><Foto id={COMBO} grande m="(min-width: 46rem) 26rem, 60vw" /><div><h2><Llena t="CON PAPAS" /><Llena t="Y GASEOSA" /></h2><p>{plata(v)} más, en cualquier plato.</p><Boton c="g" onClick={() => ir('/carta')}>Escoger el plato</Boton></div></section> : null;

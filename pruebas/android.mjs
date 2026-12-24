@@ -56,7 +56,8 @@ try {
   ok(b1.startsWith('b1:') && b1 !== b2 && !b1.includes('llave-secreta') && (await js(`Capacitor.Plugins.Boveda.abrir({v:'${b1}'})`)).v === 'llave-secreta', 'el almacén de Android cierra y abre la llave');
   ok(await js(`Capacitor.Plugins.Boveda.abrir({v:'${b1.slice(0, -6)}AAAAAA'}).then(()=>false,()=>true)`), 'una llave alterada no abre');
   // si la página falla, el celular avisa; y avisa cuando vuelve
-  sh('shell input keyevent KEYCODE_HOME'); alerta = 'Prueba de falla'; await duerme(22); ok(/Ojo con la p/.test(sh('shell dumpsys notification --noredact')), 'avisa si la página falla'); sh('shell cmd statusbar expand-notifications'); await duerme(2); sh('exec-out screencap -p > /tmp/falla.png'); sh('shell cmd statusbar collapse');
+  // (la app sin negocio unido apaga su guardia sola: se enciende otra vez, como en un celular ya conectado)
+  await js(`${G}.poner({on:true,url:'http://10.0.2.2:9000/api/sala/x?timbre&eq=a&sede=tunal',clave:'abc',horas:[[0,1440]]}).then(()=>1)`); sh('shell input keyevent KEYCODE_HOME'); const antes = veces; await duerme(20); ok(veces > antes, 'la guardia vuelve a preguntar'); alerta = 'Prueba de falla'; await duerme(22); ok(/Ojo con la p/.test(sh('shell dumpsys notification --noredact')), 'avisa si la página falla'); sh('shell cmd statusbar expand-notifications'); await duerme(2); sh('exec-out screencap -p > /tmp/falla.png'); sh('shell cmd statusbar collapse');
   alerta = null; await duerme(22); ok(/ya volvi/.test(sh('shell dumpsys notification --noredact')), 'y avisa cuando vuelve');
   // un celular sacado del negocio deja de preguntar y suelta la clave
   fuera = true; await duerme(24); const q = veces; await duerme(20); ok(veces === q, 'sacado del negocio, no vuelve a preguntar'); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(6); ok(!(await js(`${G}.estado()`)).corriendo, 'y el servicio queda apagado');

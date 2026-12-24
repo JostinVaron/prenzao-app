@@ -1,5 +1,5 @@
 import asyncio, json, sys, time, uuid, urllib.request
-sys.path.insert(0,'/home/claude/w')
+sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from siembra import equipo
 from playwright.async_api import async_playwright
 APP='http://localhost:4180/'; SRV='http://localhost:8787'; M=[]

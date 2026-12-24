@@ -5,7 +5,7 @@ import type { PlatoWeb } from '../src/tipos';
 import { h12, plata, radicar, type Menu, type Sede } from './datos';
 import { GRATIS_MIN } from '../../src/nucleo/cerca';
 import { Cinta } from './Barra';
-import { Arma, Combo, Pasos, Torre } from './Torre';
+import { Corte, Arma, Combo, Pasos, Torre } from './Torre';
 import { Portada } from './Portada';
 import { Boton, Foto, Llena, Logo, Prensado } from './piezas';
 
@@ -21,6 +21,7 @@ export function Inicio({ m, ir, pedir, abrir, sede }: { m: Menu; ir: Ir; pedir: 
     <main>
       <Portada m={m} sede={sede} abrir={abrir} pedir={pedir} />
       <Cinta l={m.modo === 'ensayo' ? ['Muy pronto'] : !sede.abierto ? [] : sede.para ? [`Abrimos a las ${h12(sede.abre)}`] : [`Abierto hasta las ${h12(sede.cierra)}`]} />
+      <Corte m={m} sede={sede} abrir={abrir} />
       <Torre m={m} sede={sede} ir={ir} />
       <Arma m={m} sede={sede} abrir={abrir} />
       <Combo m={m} sede={sede} ir={ir} />
@@ -98,5 +99,5 @@ export const Privacidad = ({ m }: { m: Menu }) => (
     <h2>Tus derechos</h2><p>Puedes conocer, corregir o pedir que borremos tus datos, y retirar tu autorización. Hazlo en la página de Ayuda, con el tipo «Mis datos personales», o por WhatsApp: {m.sedes.map((s) => `${s.nombre} ${tel(s.whatsapp)}`).join(', ')}.</p></main>
 );
 export const Pie = ({ m, ir }: { m: Menu; ir: Ir }) => (
-  <footer class="pie"><div class="ancho"><Logo /><nav aria-label="Prenzao"><b>Prenzao</b><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A></nav><nav aria-label="Ayuda"><b>Ayuda</b><A a="/ayuda" ir={ir}>Preguntas frecuentes</A><A a="/ayuda#pqr" ir={ir}>Peticiones y quejas</A><a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a></nav><nav aria-label="Legal"><b>Legal</b><A a="/terminos" ir={ir}>Términos</A><A a="/datos" ir={ir}>Datos personales</A></nav><nav aria-label="Contacto"><b>Contacto</b>{m.sedes.map((s) => <a key={s.id} href={wa(s.whatsapp)}>{s.nombre} {tel(s.whatsapp)}</a>)}</nav></div><p class="ancho">Prenzao, Bogotá. Imágenes de referencia.</p></footer>
+  <footer class="pie"><div class="ancho"><Logo /><nav aria-label="Prenzao"><b>Prenzao</b><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A></nav><nav aria-label="Ayuda"><b>Ayuda</b><A a="/ayuda" ir={ir}>Preguntas frecuentes</A><A a="/ayuda#pqr" ir={ir}>Peticiones y quejas</A><a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a></nav><nav aria-label="Legal"><b>Legal</b><A a="/terminos" ir={ir}>Términos</A><A a="/datos" ir={ir}>Datos personales</A></nav><nav aria-label="Contacto"><b>Contacto</b>{m.sedes.map((s) => <a key={s.id} href={wa(s.whatsapp)}>{s.nombre} {tel(s.whatsapp).replace(/ /g, '\u00a0')}</a>)}</nav></div><p class="ancho">Prenzao, Bogotá. Imágenes de referencia.</p></footer>
 );

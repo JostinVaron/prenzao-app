@@ -1,6 +1,6 @@
 # Intentar romperlo: precios cambiados, llaves ajenas, inyecciones, avalanchas y avisos de banco falsos. Con los límites encendidos.
 import asyncio, json, sys, time, uuid, urllib.request, urllib.error
-sys.path.insert(0,'/home/claude/w')
+sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from playwright.async_api import async_playwright
 from siembra import equipo, SRV
 M=[]
