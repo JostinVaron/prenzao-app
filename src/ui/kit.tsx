@@ -97,7 +97,7 @@ export function Hoja({ abierta, cerrar, titulo, sub, children, pie, tono = 'ajo'
   useAtras(abierta, cerrar);
   if (!abierta) return null;
   return createPortal(
-    <div role="dialog" aria-modal="true" style={{ position: 'fixed', inset: 0, zIndex: 40 }}>
+    <div role="dialog" aria-modal="true" className="encima">
       <Pantalla tono={tono} titulo={titulo} volver={cerrar} volverT={volverT} pie={pie} dir="ade"><div className="angosto">{sub && <p className="apunte">{sub}</p>}{children}</div></Pantalla>
     </div>,
     document.body,
