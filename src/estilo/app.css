@@ -1788,7 +1788,8 @@ textarea.entrada {
 }
 .cosa.cocido .fase,
 .cosa.cocido .nota-c {
-  display: inline-block; /* el tachado es para el plato, no para lo que dice debajo */
+  display: inline-block; /* el tachado es para el plato, no para lo que dice al lado */
+  margin-left: 0.75rem;
 }
 .cosa.cocido .fase {
   color: var(--verde);

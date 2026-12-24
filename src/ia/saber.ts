@@ -51,8 +51,11 @@ const palabras = (t: string) =>
     .replace(/[^a-z0-9ñ ]/g, ' ')
     .split(/\s+/)
     .filter((x) => x.length > 2 && !VACIAS.has(x));
+const raiz = (x: string) => x.replace(/(amos|emos|imos|ando|iendo|ar|er|ir|as|es|an|en|a|e|o)$/, '');
 const parece = (a: string, b: string) =>
-  a === b || (a.length > 4 && b.length > 4 && (a.startsWith(b.slice(0, -1)) || b.startsWith(a.slice(0, -1)) || distancia(a, b, 1) <= 1));
+  a === b ||
+  (a.length > 5 && b.length > 5 && raiz(a).length > 3 && raiz(a) === raiz(b)) || // cambio, cambiar, cambiamos
+  (a.length > 4 && b.length > 4 && (a.startsWith(b.slice(0, -1)) || b.startsWith(a.slice(0, -1)) || distancia(a, b, 1) <= 1));
 
 /** El plato o insumo del que hablan. Gana el que más palabras comparte; con empate, el nombre más corto. */
 export function cual<T>(q: string, l: T[], n: (x: T) => string, comunes: string[] = []): T | undefined {
@@ -306,7 +309,12 @@ export function buscarAyuda(t: string, tema?: string): { p: string; r: string; n
     .map((x) => {
       const a = palabras(x.p),
         b = palabras(x.r);
-      return { ...x, n: w.reduce((s, y) => s + (a.some((z) => parece(y, z)) ? 1 : b.some((z) => parece(y, z)) ? 0.45 : 0), 0) / w.length + x.mia };
+      return {
+        ...x,
+        n:
+          w.reduce((s, y) => s + (a.includes(y) ? 1 : a.some((z) => parece(y, z)) ? 0.9 : b.some((z) => parece(y, z)) ? 0.45 : 0), 0) / w.length +
+          x.mia,
+      };
     })
     .filter((x) => x.n > 0.1)
     .sort((a, b) => b.n - a.n);

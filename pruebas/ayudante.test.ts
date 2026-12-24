@@ -136,3 +136,14 @@ describe('emergencias, sin internet', () => {
     expect(emergencia(q)).toBeNull(),
   );
 });
+
+it('una pregunta general del manual llega a su página', async () => {
+  Object.assign(globalThis, {
+    addEventListener: () => {},
+    document: { addEventListener: () => {}, documentElement: { dataset: {} } },
+    localStorage: { getItem: () => null, setItem: () => {} },
+  });
+  const { delManual } = await import('../src/ia/directo');
+  expect(delManual('como cambio un plato')?.t).toMatch(/La carta/);
+  expect(delManual('como cambio un pedido')?.t).toMatch(/Pedidos de hoy/);
+});

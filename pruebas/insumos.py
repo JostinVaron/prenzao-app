@@ -49,7 +49,7 @@ async def main():
         # el equipo sin mando de ventas no ve la plata
         await p.evaluate("(async()=>{const id=pz.uid();await pz.guardar('people',{id,name:'Cocinero',rol:'equipo',puestos:['cocina'],tono:0,active:true,createdAt:1});await pz.ajustar({personId:id})})()"); await p.wait_for_timeout(600); await p.evaluate("pz.ir({p:'cocina'})"); await p.wait_for_timeout(500)
         if await p.locator('.cab-q').count():
-            await p.locator('.cab-q').first.click(); await p.locator('.pide input').fill('cuanto llevamos hoy'); await p.keyboard.press('Enter'); await p.wait_for_timeout(600); t=await p.locator('.resp').last.inner_text(); ok(plata not in t and plata not in ' '.join(mando),'a quien no maneja plata no se le dice cuánto se ha vendido')
+            await p.locator('.cab-q').first.click(); await p.locator('.pide input').fill('cuanto llevamos hoy'); mando.clear(); await p.keyboard.press('Enter'); await p.wait_for_timeout(600); t=await p.locator('.resp').last.inner_text(); ok(plata not in t and 'dueños' in t and not mando,f'a quien no maneja plata no se le dice cuánto se ha vendido · {plata} · {t[:160]}')
         await b.close()
     print(len(M),'fallas',M)
 if __name__=='__main__': asyncio.run(main())

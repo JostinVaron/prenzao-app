@@ -7,7 +7,7 @@ import { numero } from './calculo';
 import type { Dicho } from './charla';
 import { fechasHumanas, type Args } from './fechas';
 import { buscarAyuda, type Saber } from './saber';
-import { usar, type Hecho } from './usar';
+import { esDueno, usar, type Hecho } from './usar';
 import type { Velo } from './velo';
 
 const PLATA = String.raw`\$?\s?(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\s*(mil(?:lon(?:es)?)?|k|lucas|barras)?`;
@@ -128,7 +128,7 @@ export function entender(q: string, s: Saber): Orden | null {
     };
   if (/gastad|gastos|gastamos|hemos gastado/.test(k)) return { n: 'gastos', a: { periodo: periodoDe(k, 'este_mes') } };
   if (
-    /vend|ventas|factur|entro|entraron|cuantos pedidos|hora pico|horas pico|a que horas? .*(mas|mucho)|dia .*(fuerte|flojo)|mejor dia|mas pedid|como vamos/.test(
+    /vend|ventas|cuanto (llevamos|hicimos|hemos hecho)|factur|entro|entraron|cuantos pedidos|hora pico|horas pico|a que horas? .*(mas|mucho)|dia .*(fuerte|flojo)|mejor dia|mas pedid|como vamos/.test(
       k,
     )
   ) {
@@ -166,7 +166,9 @@ export function entender(q: string, s: Saber): Orden | null {
 }
 export async function sinPensar(q: string, s: Saber, v: Velo, soloSeguro: boolean): Promise<Dicho | null> {
   const o = entender(q, s);
-  if (!o || (soloSeguro && !o.seguro)) return null;
+  if (!o) return null;
+  if (!esDueno(s) && ['ventas', 'gastos', 'pronostico'].includes(o.n)) return { t: 'Las ventas solo las ven los dueños.', ver: [] }; // no hay nada que pensar
+  if (soloSeguro && !o.seguro) return null;
   const h = await usar(o.n, o.a, s, v);
   if (o.seguro && !h.ver && o.n !== 'equipo') {
     if (soloSeguro) return null; // no salió como se esperaba: que lo piense la IA
