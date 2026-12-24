@@ -8,33 +8,15 @@ import { envio, esLugar } from '../../src/nucleo/cerca';
 import { entro } from '../../src/nucleo/plata';
 import { qrConValor } from '../../src/nucleo/qr';
 import { dibuja } from '../web/servir';
+import { cuerpo, frenar, json, mal, origen, Roto, sha, type Env } from './base';
+import { abreA, diaDe, enHorario } from './horas';
+import { pagina } from './pagina';
+import { Puerta } from './puerta';
+import { ESPERA, olvidar, salaPublica } from './sala-publica';
+import { anotarTx, wompi, type Tx } from './wompi';
 import type { EstadoWeb, MenuWeb, PedidoNuevo, Seguimiento } from './tipos';
 
-interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; WOMPI_PUB?: string; WOMPI_INT?: string; WOMPI_EVT?: string; ACTIVACION: string; AMBIENTE?: string; SIN_LIMITE?: string }
-const enc = new TextEncoder();
-const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-const CORS = { 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' };
-const json = (v: unknown, status = 200) => Response.json(v, { status, headers: { ...CORS, 'cache-control': 'no-store' } });
-const mal = (m: string, status = 400) => json({ error: m }, status);
 
-// Bogotá no cambia de hora: siempre UTC−5
-const bogota = (t = Date.now()) => new Date(t - 5 * 3600000);
-const diaDe = (corte: number, t = Date.now()) => bogota(t - corte * 3600000).toISOString().slice(0, 10);
-export function enHorario(abre?: string, cierra?: string, t = Date.now()) {
-  if (!abre || !cierra) return true;
-  const d = bogota(t), m = d.getUTCHours() * 60 + d.getUTCMinutes();
-  const n = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-  const a = n(abre), c = n(cierra);
-  return a <= c ? m >= a && m < c : m >= a || m < c;
-}
-
-/** Cuándo vuelve a abrir: para dejar listo un pedido hecho fuera de horario. */
-export function abreA(abre: string, t = Date.now()) {
-  const d = bogota(t), m = Number(abre.slice(0, 2)) * 60 + Number(abre.slice(3, 5)), hoy = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return t - (hoy * 60_000 + d.getUTCSeconds() * 1000 + d.getUTCMilliseconds()) + m * 60_000 + (hoy < m ? 0 : 86400_000);
-}
-/** Sala donde esperan los pedidos mientras el negocio conecta la app. Nadie puede entrar a leerla desde afuera. */
-const ESPERA = 'espera';
 
 type Poner = { k: 'poner'; n: number; d: string; base: number; c: string; pub?: { id: string; estado: EstadoWeb; domicilio: number | null; total: number; min?: number; pagado?: boolean; motivo?: string; visto?: boolean; devol?: Seguimiento['devol'] } };
 type AvisoBanco = { id: string; texto: string; at: number; app?: string };
@@ -44,12 +26,12 @@ const PAGAR_MS = 15 * 60_000, TARDE_MS = 2 * 3600_000; // plazo para pagar, y ha
 const llanoS = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 type Mudan = { l: { id: string; at: number; v: string; c: string }[]; e?: { id: string; at: number; valor: number; ip: string; c: string; v: string }[]; num: { k: string; v: string }[] };
+export { Puerta };
 export class Sala extends DurableObject<Env> {
   private sql = this.ctx.storage.sql;
   private seq = 0;
   private epoca = '';
   private menu: MenuWeb | null = null;
-  private golpes = new Map<string, number[]>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -58,7 +40,10 @@ export class Sala extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS web(id TEXT PRIMARY KEY, at INTEGER NOT NULL, v TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS espera(id TEXT PRIMARY KEY, at INTEGER NOT NULL, valor INTEGER NOT NULL, ip TEXT NOT NULL, c TEXT NOT NULL) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS contado(id TEXT PRIMARY KEY, at INTEGER NOT NULL, ip TEXT NOT NULL, cel TEXT NOT NULL) WITHOUT ROWID;`);
+      CREATE TABLE IF NOT EXISTS contado(id TEXT PRIMARY KEY, at INTEGER NOT NULL, ip TEXT NOT NULL, cel TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS fuera(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS freno(k TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS falla(k TEXT PRIMARY KEY, de TEXT NOT NULL, v TEXT NOT NULL, msg TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, desde INTEGER NOT NULL) WITHOUT ROWID;`);
     void ctx.blockConcurrencyWhile(async () => { if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3600_000); });
     this.seq = (this.sql.exec('SELECT MAX(seq) m FROM reg').one().m as number) ?? 0;
     this.epoca = this.leer('epoca') ?? '';
@@ -103,6 +88,7 @@ export class Sala extends DurableObject<Env> {
       const ip = req.headers.get('cf-connecting-ip') ?? '';
       if (!(await this.autorizado(clave, ip))) return mal('Sin permiso', 401);
       const id = (u.searchParams.get('eq') ?? '').slice(0, 64), sede = (u.searchParams.get('sede') ?? '').slice(0, 24);
+      if (this.sacado(id)) { par[1].accept(); par[1].close(4003, 'fuera'); return new Response(null, { status: 101, webSocket: par[0], headers: { 'sec-websocket-protocol': 'pz' } }); }
       this.ctx.acceptWebSocket(par[1], ['equipo', `e:${id}`]);
       par[1].serializeAttachment({ t: 'equipo', id, sede, todo: u.searchParams.get('todo') === '1' } satisfies Adj);
       // si el mismo equipo dejó una conexión vieja colgada, se suelta
@@ -111,17 +97,46 @@ export class Sala extends DurableObject<Env> {
     }
     // Camino de respaldo por HTTP, para redes que no dejan pasar conexiones en vivo
     if (!(await this.autorizado((req.headers.get('authorization') ?? '').replace('Bearer ', ''), req.headers.get('cf-connecting-ip') ?? ''))) return mal('Sin permiso', 401);
-    if (u.searchParams.has('timbre')) { this.latido(u); return json({ l: this.porAceptar() }); }
+    if (this.sacado((u.searchParams.get('eq') ?? '').slice(0, 64))) return json({ fuera: true }, 403);
+    if (u.searchParams.has('timbre')) { this.latido(u); return json({ l: this.porAceptar(), alerta: this.alerta() }); }
+    if (u.searchParams.has('salud')) return json(this.salud());
+    if (u.searchParams.has('sacar')) { const { id } = await cuerpo<{ id: string }>(req, 500); this.sacar(String(id ?? '').slice(0, 64)); return json({ ok: true }); }
     if (Number(req.headers.get('content-length') ?? 0) > 2_000_000) return mal('Demasiado grande', 413);
-    if (u.searchParams.has('aviso')) return json(this.aviso((await req.json()) as AvisoBanco));
-    if (u.searchParams.has('resolver')) return json(this.resolver((await req.json()) as { id: string; si: boolean; by?: string }));
-    const b = (await req.json()) as { desde: number; epoca?: string; poner?: Poner[]; menu?: MenuWeb; sede?: string };
+    if (u.searchParams.has('aviso')) return json(this.aviso(await cuerpo<AvisoBanco>(req)));
+    if (u.searchParams.has('resolver')) return json(this.resolver(await cuerpo<{ id: string; si: boolean; by?: string }>(req)));
+    const b = await cuerpo<{ desde: number; epoca?: string; poner?: Poner[]; menu?: MenuWeb; sede?: string }>(req, 2_000_000);
     this.latido(u);
     const r = (b.poner ?? []).slice(0, 100).map((p) => this.poner(p));
     if (b.menu) this.ponerMenu(b.menu);
     const desde = b.epoca === this.epoca ? b.desde : 0;
     const f = this.sql.exec('SELECT d,seq,c FROM reg WHERE seq>? ORDER BY seq LIMIT ?', desde, PAGINA).toArray().map((x) => [x.d, x.seq, x.c]);
     return json({ epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', r, f, fin: f.length < PAGINA, esperan: this.esperan() });
+  }
+
+  // ------------------------------------------------------------------ equipos y salud
+  private sacado(id: string) { return !!id && this.sql.exec('SELECT 1 FROM fuera WHERE id=?', id).toArray().length > 0; }
+  /** Se perdió un celular: apenas se conecte, borra lo que tiene y queda por fuera. Los demás siguen trabajando. */
+  private sacar(id: string) {
+    if (!id) return;
+    this.sql.exec('INSERT OR REPLACE INTO fuera(id,at) VALUES(?,?)', id, Date.now());
+    this.pulsos.delete(id); this.anotar('pulsos', JSON.stringify([...this.pulsos]));
+    for (const w of this.ctx.getWebSockets(`e:${id}`)) try { w.close(4003, 'fuera'); } catch { /* ya cerrada */ }
+  }
+  /** Una falla de la app o de la página. Se cuentan juntas las iguales y nunca se guardan datos de nadie. */
+  falla(x: { de: string; v: string; msg: string }, ip: string) {
+    if (frenar(this.sql, this.env, `f:${ip}`, 20, 3600_000)) return;
+    const l = (t: unknown, n: number) => String(t ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\S+@\S+/g, '·').replace(/\d{5,}/g, '·').slice(0, n), msg = l(x.msg, 300), de = x.de === 'app' ? 'app' : 'web', ya = Date.now();
+    if (!msg.trim()) return;
+    this.sql.exec('INSERT INTO falla(k,de,v,msg,n,at,desde) VALUES(?,?,?,?,1,?,?) ON CONFLICT(k) DO UPDATE SET n=n+1, at=excluded.at, v=excluded.v', `${de}|${msg.slice(0, 160)}`, de, l(x.v, 24), msg, ya, ya);
+    this.sql.exec('DELETE FROM falla WHERE at<? OR k NOT IN (SELECT k FROM falla ORDER BY at DESC LIMIT 60)', ya - 14 * 86400_000);
+  }
+  private alerta() {
+    const f = this.sql.exec('SELECT COUNT(*) c FROM freno WHERE k LIKE ? AND at>?', 'f:%', Date.now() - 600_000).toArray()[0]?.c as number | undefined;
+    return (f ?? 0) >= 10 ? 'La página está fallando. Revisa Negocio, Salud' : undefined;
+  }
+  private salud() {
+    const ya = Date.now(), c = (q: string, ...a: (string | number)[]) => this.sql.exec(q, ...a).one().c as number;
+    return { hora: ya, peso: this.sql.databaseSize, registros: c('SELECT COUNT(*) c FROM reg'), pedidos: c('SELECT COUNT(*) c FROM web WHERE at>?', ya - 86400_000), equipos: this.ctx.getWebSockets('equipo').length, modo: this.modo(), lector: this.lector(), fallas: this.sql.exec('SELECT de,v,msg,n,at,desde FROM falla ORDER BY at DESC LIMIT 30').toArray() };
   }
 
   webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer) {
@@ -260,7 +275,7 @@ export class Sala extends DurableObject<Env> {
   private limpiar() {
     const ya = Date.now(), dia = 86400_000;
     this.sql.exec('DELETE FROM contado WHERE at<?', ya - 4 * 3600_000);
-    for (const w of this.sql.exec('SELECT id,at FROM web WHERE at<?', ya - 7 * dia).toArray()) { this.sql.exec("DELETE FROM reg WHERE d IN (?,?)", `w/${w.id}`, `g/${w.id}/dev`); if ((w.at as number) < ya - 400 * dia) this.sql.exec('DELETE FROM web WHERE id=?', w.id as string); }
+    for (const w of this.sql.exec('SELECT id,at FROM web WHERE at<?', ya - 7 * dia).toArray()) { this.sql.exec("DELETE FROM reg WHERE d IN (?,?)", `w/${w.id}`, `g/${w.id}/dev`); this.sql.exec('DELETE FROM reg WHERE d=?', `g/${w.id}/fin`); if ((w.at as number) < ya - 400 * dia) this.sql.exec('DELETE FROM web WHERE id=?', w.id as string); }
   }
   /** Lo que el equipo ve de quienes están pagando: aún no son pedidos. */
   esperan() {
@@ -326,7 +341,7 @@ export class Sala extends DurableObject<Env> {
   /** El cliente dice que ya envió la plata. No paga nada: solo le avisa a la caja que mire su banco. */
   avise(id: string, quien: string) {
     const s = this.ver(id);
-    if (!s || !this.leerEspera(id) || (s.estado === 'porpagar' && !s.vence) || this.frenar(`a:${id}`, 6, 600_000)) return s && this.verCliente(id);
+    if (!s || !this.leerEspera(id) || (s.estado === 'porpagar' && !s.vence) || frenar(this.sql, this.env, `a:${id}`, 6, 600_000)) return s && this.verCliente(id);
     this.guardarWeb({ ...s, aviso: s.aviso ?? Date.now(), quien: quien || s.quien, vence: Math.max(s.vence ?? 0, Date.now() + 10 * 60_000), estado: 'porpagar', noVemos: undefined });
     this.avisarEspera(); void this.despertar(Date.now() + 10 * 60_000);
     return this.verCliente(id);
@@ -335,6 +350,12 @@ export class Sala extends DurableObject<Env> {
   suelta(id: string) {
     const s = this.ver(id);
     if (s && s.estado === 'porpagar' && !s.aviso) { this.guardarWeb({ ...s, estado: 'vencido', vence: Date.now() }); this.avisarEspera(); }
+    return s && this.verCliente(id);
+  }
+  /** En efectivo nadie ha pagado: mientras la sede no lo acepte, el cliente lo cancela solo. */
+  cancela(id: string) {
+    const s = this.ver(id);
+    if (s && s.pago === 'efectivo' && s.estado === 'nuevo' && !s.pagado) { const at = Date.now(); this.guardarWeb({ ...s, estado: 'cancelado', motivo: 'Lo cancelaste', finAt: at }); this.escribir(`g/${id}/fin`, JSON.stringify({ id, at })); }
     return s && this.verCliente(id);
   }
   /** A dónde le devolvemos la plata a un cliente. Se escribe una sola vez: nadie que tenga el enlace puede cambiarla después. */
@@ -352,14 +373,6 @@ export class Sala extends DurableObject<Env> {
     const l = this.menu?.sedes.find((x) => x.id === s.sede)?.llave;
     return { ...s, ahora: Date.now(), cocina: !!s.vence, solo: this.lector(), pagar: s.vence && l ? { llave: l.valor, nombre: l.nombre, banco: l.banco, qr: l.qr ? qrConValor(l.qr, s.total) ?? undefined : undefined } : undefined };
   }
-  private frenar(ip: string, n: number, ms: number) {
-    if (this.env.SIN_LIMITE === '1') return false;
-    const ya = Date.now(), l = (this.golpes.get(ip) ?? []).filter((t) => ya - t < ms);
-    l.push(ya);
-    this.golpes.set(ip, l);
-    if (this.golpes.size > 5000) this.golpes.clear();
-    return l.length > n;
-  }
 
   pedir(p: PedidoNuevo, ip: string): { error: string; status?: number } | Seguimiento {
     const m = this.menu;
@@ -373,7 +386,7 @@ export class Sala extends DurableObject<Env> {
     if (!s.web) return { error: 'Esta sede no está recibiendo pedidos en este momento', status: 409 };
     const para = enHorario(s.abre, s.cierra) ? undefined : abreA(s.abre!);
     if (para && p.canal === 'aqui') return { error: 'El local está cerrado. Puedes pedir para llevar o a domicilio, para cuando abramos', status: 409 };
-    if (this.frenar(ip, 20, 600_000)) return { error: 'Son muchos pedidos seguidos. Espera unos minutos', status: 429 };
+    if (frenar(this.sql, this.env, `p:${ip}`, 20, 600_000)) return { error: 'Son muchos pedidos seguidos. Espera unos minutos', status: 429 };
     const t = (x: unknown, n: number) => String(x ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, n);
     const nombre = t(p.nombre, 40), celular = String(p.celular ?? '').replace(/\D/g, '').slice(-10), direccion = t(p.direccion, 160);
     if (!nombre) return { error: 'Falta tu nombre' };
@@ -451,115 +464,56 @@ export class Sala extends DurableObject<Env> {
   }
 }
 
-/** A cuál negocio llegan los pedidos de prenzao.com. Se fija una sola vez, con el código de activación. */
-export class Puerta extends DurableObject<Env> {
-  async ver() { return (await this.ctx.storage.get<string>("sala")) ?? null; }
-  async abrir(sala: string, codigo: string) {
-    const ya = await this.ver();
-    if (ya === sala) return { r: 'ok' };
-    if ((await sha(codigo.toUpperCase().replace(/[^A-Z0-9]/g, ''))) !== this.env.ACTIVACION) { await new Promise((r) => setTimeout(r, 1500)); return { r: 'codigo' }; }
-    // quien tiene el código es el dueño: si la página estaba en una instalación anterior, se pasa a esta
-    await this.ctx.storage.put('sala', sala);
-    return { r: 'ok', antes: ya ?? undefined };
-  }
-  /** Peticiones, quejas y reclamos: el cliente se lleva número y fecha, y el negocio las lee en la app. */
-  async radicar(x: Record<string, string>, ip: string) {
-    const ya = Date.now(), l = (this.golpes.get(ip) ?? []).filter((t) => ya - t < 3600_000);
-    if (l.length >= 5 && this.env.SIN_LIMITE !== '1') return null;
-    this.golpes.set(ip, [...l, ya]);
-    const n = ((await this.ctx.storage.get<number>('pqr')) ?? 0) + 1;
-    const r = { ...x, radicado: `P${bogota(ya).toISOString().slice(2, 10).replace(/-/g, '')}-${n}`, at: ya };
-    await this.ctx.storage.put({ pqr: n, [`q:${String(n).padStart(8, '0')}`]: r });
-    return r;
-  }
-  async peticiones() { return [...(await this.ctx.storage.list({ prefix: 'q:', reverse: true, limit: 60 })).values()]; }
-  puedeAbrir(ip: string) {
-    if (this.env.SIN_LIMITE === '1') return true;
-    const ya = Date.now(), k = `s:${ip}`, l = (this.golpes.get(k) ?? []).filter((t) => ya - t < 86400_000);
-    this.golpes.set(k, [...l, ya]);
-    return l.length < 12;
-  }
-  private golpes = new Map<string, number[]>();
-  async pasar(vieja: string, nueva: string) { if ((await this.ver()) === vieja) await this.ctx.storage.put('sala', nueva); }
-}
-
-let abierta: { sala: string; at: number } | null = null; // memoria corta: evita preguntar en cada visita
-async function salaPublica(env: Env): Promise<DurableObjectStub<Sala>> {
-  if (!abierta || Date.now() - abierta.at > 60_000) {
-    const s = await env.PUERTA.getByName('principal').ver();
-    if (!s) return env.SALA.getByName(ESPERA);
-    abierta = { sala: s, at: Date.now() };
-  }
-  return env.SALA.getByName(abierta.sala);
-}
-/** Wompi: PSE, Nequi, Bancolombia y tarjetas. Se enciende solo cuando existen sus tres llaves en el servidor. */
-const wompi = (env: Env) => (env.WOMPI_PUB && env.WOMPI_INT && env.WOMPI_EVT ? { pub: env.WOMPI_PUB, api: env.WOMPI_PUB.startsWith('pub_test_') ? 'https://sandbox.wompi.co/v1' : 'https://production.wompi.co/v1' } : null);
-interface Tx { id: string; status: string; reference: string; amount_in_cents: number; currency: string; payment_method_type?: string }
-async function anotarTx(env: Env, t: Tx) {
-  const id = String(t.reference ?? '').split('.')[0];
-  if (t.status !== 'APPROVED' || t.currency !== 'COP' || !/^[A-Za-z0-9-]{16,40}$/.test(id)) return false;
-  return (await salaPublica(env)).cobro(id, String(t.id).slice(0, 60), Math.round(t.amount_in_cents / 100), { PSE: 'PSE', NEQUI: 'Nequi', CARD: 'Tarjeta' }[t.payment_method_type ?? ''] ?? 'Pago en línea');
-}
-const DIBUJA = /^\/(carta|ayuda|terminos|datos)?$/, MESA = /^\/[1-6]\/?$/, SOLA = /^\/(pedido(\/[1-4])?|(seguir|recibo)\/[A-Za-z0-9-]{16,40})\/?$/;
-let cascara = '';
-/** Toda página sale completa del servidor. Si algo falla, sale la de siempre y el celular la termina. */
-async function pagina(req: Request, env: Env, u: URL): Promise<Response> {
-  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405 });
-  const r = u.pathname.length > 1 ? u.pathname.replace(/\/$/, '') : '/', va = DIBUJA.test(r) ? r : MESA.test(r) ? '/carta' : '';
-  const base = await env.ASSETS.fetch(new Request(new URL('/', u), { headers: { accept: 'text/html' } }));
-  cascara ||= await base.clone().text();
-  const h = new Headers(base.headers);
-  h.set('content-type', 'text/html; charset=utf-8'); h.set('cache-control', 'no-cache'); h.delete('etag'); h.delete('content-length');
-  if (env.AMBIENTE !== 'oficial') h.set('x-robots-tag', 'noindex, nofollow');
-  let t = cascara;
-  try {
-    const x = await (await salaPublica(env)).hoja(va, !!wompi(env));
-    t = t.replace('<!--raiz-->', () => x.html).replace('<!--menu-->', () => `<script type="application/json" id="menu" data-at="${Date.now()}">${x.menu.replace(/</g, '\\u003c')}</script>`);
-  } catch (e) { console.error('pagina', e); }
-  return new Response(t, { status: va || SOLA.test(r) ? 200 : 404, headers: h });
-}
 const SALA = /^\/api\/sala\/([a-f0-9]{32})$/;
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const u = new URL(req.url);
     if (!u.pathname.startsWith('/api/')) return pagina(req, env, u);
-    if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: origen(req, env) });
+    const r = await api(req, env, u);
+    if (r.status === 101 || r.status === 302) return r;
+    const s = new Response(r.body, r);
+    for (const [k, v] of Object.entries(origen(req, env))) s.headers.set(k, v);
+    return s;
+  },
+} satisfies ExportedHandler<Env>;
+
+async function api(req: Request, env: Env, u: URL): Promise<Response> {
     try {
       const m = u.pathname.match(SALA);
       if (m) return await env.SALA.getByName(m[1]).fetch(req);
       if (u.pathname === '/api/vivo') return json({ ok: true, hora: Date.now() });
       if (u.pathname === '/api/puerta' && req.method === 'POST') {
-        const b = (await req.json()) as { sala: string; clave: string; codigo?: string; nueva?: string; pqr?: 1 };
+        const b = await cuerpo<{ sala: string; clave: string; codigo?: string; nueva?: string; pqr?: 1 }>(req, 2000);
         if (!/^[a-f0-9]{32}$/.test(b.sala ?? '') || !(await env.SALA.getByName(b.sala).esMia(b.clave ?? ''))) return mal('Sin permiso', 401);
         const p = env.PUERTA.getByName('principal');
         if (b.pqr) return json({ l: (await p.ver()) === b.sala ? await p.peticiones() : [] });
-        if (b.nueva) { if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido'); await p.pasar(b.sala, b.nueva); abierta = null; return json({ ok: true }); }
+        if (b.nueva) { if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido'); await p.pasar(b.sala, b.nueva); olvidar(); return json({ ok: true }); }
         if (b.codigo === undefined) { const s = await p.ver(); return json({ estado: !s ? 'libre' : s === b.sala ? 'mia' : 'ocupada', esperan: s ? undefined : (await env.SALA.getByName(ESPERA).entregar()).l.length }); }
         const { r, antes } = await p.abrir(b.sala, b.codigo);
-        abierta = null;
+        olvidar();
         if (r === 'ok') { const e = env.SALA.getByName(ESPERA), x = await e.entregar(); if (x.l.length) { await env.SALA.getByName(b.sala).recibir(x); await e.soltar(); } if (antes) await env.SALA.getByName(b.sala).recibir(await env.SALA.getByName(antes).entregar(), true); }
         return r === 'ok' ? json({ estado: 'mia' }) : mal('Ese código no es', 403);
       }
       if (u.pathname === '/api/pqr' && req.method === 'POST') {
-        const b = JSON.parse((await req.text()).slice(0, 6000)) as Record<string, unknown>, t = (k: string, n: number) => String(b[k] ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+        const b = await cuerpo(req, 9000), t = (k: string, n: number) => String(b[k] ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
         const x = { nombre: t('nombre', 60), contacto: t('contacto', 80), tipo: t('tipo', 20), texto: t('texto', 1500), sede: t('sede', 24) };
         if (!x.nombre || x.contacto.length < 7 || x.texto.length < 10) return mal('Faltan datos');
         const r = await env.PUERTA.getByName('principal').radicar(x, req.headers.get('cf-connecting-ip') ?? 'x');
         return r ? json({ radicado: r.radicado, at: r.at }, 201) : mal('Ya recibimos varias. Intenta más tarde', 429);
       }
       const s = await salaPublica(env);
+      if (u.pathname === '/api/falla' && req.method === 'POST') { const b = await cuerpo<{ de: string; v: string; msg: string }>(req, 2000); await s.falla({ de: String(b.de), v: String(b.v), msg: String(b.msg) }, req.headers.get('cf-connecting-ip') ?? 'x'); return json({ ok: true }); }
       if (u.pathname === '/api/menu') { const v = await s.verMenu(); return v ? json({ ...v, pasarela: !!wompi(env) }) : mal('Aún no recibimos pedidos por aquí', 503); }
       if (u.pathname === '/api/pedido' && req.method === 'POST') {
-        const t = await req.text();
-        if (t.length > 20_000) return mal('Pedido demasiado grande', 413);
-        const r = await s.pedir(JSON.parse(t), req.headers.get('cf-connecting-ip') ?? 'x');
+        const r = await s.pedir(await cuerpo<PedidoNuevo>(req), req.headers.get('cf-connecting-ip') ?? 'x');
         return 'error' in r ? mal(r.error, r.status) : json(r, 201);
       }
-      const ac = u.pathname.match(/^\/api\/pedido\/([A-Za-z0-9-]{16,40})\/(avise|devolver|suelta)$/);
+      const ac = u.pathname.match(/^\/api\/pedido\/([A-Za-z0-9-]{16,40})\/(avise|devolver|suelta|cancelar)$/);
       if (ac && req.method === 'POST') {
-        const b = JSON.parse((await req.text()).slice(0, 500) || '{}') as { quien?: string; llave?: string }, t = (x: unknown, n: number) => String(x ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, n);
-        const v = ac[2] === 'suelta' ? await s.suelta(ac[1]) : ac[2] === 'avise' ? await s.avise(ac[1], t(b.quien, 40)) : await s.devolverA(ac[1], t(b.llave, 60));
+        const b = await cuerpo<{ quien?: string; llave?: string }>(req, 600), t = (x: unknown, n: number) => String(x ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').trim().slice(0, n);
+        const v = ac[2] === 'cancelar' ? await s.cancela(ac[1]) : ac[2] === 'suelta' ? await s.suelta(ac[1]) : ac[2] === 'avise' ? await s.avise(ac[1], t(b.quien, 40)) : await s.devolverA(ac[1], t(b.llave, 60));
         return v ? json(v) : mal('Ese pedido no existe', 404);
       }
       const pg = u.pathname.match(/^\/api\/pago\/([A-Za-z0-9-]{16,40})$/), W = wompi(env);
@@ -579,7 +533,7 @@ export default {
       }
       if (u.pathname === '/api/wompi' && req.method === 'POST') {
         if (!W) return mal('Inactivo', 503);
-        const e = JSON.parse((await req.text()).slice(0, 60_000)) as { event: string; data: Record<string, any>; timestamp: number; signature: { properties: string[]; checksum: string } };
+        const e = await cuerpo<{ event: string; data: Record<string, any>; timestamp: number; signature: { properties: string[]; checksum: string } }>(req, 60_000);
         const hoja = (r: string) => r.split('.').reduce((o: any, k) => o?.[k], e.data);
         const suma = await sha(`${(e.signature?.properties ?? []).map(hoja).join('')}${e.timestamp}${env.WOMPI_EVT}`);
         // la referencia no siempre viene firmada: por eso se confirma la transacción directo con Wompi
@@ -595,8 +549,8 @@ export default {
       }
       return mal('No existe', 404);
     } catch (e) {
+      if (e instanceof Roto || /^Error: Roto|No se entiende lo que llegó|Demasiado grande/.test(String((e as Error)?.message))) return mal((e as Error).message, (e as Error).message === 'Demasiado grande' ? 413 : 400);
       console.error(e);
       return mal('Algo falló de nuestro lado. Intenta otra vez', 500);
     }
-  },
-} satisfies ExportedHandler<Env>;
+}

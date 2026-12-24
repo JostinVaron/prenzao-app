@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb, Seguimiento } from '../src/tipos';
 import { Armar } from './Armar';
+import { titulo } from './titulos';
 import { Barra } from './Barra';
 import { acabado, EXTRAS, h12, memoria, plata, punto as puntoUrl, PUNTO, useMenu, valor, vende, type Linea, type Menu, type Sede } from './datos';
 import { Lineas, Pedido, type Canal } from './Pedido';
 import { Recibo, Seguir } from './Seguir';
-import { Boton, Logo, Trazos, vibra } from './piezas';
-import { A, Ayuda, estadoSede, Inicio, Pie, Privacidad, Tarjeta, Terminos, type Ir } from './Sitio';
+import { Boton, Logo, Trazos, useTrampa, vibra } from './piezas';
+import { A, Ayuda, estadoSede, Hueco, Inicio, Pie, Privacidad, Tarjeta, Terminos, type Ir } from './Sitio';
 
 // quien escaneó un QR sigue en su mesa aunque recargue la página
 const punto = typeof location === 'undefined' ? 0 : (() => { try { if (puntoUrl) { sessionStorage.setItem('pz.punto', `${puntoUrl}|${Date.now()}`); return puntoUrl; } const [p, t] = (sessionStorage.getItem('pz.punto') ?? '').split('|'); return p && Date.now() - Number(t) < 3 * 3600000 ? Number(p) : 0; } catch { return puntoUrl; } })();
@@ -19,7 +20,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   const [sedeId, ponSede] = useState<string>(() => (punto ? 'tunal' : memoria.leer('pz.sede', '')));
   const [canal, ponCanal] = useState<Canal>(() => (punto ? 'aqui' : memoria.leer<Canal>('pz.canal', 'domicilio')));
   const [lineas, ponLineas] = useState<Linea[]>(guardado);
-  const [armando, setArmando] = useState<{ p: PlatoWeb; l?: Linea } | null>(null);
+  const [armando, setArmando] = useState<{ p: PlatoWeb; l?: Linea; sin?: string[] } | null>(null);
   const [elige, setElige] = useState<{ luego?: string } | null>(null);
   const [golpe, setGolpe] = useState(0);
   const s = m.sedes.find((x) => x.id === sedeId) ?? m.sedes.find((x) => x.abierto && !x.para) ?? m.sedes[m.sedes.length - 1];
@@ -31,8 +32,8 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   useEffect(() => { const f = () => { if (est.current) return setArmando(null); setRuta(location.pathname); setAncla(location.hash.slice(1)); }; addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
   useEffect(() => { if (ancla) requestAnimationFrame(() => document.getElementById(ancla)?.scrollIntoView()); }, [ancla, ruta]);
   useEffect(() => { document.body.classList.toggle('quieto', !!armando || !!elige); }, [armando, elige]);
-  useEffect(() => { if (!/^\/(seguir|recibo)/.test(ruta)) document.title = ({ '/carta': 'Carta', '/pedido': 'Mi pedido', '/ayuda': 'Ayuda', '/terminos': 'Términos', '/datos': 'Datos personales' } as Record<string, string>)[ruta] ? `${({ '/carta': 'Carta', '/pedido': 'Mi pedido', '/ayuda': 'Ayuda', '/terminos': 'Términos', '/datos': 'Datos personales' } as Record<string, string>)[ruta]} | Prenzao` : 'Prenzao | Sazón colombiano, bien prenzao'; }, [ruta]);
-  const abrir = (p: PlatoWeb, l?: Linea) => { vibra(8); history.pushState({ x: 1 }, ''); setArmando({ p, l }); };
+  useEffect(() => { if (!/^\/(seguir|recibo)/.test(ruta)) document.title = titulo(ruta)[0]; }, [ruta]);
+  const abrir = (p: PlatoWeb, l?: Linea, sin?: string[]) => { vibra(8); history.pushState({ x: 1 }, ''); setArmando({ p, l, sin }); };
   const vivas = lineas.filter((l) => { const p = m.platos.find((x) => x.id === l.id); return p && vende(m, p, s.id); });
   const n = vivas.reduce((a, l) => a + l.qty, 0), total = vivas.reduce((a, l) => a + valor(m, l, s.id), 0);
   const seg = ruta.match(/^\/seguir\/([\w-]+)/)?.[1];
@@ -45,7 +46,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   return (
     <>
       <Trazos />
-      {(m.modo === 'pruebas' || m.modo === 'ensayo') && <p class={`modo ${m.modo}`}>{m.modo === 'pruebas' ? 'Página de pruebas. Nada es de verdad' : 'Estamos ensayando. Muy pronto podrás pedir por aquí'}</p>}
+      {(m.modo === 'pruebas' || m.modo === 'ensayo') && <p class={`modo ${m.modo}`}>{m.modo === 'pruebas' ? 'De prueba. Aquí nada es de verdad' : 'Estamos ensayando. Muy pronto podrás pedir por aquí'}</p>}
       <header class={`cab ${ruta === '/' ? 'sobre' : ''}`}><div class="ancho">
         <A a="/" ir={ir} c="cab-l"><Logo /></A>
         <nav aria-label="Principal"><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A><A a="/ayuda" ir={ir}>Ayuda</A></nav>
@@ -60,16 +61,20 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
         : enCarta ? <Carta m={m} s={s} lineas={vivas} setLineas={setLineas} abrir={abrir} ir={ir} total={total} repetir={repetir} />
         : paso > 0 ? <Pedido m={m} s={s} paso={paso} punto={punto} canal={canal} setCanal={setCanal} setSede={setSede} lineas={vivas} setLineas={setLineas} ir={ir} cambiar={(l) => abrir(m.platos.find((x) => x.id === l.id)!, l)} hecho={hecho} />
         : ruta === '/ayuda' ? <Ayuda m={m} ir={ir} /> : ruta === '/terminos' ? <Terminos /> : ruta === '/datos' ? <Privacidad m={m} />
-        : ruta !== '/' ? <main class="texto vacio"><h1>Esa página no existe</h1><Boton c="g" onClick={() => ir('/')}>Ir al inicio</Boton></main>
-        : <Inicio m={m} ir={ir} sede={s} abrir={abrir} pedir={(c) => { setCanal(c); setElige({ luego: '/carta' }); }} />}
+        : ruta !== '/' ? <Hueco g="404" t="Esa página no existe" d="Puede que el enlace esté viejo o mal escrito."><div class="fila"><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton><Boton c="g claro" onClick={() => ir('/')}>Ir al inicio</Boton></div></Hueco>
+        : <Inicio m={m} ir={ir} sede={s} abrir={(p, sin) => abrir(p, undefined, sin)} pedir={(c) => { setCanal(c); setElige({ luego: '/carta' }); }} />}
       {!seg && !rec && !paso && <Pie m={m} ir={ir} />}
       {enCarta && n > 0 && !armando && <button type="button" key={`b${golpe}`} class="flota" onClick={() => ir('/pedido')}><i>{n}</i><span>Ver mi pedido</span><b>{plata(total)}</b></button>}
-      {elige && <div class="velo" onClick={(e) => e.target === e.currentTarget && setElige(null)}><div class="elige" role="dialog" aria-modal="true" aria-label="Elegir sede"><button type="button" class="cierra" aria-label="Cerrar" onClick={() => setElige(null)}>×</button><h2>{elige.luego && canal === 'domicilio' ? '¿Cuál te queda más cerca?' : '¿En cuál sede?'}</h2>{m.sedes.map((x) => <button type="button" key={x.id} class="opcion" aria-pressed={x.id === sedeId} onClick={() => { vibra(8); setSede(x.id); const l = elige.luego; setElige(null); if (l) ir(l); }}><b>{x.nombre}</b><span>{x.direccion}</span><small class={x.abierto && !x.para ? 'si' : ''}>{estadoSede(x)}</small></button>)}</div></div>}
-      {armando && <Armar key={armando.l?.k ?? armando.p.id} m={m} sede={s.id} plato={armando.p} linea={armando.l} cerrar={() => history.back()} listo={(l) => { setLineas(armando.l ? vivas.map((x) => (x.k === l.k ? l : x)) : [...vivas, l]); setGolpe(golpe + 1); history.back(); }} />}
+      {elige && <Elige m={m} sedeId={sedeId} t={elige.luego && canal === 'domicilio' ? '¿Cuál te queda más cerca?' : '¿En cuál sede?'} cerrar={() => setElige(null)} toma={(id) => { vibra(8); setSede(id); const l = elige.luego; setElige(null); if (l) ir(l); }} />}
+      {armando && <Armar key={armando.l?.k ?? armando.p.id} m={m} sede={s.id} plato={armando.p} linea={armando.l} sinYa={armando.sin} cerrar={() => history.back()} listo={(l) => { setLineas(armando.l ? vivas.map((x) => (x.k === l.k ? l : x)) : [...vivas, l]); setGolpe(golpe + 1); history.back(); }} />}
     </>
   );
 }
 
+function Elige({ m, sedeId, t, cerrar, toma }: { m: Menu; sedeId: string; t: string; cerrar: () => void; toma: (id: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null); useTrampa(ref, cerrar);
+  return <div class="velo" onClick={(e) => e.target === e.currentTarget && cerrar()}><div class="elige" role="dialog" aria-modal="true" aria-label={t} ref={ref} tabIndex={-1}><button type="button" class="cierra" aria-label="Cerrar" onClick={cerrar}>×</button><h2>{t}</h2>{m.sedes.map((x) => <button type="button" key={x.id} class="opcion" aria-pressed={x.id === sedeId} onClick={() => toma(x.id)}><b>{x.nombre}</b><span>{x.direccion}</span><small class={x.abierto && !x.para ? 'si' : ''}>{estadoSede(x)}</small></button>)}</div></div>;
+}
 function Cerrado({ s }: { s: Sede }) {
   if (s.abierto && !s.para) return null;
   return <p class="aviso">{s.abierto ? `${s.nombre} abre a las ${h12(s.abre)}. Pide desde ya y lo preparamos apenas abramos.` : `${s.nombre} no está recibiendo pedidos en este momento.`}</p>;

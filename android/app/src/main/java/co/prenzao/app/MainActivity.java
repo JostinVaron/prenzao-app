@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HuellaPlugin.class);
         registerPlugin(GuardiaPlugin.class);
         registerPlugin(AvisosPlugin.class);
+        registerPlugin(BovedaPlugin.class);
         super.onCreate(savedInstanceState);
         handleShare(getIntent(), false);
     }

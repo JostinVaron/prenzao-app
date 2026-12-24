@@ -4,11 +4,11 @@ import { createServer } from 'node:http';
 const sh = (c) => { try { return execSync(`adb ${c}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return String(e.stdout ?? '') + String(e.stderr ?? ''); } };
 const duerme = (s) => new Promise((r) => setTimeout(r, s * 1000)), P = 'co.prenzao.app';
 let mal = 0; const ok = (c, m) => { console.log(c ? 'OK   ' : 'FALLA', m); if (!c) mal++; };
-let hay = false, veces = 0, auth = '', lector = false;
+let hay = false, alerta = null, fuera = false, veces = 0, auth = '', lector = false;
 const banco = [];
 createServer((q, r) => {
   if (/[?&]aviso/.test(q.url)) { let t = ''; q.on('data', (d) => (t += d)); q.on('end', () => { const x = JSON.parse(t || '{}'); banco.push({ ...x, auth: q.headers.authorization, llego: Date.now() }); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ usado: /48\.700/.test(x.texto ?? '') })); }); return; }
-  veces++; if (/lector=1/.test(q.url)) lector = true; auth = q.headers.authorization ?? ''; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ l: hay ? [{ t: 'Tunal, domicilio, $24.500' }] : [] })); }).listen(9000);
+  veces++; if (/lector=1/.test(q.url)) lector = true; auth = q.headers.authorization ?? ''; if (fuera) r.statusCode = 403; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ alerta, l: hay ? [{ t: 'Tunal, domicilio, $24.500' }] : [] })); }).listen(9000);
 sh(`shell pm grant ${P} android.permission.POST_NOTIFICATIONS`);
 sh('logcat -c'); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(12);
 const pid = () => sh(`shell pidof ${P}`).trim().split(/\s+/)[0];
@@ -51,6 +51,15 @@ try {
   sh('shell input keyevent KEYCODE_HOME'); await duerme(2); sh(`shell "cmd notification post -t Banco cuatro 'Recibiste \\$31.300 de LAURA GOMEZ'"`); await duerme(3); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(30);
   const o = await js(`pz.mem.orders.todos().map((o)=>[o.total,o.payStatus,o.payments.map((p)=>p.cuenta)])`); ok(o[0]?.[1] === 'pagado', `el pedido se marcó pagado solo: ${JSON.stringify(o)}`); sh('exec-out screencap -p > /tmp/pagado.png');
   await js(`${A}.soltar({ids:['${c[0]?.id}']}).then(()=>1)`); ok((await js(`${A}.tomar()`)).l.length === 0, 'lo suelta cuando ya se usó');
+  // la llave del negocio no queda escrita en claro
+  const b1 = (await js(`Capacitor.Plugins.Boveda.cerrar({v:'llave-secreta'})`)).v, b2 = (await js(`Capacitor.Plugins.Boveda.cerrar({v:'llave-secreta'})`)).v;
+  ok(b1.startsWith('b1:') && b1 !== b2 && !b1.includes('llave-secreta') && (await js(`Capacitor.Plugins.Boveda.abrir({v:'${b1}'})`)).v === 'llave-secreta', 'el almacén de Android cierra y abre la llave');
+  ok(await js(`Capacitor.Plugins.Boveda.abrir({v:'${b1.slice(0, -6)}AAAAAA'}).then(()=>false,()=>true)`), 'una llave alterada no abre');
+  // si la página falla, el celular avisa; y avisa cuando vuelve
+  sh('shell input keyevent KEYCODE_HOME'); alerta = 'Prueba de falla'; await duerme(22); ok(/Ojo con la p/.test(sh('shell dumpsys notification --noredact')), 'avisa si la página falla'); sh('shell cmd statusbar expand-notifications'); await duerme(2); sh('exec-out screencap -p > /tmp/falla.png'); sh('shell cmd statusbar collapse');
+  alerta = null; await duerme(22); ok(/ya volvi/.test(sh('shell dumpsys notification --noredact')), 'y avisa cuando vuelve');
+  // un celular sacado del negocio deja de preguntar y suelta la clave
+  fuera = true; await duerme(24); const q = veces; await duerme(20); ok(veces === q, 'sacado del negocio, no vuelve a preguntar'); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(6); ok(!(await js(`${G}.estado()`)).corriendo, 'y el servicio queda apagado');
 } catch (e) { ok(false, String(e)); }
 const err = sh('logcat -d').split('\n').filter((l) => /FATAL EXCEPTION|AndroidRuntime: |ForegroundService.*Exception/.test(l)); ok(!err.length, `sin cierres inesperados ${err.slice(0, 12).join('\n')}`);
 console.log(`${mal} fallas`); process.exit(mal ? 1 : 0);

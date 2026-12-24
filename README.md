@@ -89,7 +89,9 @@ npm run build      # tipos + pruebas + build
 - *Negocio, Registro* guarda quién entró, canceló, devolvió, descontó, cambió precios o cerró caja, y quién lo autorizó.
 - Huella (Android) o Face ID (iPhone), por persona y por equipo. Está amarrada al PIN: si el PIN cambia, deja de servir. Autorizar siempre pide PIN.
 - PIN con PBKDF2 y sal por persona. Los datos viajan cifrados. En el disco del equipo no van cifrados: los protege el bloqueo de pantalla de Android, así que debe estar activado.
-- Equipo perdido: *Negocio, Ajustes, Equipos conectados, Se perdió o robaron un equipo*. Cambia la llave y ese equipo deja de recibir datos.
+- Equipo perdido: *Negocio, Ajustes, Equipos conectados, Sacar*. Se borra solo al conectarse y los demás siguen. Si copiaron el código del negocio, *Cambiar la llave*.
+- En Android la llave del negocio se guarda cerrada con el almacén de llaves del teléfono (`Boveda.java`).
+- *Negocio, Salud* muestra las fallas de la app y de la página, y las copias diarias de cada celular (las últimas siete). Si la página deja de contestar en horario, el celular avisa.
 - Si la hora de un equipo está corrida, la app lo avisa.
 
 ## Equipos lentos

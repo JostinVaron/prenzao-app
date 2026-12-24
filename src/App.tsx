@@ -48,6 +48,8 @@ export default function App() {
   useEffect(() => { addEventListener('pointerdown', despertarAudio); if (isNative) void prepararAvisos(); return () => removeEventListener('pointerdown', despertarAudio); }, []);
   const hs = useNegocio().sedes.map((s) => `${s.web}${s.abre}${s.cierra}`).join();
   const vinc = useSincro().vinculado;
+  // una copia al día, cuando el equipo está quieto
+  useEffect(() => { const c = () => void import('./nucleo/copias').then((m) => m.hacerCopia()).catch(() => {}); const t = setTimeout(c, 90_000), i = setInterval(c, 3600_000); return () => { clearTimeout(t); clearInterval(i); }; }, []);
   useEffect(() => { alConfirmar((t) => avisar(t)); return vigilarPagos(); }, []);
   // con la app cerrada, este teléfono sigue pendiente de prenzao.com
   useEffect(() => { if (enAndroid && a.onboarded) void motor().then((m) => { const t = m.timbre(); return montarGuardia(!!t && a.guardia !== false, t?.url, t?.clave); }); }, [vinc, a.onboarded, a.guardia, hs]);

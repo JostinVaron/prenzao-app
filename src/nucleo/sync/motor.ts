@@ -6,6 +6,7 @@
 //  · El contenido viaja cifrado; el servidor no puede leerlo.
 import { db, mem, mutar, onCambioLocal, recibirLote, verAjustes } from '../datos';
 import { SERVIDORES as DE_SIEMPRE } from '../ambiente';
+import { abrirLlave, cerrarLlave } from '../boveda';
 import { menuPublico, pedidoDeWeb, estadoParaWeb, type CrudoWeb } from '../web';
 import { TABLAS, type NombreTabla, type Pedido, type Sinc } from '../tipos';
 import { b64url, deriveKeys, fromB64url, makePairCode, opaqueId, open, randomSecret, seal, type BizKeys } from './cifrado';
@@ -18,6 +19,7 @@ type Vuelo = { key: string; at: number; d: string; c: string; seq?: number; t0: 
 type Paquete = { t: NombreTabla; r: Sinc & Record<string, unknown> };
 const VUELOS = 24; // cambios en camino a la vez
 
+export interface Salud { hora: number; peso: number; registros: number; pedidos: number; equipos: number; modo: string; lector: boolean; fallas: { de: string; v: string; msg: string; n: number; at: number; desde: number }[] }
 class Motor {
   private llaves: BizKeys | null = null;
   private cfg: Config = {};
@@ -42,8 +44,18 @@ class Motor {
   private recibidos = 0;
   private sede = '';
 
-  async config(): Promise<Config> { return (this.cfg = { ...((await db.table('kv').get('sync'))?.value as Config | undefined) }); }
-  private guardarCfg = () => db.table('kv').put({ key: 'sync', value: this.cfg });
+  async config(): Promise<Config> {
+    const g = { ...((await db.table('kv').get('sync'))?.value as Config | undefined) };
+    if (g.secret?.startsWith('b1:')) g.secret = await abrirLlave(g.secret);
+    return (this.cfg = g);
+  }
+  private cerrada: { de: string; v: string } | null = null;
+  /** En Android la llave del negocio se guarda cerrada con el chip del teléfono. En un navegador no existe ese chip. */
+  private guardarCfg = async () => {
+    const s = this.cfg.secret;
+    if (s && this.cerrada?.de !== s) this.cerrada = { de: s, v: await cerrarLlave(s) };
+    await db.table('kv').put({ key: 'sync', value: { ...this.cfg, secret: s && this.cerrada!.v } });
+  };
   servidor = () => SERVIDORES[this.cual % SERVIDORES.length];
 
   async crear(name: string) {
@@ -161,7 +173,15 @@ class Motor {
       // en fila y en orden: lo que llega se guarda antes de mirar lo siguiente
       this.entrada = this.entrada.then(() => (this.ws === w ? this.alLlegar(m) : undefined)).catch((x) => console.error('sync', x));
     };
-    w.onclose = w.onerror = () => { clearTimeout(tarda); this.caer(w); };
+    w.onerror = () => { clearTimeout(tarda); this.caer(w); };
+    w.onclose = (e) => { clearTimeout(tarda); if (e.code === 4003) return void this.expulsar(); this.caer(w); };
+  }
+  /** Sacaron este equipo del negocio: suelta la llave y borra lo que tenía. */
+  private async expulsar() {
+    this.parar(); this.llaves = null;
+    const { montarGuardia } = await import('../cobros'); await montarGuardia(false);
+    try { localStorage.clear(); } catch { /* sin almacenamiento */ }
+    db.close(); await db.delete(); location.replace(location.pathname);
   }
   private todo = 0;
   /** Dueño y encargados atienden las dos sedes: el servidor lo sabe para no recibir plata donde no hay nadie. */
@@ -192,6 +212,13 @@ class Motor {
   }
   /** Por dónde pregunta el servicio que timbra con la app cerrada. */
   timbre() { const a = verAjustes(); return this.llaves && { url: `${this.servidor()}/api/sala/${this.llaves.sala}?timbre&eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(a.sede ?? '')}&todo=${this.manda()}`, clave: this.llaves.clave }; }
+  private async sala<T>(que: string, b?: object): Promise<T | null> {
+    if (!this.llaves) return null;
+    try { const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?${que}&eq=${encodeURIComponent(verAjustes().deviceId)}`, { method: b ? 'POST' : 'GET', headers: { authorization: `Bearer ${this.llaves.clave}` }, body: b && JSON.stringify(b), signal: AbortSignal.timeout(9000) }); return r.ok ? ((await r.json()) as T) : null; } catch { return null; }
+  }
+  /** Un celular perdido queda por fuera y se borra solo apenas tenga internet. Los demás siguen igual. */
+  async sacar(id: string) { return !!(await this.sala<{ ok: boolean }>('sacar', { id }))?.ok; }
+  salud() { return this.sala<Salud>('salud'); }
   /** Una persona miró el banco: el pago está, o no está. */
   async resolver(id: string, si: boolean) {
     if (!this.llaves) return false;
@@ -237,10 +264,11 @@ class Motor {
     if (!filas.length || !this.llaves) return;
     const por = new Map<NombreTabla, Sinc[]>();
     const llaves: { id: string; llave: string }[] = [];
+    const fines: { id: string; at: number }[] = [];
     const cobros: { id: string; tx: string; valor: number; metodo: string; at: number }[] = [];
     await Promise.all(filas.map(async ([d, seq, c]) => {
       this.seqs.set(d, seq);
-      if (d.startsWith('g/')) { try { const x = JSON.parse(c); if (d.endsWith('/dev')) llaves.push(x); else cobros.push(x); } catch { /* dañado */ } return; }
+      if (d.startsWith('g/')) { try { const x = JSON.parse(c); if (d.endsWith('/dev')) llaves.push(x); else if (d.endsWith('/fin')) fines.push(x); else cobros.push(x); } catch { /* dañado */ } return; }
       try {
         const p: Paquete = d.startsWith('w/') ? { t: 'orders', r: pedidoDeWeb(JSON.parse(c) as CrudoWeb) as never } : await open<Paquete>(this.llaves!, c);
         if (!TABLAS.includes(p.t) || !p.r?.id) return;
@@ -250,6 +278,7 @@ class Motor {
     }));
     for (const [t, l] of por) await recibirLote(t, l);
     if (llaves.length) void import('../pedidos').then(({ llaveDevolucion }) => llaves.forEach((g) => void llaveDevolucion(`web-${g.id}`, g.llave)));
+    if (fines.length) void import('../pedidos').then(({ canceladoPorCliente }) => fines.forEach((g) => void canceladoPorCliente(`web-${g.id}`, g.at)));
     if (cobros.length) void import('../pedidos').then(({ pagar }) => cobros.forEach((g) => void pagar(`web-${g.id}`, [{ id: `pas-${g.tx}`, metodo: 'transferencia', cuenta: g.metodo, monto: g.valor, at: g.at }])));
     this.cfg.seq = Math.max(this.cfg.seq ?? 0, filas[filas.length - 1][1]);
     this.tCfg ??= setTimeout(() => { this.tCfg = null; void this.guardarCfg(); }, 400);
@@ -324,7 +353,7 @@ class Motor {
     try {
       const l = await this.preparar(40);
       l.forEach(({ v, m }) => this.vuelos.set((m as { n: number }).n, v));
-      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(verAjustes().deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.manda()}`, { method: 'POST', headers: { authorization: `Bearer ${this.llaves.clave}` }, body: JSON.stringify({ desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca, sede: this.sede, poner: l.map((x) => x.m) }), signal: AbortSignal.timeout(9000) }).then((x) => { if (!x.ok) throw new Error(String(x.status)); return x.json(); });
+      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(verAjustes().deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.manda()}`, { method: 'POST', headers: { authorization: `Bearer ${this.llaves.clave}` }, body: JSON.stringify({ desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca, sede: this.sede, poner: l.map((x) => x.m) }), signal: AbortSignal.timeout(9000) }).then((x) => { if (x.status === 403) { void this.expulsar(); throw new Error('fuera'); } if (!x.ok) throw new Error(String(x.status)); return x.json(); });
       if (this.abierto) return;
       this.entrada = this.entrada.then(async () => {
         if (r.epoca !== this.cfg.epoca) { this.seqs.clear(); this.cfg = { ...this.cfg, epoca: r.epoca, seq: 0, todo: 1 }; }

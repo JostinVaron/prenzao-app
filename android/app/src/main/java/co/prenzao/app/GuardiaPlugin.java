@@ -21,7 +21,9 @@ public class GuardiaPlugin extends Plugin {
         Context c = getContext();
         boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
         JSArray h = call.getArray("horas");
-        GuardiaService.prefs(c).edit().putBoolean("on", on).putString("url", call.getString("url", "")).putString("clave", call.getString("clave", "")).putString("horas", h == null ? "[]" : h.toString()).commit();
+        String clave = call.getString("clave", "");
+        try { clave = clave.isEmpty() ? "" : Boveda.cerrar(clave); } catch (Exception e) { /* un teléfono sin almacén de llaves la guarda en su espacio privado */ }
+        GuardiaService.prefs(c).edit().putBoolean("on", on).putString("url", call.getString("url", "")).putString("clave", clave).putString("horas", h == null ? "[]" : h.toString()).commit();
         if (on) GuardiaService.encender(c); else c.stopService(new Intent(c, GuardiaService.class));
         call.resolve();
     }

@@ -1,11 +1,11 @@
 // Armar el plato: lo que lleva está escrito entre los dos panes del logo; se toca para quitarlo y al final los panes se cierran.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import { acabado, bajo, COMBO, EXTRAS, plata, valor, vende, type Linea, type Menu } from './datos';
-import { Boton, Foto, ingDe, Letras, Pan, vibra } from './piezas';
+import { Boton, Foto, ingDe, Letras, Pan, useTrampa, vibra } from './piezas';
 
-export function Armar({ m, sede, plato, linea, cerrar, listo }: { m: Menu; sede: string; plato: PlatoWeb; linea?: Linea; cerrar: () => void; listo: (l: Linea) => void }) {
-  const [sin, setSin] = useState<string[]>(linea?.sin ?? []);
+export function Armar({ m, sede, plato, linea, sinYa = [], cerrar, listo }: { sinYa?: string[]; m: Menu; sede: string; plato: PlatoWeb; linea?: Linea; cerrar: () => void; listo: (l: Linea) => void }) {
+  const [sin, setSin] = useState<string[]>(linea?.sin ?? sinYa);
   const [ex, setEx] = useState<string[]>(linea?.extras ?? []);
   const [qty, setQty] = useState(linea?.qty ?? 1);
   const [nota, setNota] = useState(linea?.nota ?? '');
@@ -15,7 +15,7 @@ export function Armar({ m, sede, plato, linea, cerrar, listo }: { m: Menu; sede:
   const ing = ingDe(plato);
   const extras = m.platos.filter((x) => (x.cat === EXTRAS || x.cat === 'bebidas') && x.id !== plato.id && vende(m, x, sede) && !acabado(m, x, sede));
   const total = valor(m, { k: '', id: plato.id, qty, sin, extras: ex }, sede);
-  useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && cerrar(); addEventListener('keydown', f); caja.current?.focus({ preventScroll: true }); return () => removeEventListener('keydown', f); }, []);
+  useTrampa(caja, cerrar);
   const quitar = (n: string) => { vibra(8); setSin(sin.includes(n) ? sin.filter((x) => x !== n) : [...sin, n]); };
   const poner = (id: string) => { vibra(12); setEx(ex.includes(id) ? ex.filter((x) => x !== id) : [...ex, id]); };
   const prensar = () => {

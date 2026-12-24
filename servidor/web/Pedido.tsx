@@ -4,7 +4,7 @@ import type { PedidoNuevo, Seguimiento } from '../src/tipos';
 import { envio, GRATIS_MIN, type Lugar } from '../../src/nucleo/cerca';
 import { acabado, bajo, COMBO, EXTRAS, h12, mandar, memoria, plata, PUNTO, valor, vende, type Datos, type Linea, type Menu, type Sede } from './datos';
 import { Boton, Foto, Prensado, vibra } from './piezas';
-import { A, estadoSede, tel, type Ir } from './Sitio';
+import { A, estadoSede, Hueco, tel, type Ir } from './Sitio';
 
 export type Canal = 'aqui' | 'llevar' | 'domicilio';
 export function Lineas({ m, s, lineas, setLineas, cambiar }: { m: Menu; s: Sede; lineas: Linea[]; setLineas: (l: Linea[]) => void; cambiar: (l: Linea) => void }) {
@@ -17,14 +17,16 @@ const Grande = ({ t, d, on, fn }: { t: string; d: string; on: boolean; fn: () =>
 
 /** Lo que todavía no está, se ve pero no se toca. Nada de logos ajenos: el nombre basta. */
 const Pronto = ({ t, d }: { t: string; d: string }) => <div class="gr pronto" aria-disabled="true"><span><b>{t}</b><small>{d}</small></span><em>Muy pronto</em></div>;
+const borrador = { leer: (): Partial<Datos & { nota: string }> => { try { return JSON.parse(sessionStorage.getItem('pz.borrador') ?? '{}'); } catch { return {}; } }, poner: (x: object) => { try { sessionStorage.setItem('pz.borrador', JSON.stringify(x)); } catch { /* sin almacenamiento */ } } };
 type Donde = { lugar?: Lugar; cerca?: boolean };
 const donde0 = (): Donde => { try { return JSON.parse(sessionStorage.getItem('pz.donde') ?? '{}') as Donde; } catch { return {}; } };
 
 export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, setLineas, ir, cambiar, hecho }: { m: Menu; s: Sede; paso: number; punto: number; canal: Canal; setCanal: (c: Canal) => void; setSede: (x: string) => void; lineas: Linea[]; setLineas: (l: Linea[]) => void; ir: Ir; cambiar: (l: Linea) => void; hecho: (x: Seguimiento) => void }) {
   const canales = s.canales.filter((c) => (punto && !s.para ? c !== 'domicilio' : c !== 'aqui')) as Canal[];
   const como = canales.includes(canal) ? canal : canales[0], mesa = como === 'aqui';
-  const [d, setD] = useState<Datos>(() => memoria.leer('pz.yo', { nombre: '', celular: '', direccion: '' }));
-  const [nota, setNota] = useState('');
+  const [d, setD] = useState<Datos>(() => ({ ...memoria.leer('pz.yo', { nombre: '', celular: '', direccion: '' }), ...borrador.leer() }));
+  const [nota, setNota] = useState(() => borrador.leer().nota ?? '');
+  useEffect(() => { borrador.poner({ ...d, nota }); }, [d, nota]); // si se recarga o entra una llamada, no se pierde lo escrito
   const [donde, ponDonde] = useState<Donde>(donde0);
   const [gps, setGps] = useState<'' | 'busca' | 'no'>('');
   const [billete, setBillete] = useState(0);
@@ -57,10 +59,10 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
   const enviar = async () => {
     if (!pago) return;
     setErr(''); memoria.poner('pz.yo', d); setVa(true);
-    try { const r = await mandar({ idem, sede: s.id, punto: punto || undefined, canal: como, items: lineas.map((l) => ({ id: l.id, qty: l.qty, sin: l.sin, extras: l.extras, nota: l.nota })), nombre: d.nombre, celular: cel, direccion: d.direccion, nota: nota.trim() || undefined, pago, billete: pago === 'efectivo' && billete > total ? billete : undefined, ...(como === 'domicilio' ? donde : {}) }); vibra([30, 50, 90]); hecho(r); }
+    try { const r = await mandar({ idem, sede: s.id, punto: punto || undefined, canal: como, items: lineas.map((l) => ({ id: l.id, qty: l.qty, sin: l.sin, extras: l.extras, nota: l.nota })), nombre: d.nombre, celular: cel, direccion: d.direccion, nota: nota.trim() || undefined, pago, billete: pago === 'efectivo' && billete > total ? billete : undefined, ...(como === 'domicilio' ? donde : {}) }); vibra([30, 50, 90]); borrador.poner({}); hecho(r); }
     catch (x) { setErr((x as Error).message); setVa(false); }
   };
-  if (!lineas.length) return <main class="texto vacio"><h1>Tu pedido está vacío</h1><p>Elige un plato y aparece aquí.</p><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton></main>;
+  if (!lineas.length) return <Hueco g="$0" t="Todavía no hay nada" d="Escoge un plato y aparece aquí."><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton></Hueco>;
   const SinPago = () => <div class="aviso"><b>{abre ? `${s.nombre} todavía no recibe pedidos por la página.` : 'Muy pronto abrimos los pedidos en línea.'}</b> Por ahora pide por WhatsApp o llámanos: <a href={`tel:+57${s.whatsapp}`}>{tel(s.whatsapp)}</a>.</div>;
   const Pie = ({ t, fn, no, dif }: { t: string; fn: () => void; no?: boolean; dif?: boolean }) => <footer class="paso-p"><div><span>{dif ? 'Sin domicilio' : 'Total'}<b>{plata(dif ? sub : total)}</b></span><Boton c="g" disabled={no} onClick={fn}>{t}</Boton></div>{err && <p role="alert">{err}</p>}</footer>;
   if (paso === 1) return (

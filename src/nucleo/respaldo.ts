@@ -14,16 +14,17 @@ const sello = () => {
 };
 const todo = async <T,>(t: NombreTabla): Promise<T[]> => (sinDisco ? (mem[t].todos() as unknown as T[]) : db.table(t).toArray());
 
-export async function exportarRespaldo() {
+export async function textoRespaldo(fotos = true) {
   const data: Record<string, unknown> = { app: 'prenzao', version: 3, exportedAt: Date.now() };
   for (const t of TABLAS) data[t] = await todo(t);
-  data.expenses = await Promise.all((data.expenses as Gasto[]).map(async (e) => ({ ...e, photo: e.photo ? await blobToDataURL(e.photo) : undefined })));
-  await guardarArchivo(`prenzao-respaldo-${sello()}.json`, JSON.stringify(data), 'application/json');
+  data.expenses = await Promise.all((data.expenses as Gasto[]).map(async (e) => ({ ...e, photo: fotos && e.photo ? await blobToDataURL(e.photo) : undefined })));
+  return JSON.stringify(data);
 }
+export const exportarRespaldo = async () => guardarArchivo(`prenzao-respaldo-${sello()}.json`, await textoRespaldo(), 'application/json');
 
 /** Restaura fusionando: nunca pisa algo más nuevo que ya esté en el equipo. Lee también respaldos de la v0.2. */
 export async function importarRespaldo(f: File): Promise<number> {
-  const data = JSON.parse(await f.text());
+  let data: any; try { data = JSON.parse(await f.text()); } catch { throw new Error('Ese archivo no se puede leer'); }
   if (data?.app !== 'prenzao') throw new Error('Ese archivo no es un respaldo de Prenzao');
   if (data.closes) data.turnos = [...(data.turnos ?? []), ...data.closes.map(cierreATurno)];
   let n = 0;

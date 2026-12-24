@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "jsx": "react-jsx", "jsxImportSource": "preact", "lib": ["ES2023"], "strict": true, "noUnusedLocals": true, "resolveJsonModule": true, "noEmit": true, "skipLibCheck": true, "types": ["@cloudflare/workers-types"] }, "files": ["src/index.ts"] }

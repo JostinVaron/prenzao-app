@@ -146,6 +146,11 @@ export function anularPago(id: string, pagoId: string, motivo: string) {
 }
 
 /** Cancelar un pedido pago siempre dice qué pasó con la plata: se devolvió ya, y cómo, o queda pendiente a la vista de todos. */
+/** Lo canceló el cliente desde la página. Si ya lo aceptaron o ya pagó, no hace nada: gana la cocina. */
+export const canceladoPorCliente = (id: string, at: number) => mutar('orders', id, (c) => {
+  if (!c || pagado(c) > 0 || !(c.status === 'nuevo' || (c.status === 'preparando' && c.espera && !c.entro))) return;
+  return { ...c, status: 'cancelado' as const, statusAt: at, updatedAt: at, cancelReason: 'Lo canceló el cliente', log: [...c.log, suceso('cancelado', at, 'Lo canceló el cliente')] };
+});
 export async function cancelar(id: string, motivo: string, medio: Metodo | 'pendiente' | 'igual' = 'igual') {
   const o = await mutar('orders', id, (c) => {
     if (!c || c.status === 'cancelado') return;

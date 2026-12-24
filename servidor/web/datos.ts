@@ -62,7 +62,7 @@ export async function mandar(x: PedidoNuevo): Promise<Seguimiento> {
     catch (e) { if ((e as { status?: number }).status || i >= 3) throw (e as { status?: number }).status ? e : new Error('No hay señal. Tu pedido no salió: intenta otra vez'); await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
   }
 }
-export const hacer = (id: string, que: 'avise' | 'devolver' | 'suelta', x: object) => pedirJson<Seguimiento>(`/api/pedido/${id}/${que}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x) }).then(leido);
+export const hacer = (id: string, que: 'avise' | 'devolver' | 'suelta' | 'cancelar', x: object) => pedirJson<Seguimiento>(`/api/pedido/${id}/${que}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(x) }).then(leido);
 const leido = (s: Seguimiento) => ({ ...s, leido: Date.now() });
 export function useSeguir(id: string | null) {
   const [s, setS] = useState<Seguimiento | null>(null);

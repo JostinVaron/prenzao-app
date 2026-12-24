@@ -11,7 +11,7 @@ async def _tap(s, **k): await s.evaluate("e=>e.scrollIntoView({block:'center'})"
 Locator.tap = _tap
 async def tabla(p, t): return await p.evaluate("t=>new Promise(ok=>{const r=indexedDB.open('prenzao');r.onsuccess=()=>{const d=r.result,q=d.transaction(t).objectStore(t).getAll();q.onsuccess=()=>{d.close();ok(q.result)}}})", t)
 async def btn(p, t): await p.locator('.btn:not([disabled])', has_text=t).last.tap()
-async def reng(p, t): await p.locator('.reng', has_text=t).first.tap()
+async def reng(p, t): await p.locator('.reng, .tb, .piso, .gente button.crece', has_text=t).first.tap()
 async def capa(p, t): await p.locator('.capa', has_text=t).first.tap()
 async def casa(p): await p.locator('.cab-l').last.tap(); await p.wait_for_selector('.puestos')
 async def puesto(p, t): await capa(p, t); await p.wait_for_selector('.pz'); await p.wait_for_timeout(700)
@@ -117,7 +117,7 @@ async def main():
         # otra sede no se mezcla
         await casa(q); await q.locator('.soy button').first.tap(); await reng(q, 'Tunal'); await q.wait_for_timeout(300); await puesto(q, 'Cocina'); ok(await q.locator('.reloj').count() == 0, 'Tunal no ve los pedidos de Express')
         # llave nueva
-        await puesto(a, 'Negocio'); await reng(a, 'Ajustes'); await reng(a, 'Equipos conectados'); await a.locator('.enlace', has_text='Se perdió').tap(); await btn(a, 'Cambiar la llave'); await a.wait_for_selector('.qr img'); ok(await a.evaluate(LLAVE) != codigo, 'llave nueva: el equipo perdido queda por fuera')
+        await puesto(a, 'Negocio'); await reng(a, 'Ajustes'); await reng(a, 'Equipos conectados'); await a.locator('.enlace', has_text='cambiar la llave').tap(); await btn(a, 'Cambiar la llave'); await a.wait_for_selector('.qr img'); ok(await a.evaluate(LLAVE) != codigo, 'llave nueva: el equipo perdido queda por fuera')
         await a.keyboard.press('Escape'); await a.wait_for_timeout(300); await casa(a); antes = len(await tabla(q, 'orders')); await puesto(a, 'Caja'); await pedido(a, [('Prenzaos', 1)]); await a.wait_for_timeout(2500); ok(len(await tabla(q, 'orders')) == antes, 'y ya no recibe pedidos nuevos')
         # abrir sin internet
         await a.evaluate('navigator.serviceWorker.ready.then(()=>1)'); await a.wait_for_timeout(1500); await A.set_offline(True); await a.reload(); await a.wait_for_selector('.pin'); await pin(a, '4682'); await a.wait_for_selector('.tomar'); ok(await a.evaluate("document.fonts.load('20px Prenzao').then(l=>l.length>0)"), 'abre sin internet, en el puesto donde estaba y con nuestra letra')

@@ -105,6 +105,7 @@ public class GuardiaService extends Service {
                     JSONObject r = preguntar();
                     fallas = 0;
                     ultima = System.currentTimeMillis();
+                    vigilar(r.optString("alerta", ""));
                     JSONArray l = r.optJSONArray("l");
                     int k = l == null ? 0 : l.length();
                     if (k > 0 && !visible) {
@@ -113,9 +114,34 @@ public class GuardiaService extends Service {
                         habia = true;
                     } else if (habia) { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_TIMBRE); habia = false; }
                 } else if (habia) { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_TIMBRE); habia = false; }
-            } catch (Exception e) { fallas++; }
+            } catch (Exception e) {
+                if (!prefs(this).getBoolean("on", false)) { stopSelf(); return; }
+                if (fallas++ == 0) caida = System.currentTimeMillis();
+                if (turno && System.currentTimeMillis() - caida > 5 * 60_000L && hayInternet()) vigilar("La página no contesta. Atiendan por teléfono y en la caja");
+            }
             try { Thread.sleep(fallas > 0 ? Math.min(120_000L, 15_000L * fallas) : turno ? 15_000L : 60_000L); } catch (InterruptedException e) { if (!sigue) return; }
         }
+    }
+
+    private long avisado = 0, caida = 0;
+    private boolean malo = false;
+
+    /** Si la página se cae o empieza a fallar, el celular lo dice: una vez por hora, y avisa cuando vuelve. */
+    private void vigilar(String que) {
+        long ya = System.currentTimeMillis();
+        if (que == null || que.isEmpty() || que.equals("null")) { if (malo) timbrar(this, "La página ya volvió", "Todo está funcionando otra vez"); malo = false; return; }
+        if (malo && ya - avisado < 3600_000L) return;
+        malo = true;
+        avisado = ya;
+        timbrar(this, "Ojo con la página", que);
+    }
+
+    private boolean hayInternet() {
+        try {
+            android.net.ConnectivityManager m = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities n = m.getNetworkCapabilities(m.getActiveNetwork());
+            return n != null && n.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (Exception e) { return false; }
     }
 
     /** Dentro del horario de alguna sede el equipo no se deja dormir. */
@@ -142,9 +168,10 @@ public class GuardiaService extends Service {
         HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
         c.setConnectTimeout(9000);
         c.setReadTimeout(9000);
-        c.setRequestProperty("Authorization", "Bearer " + prefs(x).getString("clave", ""));
+        c.setRequestProperty("Authorization", "Bearer " + Boveda.abrir(prefs(x).getString("clave", "")));
         try {
             if (cuerpo != null) { byte[] b = cuerpo.toString().getBytes("UTF-8"); c.setRequestMethod("POST"); c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json"); c.setFixedLengthStreamingMode(b.length); c.getOutputStream().write(b); }
+            if (c.getResponseCode() == 403) { prefs(x).edit().clear().commit(); AvisosPago.prefs(x).edit().clear().commit(); throw new Exception("fuera"); } // sacaron este celular del negocio
             if (c.getResponseCode() != 200) throw new Exception("http " + c.getResponseCode());
             InputStream in = c.getInputStream();
             ByteArrayOutputStream o = new ByteArrayOutputStream();

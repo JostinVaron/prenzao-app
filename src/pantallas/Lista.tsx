@@ -128,7 +128,7 @@ const FALLA: [string, string[]][] = [
   ['No podemos hacer un pedido que ya pagaron', ['Ábrelo desde la franja verde y toca «No podemos hacerlo». Si ya lo habías visto: Caja, Menú, Pedidos de hoy, «Cancelar pedido».', 'Escoge si devuelves en efectivo, por transferencia o más tarde. Queda pendiente arriba hasta que lo marques devuelto.']],
   ['Hay demasiados pedidos', ['Pausa la página aquí abajo. Los que ya pagaron siguen su camino.', 'También puedes subirles los minutos: el cliente lo ve al instante.']],
   ['La página o la app no abren', ['Toma los pedidos en la caja o por WhatsApp, como siempre.', 'Si es la app, ciérrala y ábrela. No la desinstales: ahí está lo que falta por subir.']],
-  ['Se perdió o se dañó un equipo', ['En Negocio, Ajustes, Equipos conectados, toca «Se perdió o robaron un equipo» y luego «Cambiar la llave»: ese celular deja de entrar.', 'En el equipo nuevo instala la app y únela con el QR de otro equipo.']],
+  ['Se perdió o se dañó un equipo', ['En Negocio, Ajustes, Equipos conectados, toca «Sacar» al lado de ese celular: apenas tenga internet se borra solo.', 'Los demás siguen trabajando. En el celular nuevo, toca «Conectar con otro equipo» y escanea el código.']],
 ];
 function SiFalla({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
   const n = useNegocio();

@@ -5,7 +5,7 @@ import { hacer, plata, PUNTO, useSeguir, type Menu, type Sede } from './datos';
 import { desfase, Pagar, useTic } from './Pago';
 import { avanceDe, EnOla, ultimo } from './Barra';
 import { Boton, GotaS, Logo, Prensado, vibra } from './piezas';
-import { tel, wa, type Ir } from './Sitio';
+import { Hueco, tel, wa, type Ir } from './Sitio';
 
 const DICE: Record<string, [string, string]> = { nuevo: ['Pago recibido', 'Ya entra a la cocina.'], preparando: ['En la plancha', ''], listo: ['¡Ya está listo!', ''], enviado: ['Va en camino', 'Ten el celular cerca por si te llaman.'], entregado: ['¡Buen provecho!', 'Gracias por pedir en Prenzao.'], cancelado: ['No pudimos hacerlo', ''], vencido: ['Se venció el tiempo', 'No alcanzamos a ver tu pago.'], porpagar: ['Falta tu pago', ''] };
 const PASO: Record<string, string> = { nuevo: 'Recibido', preparando: 'En la plancha', listo: 'Listo', enviado: 'En camino', entregado: 'Entregado' };
@@ -23,8 +23,8 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
     if (antes.current && antes.current !== s.estado) { vibra(s.estado === 'listo' ? [80, 60, 80, 60, 160] : [40, 40, 90]); if (['porpagar', 'vencido'].includes(antes.current) && s.pagado) { setFiesta(true); setTimeout(() => setFiesta(false), 2600); scrollTo(0, 0); } }
     antes.current = s.estado; document.title = `${DICE[s.estado][0]} | Prenzao`;
   }, [s?.estado]);
-  if (no) return <main class="texto vacio"><h1>Ese pedido ya no está</h1><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton></main>;
-  if (!s) return <main class="texto vacio"><p>Buscando tu pedido</p></main>;
+  if (no) return <Hueco g="W?" t="Ese pedido ya no está" d="Los pedidos viejos se borran solos."><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton></Hueco>;
+  if (!s) return <Hueco vivo g={<GotaS c="late" />} t="Buscando tu pedido" />;
   const sede = m.sedes.find((x) => x.id === s.sede), u = ultimo(), mio = u?.id === id && u.l.length ? u : null;
   if (s.estado === 'porpagar') return <Pagar s={s} sede={sede} poner={poner} cambiar={mio ? () => void hacer(id, 'suelta', {}).then(() => repetir(mio)).catch(() => {}) : undefined} />;
   if (s.estado === 'vencido') return <Vencido s={s} sede={sede} poner={poner} otra={() => (mio ? repetir(mio) : ir('/carta'))} />;
@@ -42,6 +42,7 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
       <div class="seg-b">
         {espera && ya - s.at > 180_000 && sede?.whatsapp && <div class="aviso"><b>Se están demorando en contestar.</b> Llámalos al <a href={`tel:+57${sede.whatsapp.replace(/\D/g, '').slice(-10)}`}>{tel(sede.whatsapp)}</a>.</div>}
         {debe && !enCaja && !['cancelado', 'entregado'].includes(s.estado) && <div class="aviso">Pagas <b>{plata(s.total)}</b> en efectivo {s.canal === 'domicilio' ? 'cuando te llegue' : 'cuando lo recojas'}.</div>}
+        {debe && s.estado === 'nuevo' && <Cancela s={s} poner={poner} />}
         {s.devol && <Devuelve s={s} poner={poner} />}
         {s.estado !== 'cancelado' && <ol class="avance">{pasos.map((p, k) => <li key={p} class={k < i ? 'ya' : k === i ? 'ya aqui' : ''} aria-current={k === i ? 'step' : undefined}>{PASO[p]}</li>)}</ol>}
         <dl>{s.items.map((x, k) => <div key={k}><dt>{x.qty} {x.nombre}{x.detalle && <small>{x.detalle}</small>}</dt><dd>{plata(x.valor)}</dd></div>)}{s.canal === 'domicilio' && <div><dt>Domicilio</dt><dd>{s.domicilio ? plata(s.domicilio) : 'Sin costo'}</dd></div>}{!!s.ajuste && <div><dt>Ajuste a tu favor</dt><dd>−{plata(s.ajuste)}</dd></div>}<div class="tot"><dt>{s.pagado ? 'Pagado' : 'Total'}</dt><dd>{plata(s.total)}</dd></div></dl>
@@ -50,6 +51,12 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
       </div>
     </main>
   );
+}
+/** Mientras nadie lo haya aceptado, el cliente lo cancela sin llamar a nadie. */
+function Cancela({ s, poner }: { s: Seguimiento; poner: (x: Seguimiento) => void }) {
+  const [seguro, setSeguro] = useState(false), [va, setVa] = useState(false);
+  if (!seguro) return <p class="centro"><button type="button" class="link" onClick={() => setSeguro(true)}>Cancelar mi pedido</button></p>;
+  return <div class="caja"><h2>¿Lo cancelas?</h2><p>No has pagado nada, así que no hay nada que devolver.</p><div class="fila"><Boton c="g" disabled={va} onClick={() => { setVa(true); void hacer(s.id, 'cancelar', {}).then(poner).catch(() => setVa(false)); }}>{va ? 'Cancelando' : 'Sí, cancelarlo'}</Boton><Boton c="g claro" onClick={() => setSeguro(false)}>No, dejarlo</Boton></div></div>;
 }
 function Vencido({ s, sede, poner, otra }: { s: Seguimiento; sede?: Sede; poner: (x: Seguimiento) => void; otra: () => void }) {
   const [va, setVa] = useState(false);
@@ -69,8 +76,8 @@ function Devuelve({ s, poner }: { s: Seguimiento; poner: (x: Seguimiento) => voi
 
 export function Recibo({ id, m, ir }: { id: string; m: Menu; ir: Ir }) {
   const { s, no } = useSeguir(id);
-  if (no) return <main class="texto vacio"><h1>Ese recibo no está</h1><Boton c="g" onClick={() => ir('/')}>Ir al inicio</Boton></main>;
-  if (!s) return <main class="texto vacio"><p>Buscando tu recibo</p></main>;
+  if (no) return <Hueco g="W?" t="Ese recibo ya no está"><Boton c="g" onClick={() => ir('/')}>Ir al inicio</Boton></Hueco>;
+  if (!s) return <Hueco vivo g={<GotaS c="late" />} t="Buscando tu recibo" />;
   const sede = m.sedes.find((x) => x.id === s.sede), t = s.pagadoAt ?? s.at;
   const compartir = async () => { const x = { title: `Recibo Prenzao W${s.numero}`, url: location.href }; try { if (navigator.share) await navigator.share(x); else { await navigator.clipboard.writeText(location.href); alert('Enlace copiado'); } } catch { /* no quiso compartir */ } };
   return (

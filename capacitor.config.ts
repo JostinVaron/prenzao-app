@@ -6,6 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   android: {
     backgroundColor: '#E65404',
+    webContentsDebuggingEnabled: process.env.VITE_PRUEBA === '1', // solo el emulador de pruebas puede mirar por dentro
   },
   plugins: {
     SplashScreen: {

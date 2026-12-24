@@ -55,7 +55,7 @@ export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string
   negocio: { titulo: 'El negocio', l: [
     ['¿Quién entra aquí?', 'Solo los dueños.'],
     ['¿Dónde veo quién hizo qué?', 'En Registro: entradas, devoluciones, descuentos y permisos.'],
-    ['Se perdió un celular', 'Ajustes, Equipos conectados, «Se perdió o robaron un equipo».'],
+    ['Se perdió un celular', 'Ajustes, Equipos conectados, «Sacar» al lado de ese celular. Se borra solo apenas tenga internet.'],
   ] },
 };
 

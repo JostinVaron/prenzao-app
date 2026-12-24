@@ -15,8 +15,12 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
-      - run: npm ci && VITE_PRUEBA=1 npx vite build && npx cap sync android
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Hacer espacio en el disco (sin esto el simulador no prende)
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/powershell; df -h /
+      - run: npm ci && VITE_PRUEBA=1 npx vite build && VITE_PRUEBA=1 npx cap sync android
+      - name: Solo aquí se permite http, para hablar con el servidor de mentiras de la prueba
+        run: mkdir -p android/app/src/release && cp android/app/src/debug/AndroidManifest.xml android/app/src/release/
+      - run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon # la misma versión ofuscada que se instala
         working-directory: android
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -28,4 +32,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: adb install -r android/app/build/outputs/apk/debug/app-debug.apk && node pruebas/android.mjs
+          disk-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: adb install -r android/app/build/outputs/apk/release/app-release.apk && node pruebas/android.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pantallas, path: /tmp/*.png, if-no-files-found: ignore }

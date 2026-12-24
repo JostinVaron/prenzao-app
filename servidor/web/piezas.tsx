@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import ANCHOS from './marca/anchos.json';
 import FOTOS from './marca/fotos.json';
@@ -19,6 +19,21 @@ export const Foto = ({ id, pronto, alt = '', grande, m }: { id?: string; pronto?
   const s = (e: string) => (grande ? `/fotos/${id}-s.${e} 340w, /fotos/${id}.${e} 800w` : `/fotos/${id}-s.${e}`);
   return <picture class="ft" style={{ '--q': `url(data:image/webp;base64,${f[2]})` }}><source type="image/avif" srcset={s('avif')} sizes={grande ? m ?? '(min-width: 46rem) 40rem, 90vw' : undefined} /><img src={`/fotos/${id}${grande ? '' : '-s'}.webp`} width={f[0]} height={f[1]} alt={alt} loading={pronto ? 'eager' : 'lazy'} decoding="async" draggable={false} onLoad={(e) => (e.currentTarget.parentElement as HTMLElement).classList.add('ok')} ref={(e) => { if (e?.complete && e.naturalWidth) e.parentElement?.classList.add('ok'); }} /></picture>;
 };
+/** El teclado no se sale de la ventana abierta, y al cerrarla vuelve a donde estaba. */
+export function useTrampa(ref: { current: HTMLElement | null }, cerrar: () => void) {
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null; ref.current?.focus({ preventScroll: true });
+    const f = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return cerrar();
+      if (e.key !== 'Tab' || !ref.current) return;
+      const l = [...ref.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input, select, textarea')].filter((x) => x.offsetParent), a = document.activeElement as HTMLElement;
+      if (!l.length) return;
+      if (!ref.current.contains(a) || (e.shiftKey ? a === l[0] || a === ref.current : a === l[l.length - 1])) { e.preventDefault(); (e.shiftKey ? l[l.length - 1] : l[0]).focus(); }
+    };
+    addEventListener('keydown', f);
+    return () => { removeEventListener('keydown', f); antes?.focus?.({ preventScroll: true }); };
+  }, []);
+}
 export const vibra = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
 
 /** El pan de arriba del logo, tal cual. El de abajo es el mismo, volteado. */
@@ -42,8 +57,6 @@ export function Letras({ l, sin = [], alTocar, cierra }: { l: string[]; sin?: st
     <div class={`letras ${cierra ? 'cierra-l' : ''}`}><Pan /><div class="ls">{filas.map(({ r, em }, i) => <p key={r.join()} style={{ '--em': em || 9, '--i': i }}>{r.map((x) => { const c = `t${k++ % 2}`, T = parte(x).map((y) => <u key={y} style={{ '--em': em || ancho(y) }}>{y}</u>); return alTocar ? <button type="button" key={x} class={c} aria-pressed={!sin.includes(x)} aria-label={sin.includes(x) ? `Volver a poner ${x}` : `Quitar ${x}`} onClick={() => alTocar(x)}>{T}</button> : <span key={x} class={`${c} ${sin.includes(x) ? 'va' : ''}`}>{T}</span>; })}</p>)}</div><Pan aba /></div>
   );
 }
-/** Los dos panes del logo se cierran sobre lo que tengan en medio. */
-export const Muerde = ({ children, on }: { children: ComponentChildren; on?: boolean }) => <div class={`muerde ${on ? 'on' : ''}`}><Pan />{children}<Pan aba /></div>;
 
 export const GotaS = ({ c }: { c?: string }) => <svg class={c} viewBox="0 0 128 235" aria-hidden="true"><use href="#gt" /></svg>;
 /** Una palabra que llena el ancho que tenga, como la letra dentro del logo. */
