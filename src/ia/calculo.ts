@@ -181,6 +181,13 @@ export function sinRespaldo(texto: string, fuentes: string): string[] {
   const cerca = (v: number, tol: number) => [...todos].some((y) => Math.abs(y - v) <= tol);
   return cifras(texto)
     .filter((x) => !(x.v === 123 || (x.v >= 2020 && x.v <= 2035 && !/[$%]/.test(x.t))))
-    .filter((x) => !(x.t.endsWith('%') ? cerca(x.v, 0.51) : x.mas ? cerca(x.v, x.v * 0.03) : cerca(x.v, Math.max(0.51, x.v * 0.0005))))
+    .filter(
+      (x) =>
+        !(x.t.endsWith('%')
+          ? cerca(x.v, 0.51)
+          : x.mas
+            ? cerca(x.v, x.v * 0.03)
+            : cerca(x.v, Math.max(0.51, x.v % 1000 === 0 ? x.v * 0.005 : x.v * 0.0005))),
+    )
     .map((x) => x.t);
 }

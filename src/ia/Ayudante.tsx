@@ -69,6 +69,7 @@ const EJEMPLOS: Record<string, string[]> = {
 interface Vuelta {
   q: string;
   de?: string; // lo que está haciendo mientras contesta
+  va?: string; // lo que lleva escrito
   r?: Dicho & Pick<Respuesta, 'filas' | 'va'>;
 }
 // la conversación sigue ahí si cierran y vuelven a abrir; al cambiar de persona empieza otra
@@ -131,7 +132,14 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
     for (const o of s.os) if (o.dayKey === s.dia && o.customer?.name) viva.v.de(o.customer.name, 'C');
     const ya = HOLA.test(q) ? saludo(s) : alInstante(q, s);
     if (ya) return ultima({ r: ya });
-    const r = await conversar(q, antes, s, viva.v, (de) => ultima({ de })).catch((e) => {
+    const r = await conversar(
+      q,
+      antes,
+      s,
+      viva.v,
+      (de) => ultima({ de, va: undefined }),
+      (va) => ultima({ va }),
+    ).catch((e) => {
       reportar(e, 'ayudante');
       return null;
     });
@@ -183,9 +191,12 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
         <div key={i} className="resp" ref={i === l.length - 1 ? fin : undefined}>
           <h2>{v.q}</h2>
           {!v.r ? (
-            <p className="pensando" role="status">
-              {v.de ?? 'Pensando'}
-            </p>
+            <div>
+              {v.va && <Texto t={v.va} />}
+              <p className="pensando" role="status">
+                {v.va ? 'Escribiendo' : (v.de ?? 'Pensando')}
+              </p>
+            </div>
           ) : (
             <div role="status">
               <Texto t={v.r.t} />

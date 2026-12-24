@@ -4,8 +4,10 @@
 import type { Env } from './base';
 import { HERRAMIENTAS, NOMBRES } from './herramientas';
 
-// Comparados el 24-dic-2026 con 13 preguntas de verdad: el primero usa bien las herramientas y contesta en unos 3 s. Si uno no contesta sigue el otro
-const MODELOS = ['@cf/openai/gpt-oss-120b', '@cf/zai-org/glm-4.7-flash', '@cf/openai/gpt-oss-20b'];
+// Comparados el 24-dic-2026 con 40 preguntas de verdad. El primero solo se puede con el plan de pago de Cloudflare (5 dólares al mes): el día que
+// se active, entra solo. El segundo es el mejor de los gratis para pensar; para lo sencillo, gpt-oss contesta en 2 s y gasta la mitad.
+const MODELOS = ['@cf/deepseek-ai/deepseek-v4.1-flash-1214', '@cf/qwen/qwen3.8-27b', '@cf/openai/gpt-oss-120b', '@cf/zai-org/glm-4.7-flash'],
+  SIMPLES = ['@cf/openai/gpt-oss-120b', '@cf/zai-org/glm-4.7-flash', '@cf/qwen/qwen3.8-27b'];
 const DE_CARTA = ['@cf/qwen/qwen3.8-27b', '@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
 const AYUDANTE = `Eres el ayudante del equipo de Prenzao, comidas rápidas en Bogotá, dentro de la app con la que trabajan. Conoces el negocio en vivo por AHORA y por tus herramientas.
 Cómo hablas: español de Colombia, siempre de tú: «toca», «revisa», «asigna», «puedes»; nunca «tocá», «revisá», «podés», cálido y directo, como un buen administrador con experiencia en cocina. Empieza por la respuesta. Una a cinco frases cortas; si son pasos o varias cosas, una por línea con guion. Sin emojis, sin títulos, sin tablas, sin negrilla. Si te saludan, saluda por el nombre y di lo más importante de este momento.
@@ -36,6 +38,7 @@ export interface Pregunta {
   t?: string;
   ahora?: string; // lo que está pasando en el negocio, ya sin datos de clientes
   m?: Turno[];
+  simple?: boolean; // un dato o un cambio puntual: basta el modelo rápido
   modelo?: string; // solo en pruebas, para comparar
 }
 /** Un turno de la conversación, en el formato que entienden los modelos. */
@@ -144,18 +147,15 @@ function leer(r: Cruda): Pensado {
   const k = r.usage;
   return { t: deTu(t).slice(0, 2400), usa, g: k && Math.round(((k.prompt_tokens ?? 0) * 31818 + (k.completion_tokens ?? 0) * 68182) / 1e6) };
 }
-async function correr(env: Env, modelo: string, b: { pensar?: string; [k: string]: unknown }, ms: number): Promise<Pensado> {
+async function correr(env: Env, modelo: string, b: object, ms: number): Promise<Pensado> {
   const r = await Promise.race([
-    env.AI!.run(
-      modelo as never,
-      { ...b, chat_template_kwargs: { enable_thinking: false }, reasoning_effort: b.pensar ?? 'low', pensar: undefined } as never,
-    ),
+    env.AI!.run(modelo as never, { ...b, chat_template_kwargs: { enable_thinking: false }, reasoning_effort: 'low' } as never),
     new Promise((_, no) => setTimeout(() => no(new Error('tarde')), ms)),
   ]);
   return leer(r as Cruda);
 }
 
-export async function pensar(env: Env, p: Pregunta): Promise<string | Pensado | null> {
+export async function pensar(env: Env, p: Pregunta): Promise<string | Pensado | ReadableStream<Uint8Array> | null> {
   if (p.que === 'charla') return charlar(env, p);
   const t = sinDatos(limpio(p.t, 400)).trim();
   if (!t) return null;
@@ -174,29 +174,113 @@ export async function pensar(env: Env, p: Pregunta): Promise<string | Pensado | 
     }
   return null;
 }
-async function charlar(env: Env, p: Pregunta): Promise<Pensado | null> {
+const fuera = new Map<string, number>(); // modelos que este plan de Cloudflare no deja usar: no se pierde tiempo preguntando otra vez
+type Cuerpo = { messages: object[]; [k: string]: unknown };
+/** Contesta por pedacitos: la persona empieza a leer en el primer segundo y no mira una pantalla quieta. */
+async function charlar(env: Env, p: Pregunta): Promise<Pensado | ReadableStream<Uint8Array> | null> {
   const m = turnos(p.m),
     u = m[m.length - 1];
   if (!u || u.role === 'assistant' || !m.some((x) => x.role === 'user' && x.content.trim())) return null;
   if (env.IA_PRUEBA) return deMentira(m);
   if (!env.AI) return null;
-  const b = {
-    messages: [{ role: 'system', content: `${AYUDANTE}\n\nAHORA\n${sinDatos(limpio(p.ahora, 7000))}` }, ...m],
-    tools: HERRAMIENTAS,
-    tool_choice: m.filter((x) => x.role === 'tool').length >= 10 ? 'none' : 'auto', // ya consultó bastante: que conteste
-    max_tokens: 1800,
-    temperature: 0.3,
-  };
-  for (const x of env.AMBIENTE === 'pruebas' && p.modelo ? [p.modelo] : MODELOS)
+  const b: Cuerpo = {
+      messages: [{ role: 'system', content: `${AYUDANTE}\n\nAHORA\n${sinDatos(limpio(p.ahora, 7000))}` }, ...m],
+      tools: HERRAMIENTAS,
+      tool_choice: m.filter((x) => x.role === 'tool').length >= 10 ? 'none' : 'auto', // ya consultó bastante: que conteste
+      max_tokens: 1800,
+      temperature: 0.3,
+      chat_template_kwargs: { enable_thinking: false },
+      reasoning_effort: 'low',
+      stream: true,
+    },
+    prueba = env.AMBIENTE === 'pruebas';
+  const l = prueba && p.modelo ? [p.modelo] : (p.simple ? SIMPLES : MODELOS).filter((x) => (fuera.get(x) ?? 0) < Date.now());
+  for (const x of l)
     try {
-      const r = await correr(env, x, b, 14_000);
-      if (new RegExp(`\\b(${[...NOMBRES].join('|')})\\s*\\(`).test(r.t)) throw new Error('escribió la herramienta en vez de usarla');
-      if (r.t || r.usa.length) return { t: r.t, usa: r.usa, ...(env.AMBIENTE === 'pruebas' ? { mod: x.split('/').pop(), g: r.g } : {}) };
+      const s = (await Promise.race([env.AI.run(x as never, b as never), tarde(12_000)])) as unknown;
+      if (!(s instanceof ReadableStream)) {
+        const r = leer(s as Cruda);
+        if (r.t || r.usa.length) return r;
+        continue;
+      }
+      const f = s.pipeThrough(new TextDecoderStream()).getReader(),
+        uno = (await Promise.race([f.read(), tarde(12_000)])) as ReadableStreamReadResult<string>; // si no arranca, sigue el otro
+      if (uno.done) continue;
+      return pasar(f, uno.value, prueba ? (x.split('/').pop() ?? '') : '');
     } catch (e) {
-      console.warn('ia', x, String((e as Error)?.message ?? e).slice(0, 200));
-      if (env.AMBIENTE === 'pruebas' && p.modelo) return { t: '', usa: [], mod: `${x}: ${String((e as Error)?.message ?? e).slice(0, 200)}` };
+      const t = String((e as Error)?.message ?? e).slice(0, 200);
+      console.warn('ia', x, t);
+      if (/5035|5028|not available|deprecated/.test(t)) fuera.set(x, Date.now() + 3600_000);
+      if (prueba && p.modelo) return { t: '', usa: [], mod: `${x}: ${t}` };
     }
   return null;
+}
+const tarde = (ms: number) => new Promise<never>((_, no) => setTimeout(() => no(new Error('tarde')), ms));
+interface Trozo {
+  response?: string;
+  usage?: Cruda['usage'];
+  tool_calls?: Cruda['tool_calls'];
+  choices?: {
+    delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] };
+  }[];
+}
+function pasar(f: ReadableStreamDefaultReader<string>, primero: string, mod: string): ReadableStream<Uint8Array> {
+  const e = new TextEncoder(),
+    usa: { id?: string; function: { name: string; arguments: string } }[] = [];
+  let resto = primero,
+    t = '',
+    dicho = 0,
+    usage: Cruda['usage'];
+  const comer = (c: ReadableStreamDefaultController<Uint8Array>) => {
+    const l = resto.split('\n');
+    resto = l.pop() ?? '';
+    for (const x of l) {
+      if (!x.startsWith('data:') || x.includes('[DONE]')) continue;
+      let j: Trozo;
+      try {
+        j = JSON.parse(x.slice(5));
+      } catch {
+        continue;
+      }
+      usage = j.usage ?? usage;
+      const d = j.choices?.[0]?.delta;
+      t += d?.content ?? (typeof j.response === 'string' ? j.response : '');
+      for (const k of d?.tool_calls ?? []) {
+        const y = (usa[k.index ?? usa.length] ??= { id: k.id, function: { name: '', arguments: '' } });
+        y.function.name += k.function?.name ?? '';
+        y.function.arguments += k.function?.arguments ?? '';
+      }
+      for (const k of j.tool_calls ?? [])
+        if (k?.name) usa.push({ id: k.id, function: { name: k.name, arguments: JSON.stringify(k.arguments ?? {}) } });
+    }
+    // se muestra hasta la última palabra completa: una cifra a medias confunde
+    const h = Math.max(t.lastIndexOf(' '), t.lastIndexOf('\n'));
+    if (!usa.length && h > dicho + 12) {
+      dicho = h;
+      c.enqueue(e.encode(`${JSON.stringify({ d: leer({ response: t.slice(0, h) }).t })}\n`));
+    }
+  };
+  return new ReadableStream({
+    async pull(c) {
+      try {
+        const x = await Promise.race([f.read(), tarde(15_000)]);
+        if (!x.done) {
+          resto += x.value;
+          return comer(c);
+        }
+      } catch {
+        /* se cortó: se entrega lo que haya */
+      }
+      resto += '\n';
+      comer(c);
+      const r = leer({ choices: [{ message: { content: t, tool_calls: usa.filter(Boolean) } }], usage });
+      if (new RegExp(`\\b(${[...NOMBRES].join('|')})\\s*\\(`).test(r.t)) r.t = '';
+      c.enqueue(e.encode(`${JSON.stringify({ fin: { t: r.t, usa: r.usa, ...(mod ? { mod, g: r.g } : {}) } })}\n`));
+      c.close();
+      void f.cancel().catch(() => {});
+    },
+    cancel: () => void f.cancel().catch(() => {}),
+  });
 }
 /** Para las pruebas de punta a punta, sin gastar IA: «usa:ventas {...}» pide una herramienta y luego repite lo que le contestaron. */
 function deMentira(m: Turno[]): Pensado {

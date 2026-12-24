@@ -15,8 +15,9 @@ export interface Pensado {
   usa: { id: string; n: string; a: Record<string, unknown> }[];
   mod?: string;
 }
-const pedir = async <T = string>(b: object, ms = 25_000) => (PRACTICA ? null : ((await (await motor()).sala<{ r: T }>('ia', b, ms))?.r ?? null));
-export const pensar = (ahora: string, m: Turno[]) => pedir<Pensado>({ que: 'charla', ahora, m, ...(MODELO ? { modelo: MODELO } : {}) }, 32_000);
+const pedir = async (b: object) => (PRACTICA ? null : ((await (await motor()).sala<{ r: string }>('ia', b, 25_000))?.r ?? null));
+export const pensar = async (ahora: string, m: Turno[], simple: boolean, va: (t: string) => void): Promise<Pensado | null> =>
+  PRACTICA ? null : (await motor()).flujo<Pensado>('ia', { que: 'charla', ahora, m, simple, ...(MODELO ? { modelo: MODELO } : {}) }, va);
 /** Solo sirve contra el servidor de pruebas: para comparar modelos con las mismas preguntas. */
 let MODELO = '';
 export const conModelo = (m: string) => {

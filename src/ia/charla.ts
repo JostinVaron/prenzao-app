@@ -110,7 +110,20 @@ export function primero(s: Saber): string {
   return `Empieza por ${t.n} ${t.plato}${nums.length > 1 ? `: sirven para ${nums.slice(0, -1).join(', ')} y ${nums[nums.length - 1]} de una vez` : `, del ${nums[0]}`}.${p.tarde.length ? ` ${p.tarde.length === 1 ? 'Va' : 'Van'} tarde ${p.tarde.map((x) => `#${et(x.o)}`).join(', ')}.` : ' Ninguno va tarde.'}`;
 }
 
-export async function conversar(q: string, antes: { q: string; t: string }[], s: Saber, v: Velo, avisa: (t: string) => void): Promise<Dicho | null> {
+/** Un dato, una cuenta o un cambio puntual no necesita al modelo que más piensa: contesta el rápido. */
+const SIMPLE =
+  /^(se acab|ya (hay|lleg)|no hay m|anota|apunta|c[aá]mbia|s[uú]be|b[aá]ja|pausa|abre |abrir |marca|av[ií]sa|qui[eé]n est|qu[eé] (lleva|trae|tiene|contiene)|cu[aá]nto (vale|cuesta|es |son |debe|hay)|a qu[eé] hora (abr|cierr)|c[oó]mo (conecto|agrego|abro|cierro|cambio|saco|borro|imprimo|veo|hago para)|d[oó]nde (est|queda|veo)|\d+ )|me pagan con|paga con|entre \d+ personas/i;
+export const esSimple = (q: string) =>
+  q.length < 90 && SIMPLE.test(q.replace(/^[¿¡\s]+/, '')) && !/por qu[eé]|consej|idea|mejor|organi|convien/i.test(q);
+
+export async function conversar(
+  q: string,
+  antes: { q: string; t: string }[],
+  s: Saber,
+  v: Velo,
+  avisa: (t: string) => void,
+  escribe: (t: string) => void,
+): Promise<Dicho | null> {
   const ya = await ahora(s, v),
     m: Turno[] = [
       ...antes.slice(-5).flatMap((x): Turno[] => [
@@ -122,8 +135,9 @@ export async function conversar(q: string, antes: { q: string; t: string }[], s:
     ver: Tarjeta[] = [];
   let sabe = `${ya}\n${antes.map((x) => `${x.q} ${x.t}`).join('\n')}\n${q}`,
     reparo = false;
+  const simple = esSimple(q);
   for (let i = 0; i < 7; i++) {
-    const r = await pensar(ya, m);
+    const r = await pensar(ya, m, simple, (t) => escribe(v.destapar(t)));
     if (!r) return null;
     if (r.usa.length && i < 6) {
       avisa(MIRO[r.usa[0].n] ?? 'Buscando');

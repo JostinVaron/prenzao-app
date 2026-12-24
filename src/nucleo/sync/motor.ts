@@ -379,6 +379,36 @@ class Motor {
       }
     );
   }
+  /** Como `sala`, pero la respuesta va llegando: `va` recibe lo que ya se puede leer. */
+  async flujo<T>(que: string, b: object, va: (t: string) => void, ms = 45_000): Promise<T | null> {
+    if (!this.llaves) return null;
+    try {
+      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?${que}&eq=${encodeURIComponent(verAjustes().deviceId)}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.llave()}` },
+        body: JSON.stringify(b),
+        signal: AbortSignal.timeout(ms),
+      });
+      if (!r.ok || !r.body) return null;
+      if (!r.headers.get('content-type')?.includes('ndjson')) return ((await r.json()) as { r: T }).r ?? null;
+      const l = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      let resto = '';
+      for (;;) {
+        const { done, value } = await l.read();
+        resto += value ?? '';
+        const x = resto.split('\n');
+        resto = x.pop() ?? '';
+        for (const y of x) {
+          const j = JSON.parse(y) as { d?: string; fin?: T };
+          if (j.fin) return j.fin;
+          if (j.d) va(j.d);
+        }
+        if (done) return null;
+      }
+    } catch {
+      return null;
+    }
+  }
   async sala<T>(que: string, b?: object, ms = 9000): Promise<T | null> {
     if (!this.llaves) return null;
     try {

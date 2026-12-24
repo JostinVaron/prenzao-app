@@ -240,6 +240,10 @@ export class Sala extends DurableObject<Env> {
       )
         return mal('Por hoy se acabaron las preguntas a la IA', 429);
       const r = await pensar(this.env, p);
+      if (r instanceof ReadableStream)
+        return new Response(r, {
+          headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+        });
       return r ? json({ r }) : mal('La IA no contesta ahora', 503);
     }
     if (u.searchParams.has('timbre')) {
