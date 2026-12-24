@@ -109,7 +109,17 @@ export async function avisarYa(title: string, body: string, key: string) {
   if (!isNative || !document.hidden) return;
   try {
     await LocalNotifications.schedule({
-      notifications: [{ id: baseId(key) + 99, title, body, channelId: CH_PEDIDOS, smallIcon: 'ic_stat_prenzao', sound: 'pedido_nuevo.wav', schedule: { at: new Date(Date.now() + 300) } }],
+      notifications: [
+        {
+          id: baseId(key) + 99,
+          title,
+          body,
+          channelId: CH_PEDIDOS,
+          smallIcon: 'ic_stat_prenzao',
+          sound: 'pedido_nuevo.wav',
+          schedule: { at: new Date(Date.now() + 300) },
+        },
+      ],
     });
   } catch {
     /* noop */
@@ -162,7 +172,10 @@ export function abrirMapa(address: string, p?: { lat: number; lng: number }) {
 export function abrirRuta(ds: string[]) {
   const l = ds.map((d) => encodeURIComponent(`${d}, Bogotá, Colombia`));
   const fin = l.pop();
-  window.open(`https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${fin}${l.length ? `&waypoints=${l.join('%7C')}` : ''}`, '_blank');
+  window.open(
+    `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${fin}${l.length ? `&waypoints=${l.join('%7C')}` : ''}`,
+    '_blank',
+  );
 }
 
 export function llamar(phone: string) {
@@ -188,7 +201,9 @@ export async function guardarArchivo(filename: string, content: string, mime: st
 }
 
 // ---------------- Pantalla siempre encendida ----------------
-interface PantallaPlugin { encendida(o: { on: boolean }): Promise<void> }
+interface PantallaPlugin {
+  encendida(o: { on: boolean }): Promise<void>;
+}
 const Pantalla = registerPlugin<PantallaPlugin>('Pantalla');
 let candado: { release: () => Promise<void> } | null = null;
 let quiere = false;
@@ -196,7 +211,9 @@ async function pedirCandado() {
   try {
     const w = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock;
     if (quiere && !document.hidden && w) candado = await w.request('screen');
-  } catch { /* el sistema no lo permite */ }
+  } catch {
+    /* el sistema no lo permite */
+  }
 }
 // el sistema suelta el candado al cambiar de app: hay que volverlo a pedir
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => void pedirCandado());

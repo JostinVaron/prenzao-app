@@ -12,4 +12,6 @@ export async function salaPublica(env: Env): Promise<DurableObjectStub<Sala>> {
   }
   return env.SALA.getByName(abierta.sala);
 }
-export const olvidar = () => { abierta = null; };
+export const olvidar = () => {
+  abierta = null;
+};

@@ -8,7 +8,21 @@ import { diaDe, moverDia, primerNombre } from './formato';
 import { enOrden, fusionar, igual, limitar } from './fusion';
 import { hlcNow, hlcObserve, setHlcNode } from './hlc';
 import { cartaInicial, cierreATurno, NEGOCIO, normalizar } from './migrar';
-import { TABLAS, type Ajustes, type Negocio, type NombreTabla, type Pedido, type Persona, type Producto, type Puesto, type Registro, type Rol, type Sede, type Sinc, type Tablas } from './tipos';
+import {
+  TABLAS,
+  type Ajustes,
+  type Negocio,
+  type NombreTabla,
+  type Pedido,
+  type Persona,
+  type Producto,
+  type Puesto,
+  type Registro,
+  type Rol,
+  type Sede,
+  type Sinc,
+  type Tablas,
+} from './tipos';
 
 export const PRACTICA = (() => {
   try {
@@ -21,38 +35,76 @@ export const PRACTICA = (() => {
 const D3 = 3 * 86400000;
 export const db = new Dexie(PRACTICA ? 'prenzao-practica' : 'prenzao');
 // si otra pestaña abre una versión más nueva, esta suelta la base y se actualiza
-db.on('versionchange', () => { db.close(); location.reload(); });
-db.version(1).stores({ products: 'id, category, sort', orders: 'id, dayKey, createdAt, status, payStatus, synced', expenses: 'id, dayKey, createdAt, category, synced', closes: 'id, dayKey, createdAt', kv: 'key' });
+db.on('versionchange', () => {
+  db.close();
+  location.reload();
+});
+db.version(1).stores({
+  products: 'id, category, sort',
+  orders: 'id, dayKey, createdAt, status, payStatus, synced',
+  expenses: 'id, dayKey, createdAt, category, synced',
+  closes: 'id, dayKey, createdAt',
+  kv: 'key',
+});
 db.version(2).stores({
-  products: 'id, category, sort', orders: 'id, dayKey, createdAt, status, payStatus', expenses: 'id, dayKey, createdAt, category, personId',
-  closes: 'id, dayKey, createdAt', people: 'id', customers: 'id, lastAt', devices: 'id', config: 'id', kv: 'key', outbox: 'key, at',
+  products: 'id, category, sort',
+  orders: 'id, dayKey, createdAt, status, payStatus',
+  expenses: 'id, dayKey, createdAt, category, personId',
+  closes: 'id, dayKey, createdAt',
+  people: 'id',
+  customers: 'id, lastAt',
+  devices: 'id',
+  config: 'id',
+  kv: 'key',
+  outbox: 'key, at',
 });
-db.version(3).stores({ turnos: 'id, openedAt' }).upgrade(async (tx) => {
-  for (const t of ['orders', 'expenses', 'people', 'config'] as NombreTabla[]) {
-    const filas = await tx.table(t).toArray();
-    await tx.table(t).bulkPut(filas.map((r) => normalizar(t, r)));
-  }
-  const viejos = await tx.table('products').toArray();
-  await tx.table('products').clear();
-  await tx.table('products').bulkPut(viejos.map((r) => normalizar('products', r)));
-  const cierres = await tx.table('closes').toArray();
-  await tx.table('turnos').bulkPut(cierres.map(cierreATurno));
-  // que los demás equipos reciban la versión nueva de cada registro
-  await tx.table('outbox').clear();
-  for (const t of ['orders', 'expenses', 'people', 'config', 'products', 'turnos'] as NombreTabla[]) {
-    const ids = await tx.table(t).toCollection().primaryKeys();
-    await tx.table('outbox').bulkPut(ids.map((id) => ({ key: `${t}/${id}`, table: t, id, at: Date.now() })));
-  }
-});
+db.version(3)
+  .stores({ turnos: 'id, openedAt' })
+  .upgrade(async (tx) => {
+    for (const t of ['orders', 'expenses', 'people', 'config'] as NombreTabla[]) {
+      const filas = await tx.table(t).toArray();
+      await tx.table(t).bulkPut(filas.map((r) => normalizar(t, r)));
+    }
+    const viejos = await tx.table('products').toArray();
+    await tx.table('products').clear();
+    await tx.table('products').bulkPut(viejos.map((r) => normalizar('products', r)));
+    const cierres = await tx.table('closes').toArray();
+    await tx.table('turnos').bulkPut(cierres.map(cierreATurno));
+    // que los demás equipos reciban la versión nueva de cada registro
+    await tx.table('outbox').clear();
+    for (const t of ['orders', 'expenses', 'people', 'config', 'products', 'turnos'] as NombreTabla[]) {
+      const ids = await tx.table(t).toCollection().primaryKeys();
+      await tx.table('outbox').bulkPut(ids.map((id) => ({ key: `${t}/${id}`, table: t, id, at: Date.now() })));
+    }
+  });
 
 db.version(4).stores({ registro: 'id, at' });
 db.version(5).stores({ jornadas: 'id, inicio' });
 // 6: se llaman prenzaos, y el domicilio depende de la distancia a cada sede
-db.version(6).stores({}).upgrade(async (tx) => {
-  await tx.table('products').toCollection().modify((p: { name: string; short: string }) => { p.name = prenzaos(p.name); p.short = prenzaos(p.short); });
-  await tx.table('orders').where('status').anyOf('nuevo', 'preparando', 'listo', 'enviado').modify((o: { items?: { name: string }[] }) => { for (const i of o.items ?? []) i.name = prenzaos(i.name); });
-  await tx.table('config').toCollection().modify((c: Record<string, unknown>) => { Object.assign(c, normalizar('config', c)); });
-});
+db.version(6)
+  .stores({})
+  .upgrade(async (tx) => {
+    await tx
+      .table('products')
+      .toCollection()
+      .modify((p: { name: string; short: string }) => {
+        p.name = prenzaos(p.name);
+        p.short = prenzaos(p.short);
+      });
+    await tx
+      .table('orders')
+      .where('status')
+      .anyOf('nuevo', 'preparando', 'listo', 'enviado')
+      .modify((o: { items?: { name: string }[] }) => {
+        for (const i of o.items ?? []) i.name = prenzaos(i.name);
+      });
+    await tx
+      .table('config')
+      .toCollection()
+      .modify((c: Record<string, unknown>) => {
+        Object.assign(c, normalizar('config', c));
+      });
+  });
 
 db.version(7).stores({ insumos: 'id', movs: 'id, at' });
 
@@ -83,7 +135,11 @@ export function useTabla<K extends NombreTabla>(t: K): Tablas[K][] {
 
 let ajustes: Ajustes;
 const oyAjustes = new Set<Oyente>();
-export const useAjustes = () => useSyncExternalStore((o) => (oyAjustes.add(o), () => void oyAjustes.delete(o)), () => ajustes);
+export const useAjustes = () =>
+  useSyncExternalStore(
+    (o) => (oyAjustes.add(o), () => void oyAjustes.delete(o)),
+    () => ajustes,
+  );
 export const verAjustes = () => ajustes;
 
 /** true si el equipo no deja guardar en disco (modo privado estricto): se trabaja en memoria. */
@@ -92,7 +148,12 @@ export let sinDisco = false;
 function nombreEquipo(): string {
   const ua = navigator.userAgent;
   const modelo = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/)?.[1]?.trim();
-  const conocidos: Record<string, string> = { CPH2895: 'Oppo A6c', 'SM-S931B': 'Galaxy S25', 'SM-X133': 'Galaxy Tab A11', 'SM-X135': 'Galaxy Tab A11' };
+  const conocidos: Record<string, string> = {
+    CPH2895: 'Oppo A6c',
+    'SM-S931B': 'Galaxy S25',
+    'SM-X133': 'Galaxy Tab A11',
+    'SM-X135': 'Galaxy Tab A11',
+  };
   if (modelo && modelo !== 'K') return conocidos[modelo] ?? modelo;
   if (/iPhone/.test(ua)) return 'iPhone';
   if (/iPad|Macintosh.*Mobile/.test(ua)) return 'iPad';
@@ -111,12 +172,25 @@ const lento = () => ((navigator as { deviceMemory?: number }).deviceMemory ?? 8)
 
 async function migrarAjustes(): Promise<Ajustes> {
   const v = (await db.table('kv').get('device'))?.value as Partial<Ajustes> | undefined;
-  return { deviceId: v?.deviceId ?? uid(), deviceName: v?.deviceName ?? nombreEquipo(), soundOn: true, fuerte: true, letra: 0, onboarded: false, bloqueoMin: 10, liviano: lento(), ...v };
+  return {
+    deviceId: v?.deviceId ?? uid(),
+    deviceName: v?.deviceName ?? nombreEquipo(),
+    soundOn: true,
+    fuerte: true,
+    letra: 0,
+    onboarded: false,
+    bloqueoMin: 10,
+    liviano: lento(),
+    ...v,
+  };
 }
 
 export async function abrir() {
   try {
-    if (!PRACTICA) { await prepararCofre(db.name); db.use(conCofre); }
+    if (!PRACTICA) {
+      await prepararCofre(db.name);
+      db.use(conCofre);
+    }
     await db.open();
     ajustes = await migrarAjustes();
     await db.table('kv').put({ key: 'device', value: ajustes });
@@ -124,7 +198,16 @@ export async function abrir() {
     if ((e as Error).name === 'VersionError') throw e;
     console.warn('Sin disco:', e);
     sinDisco = true;
-    ajustes = { deviceId: uid(), deviceName: nombreEquipo(), soundOn: true, fuerte: true, letra: 0, onboarded: false, bloqueoMin: 10, liviano: lento() };
+    ajustes = {
+      deviceId: uid(),
+      deviceName: nombreEquipo(),
+      soundOn: true,
+      fuerte: true,
+      letra: 0,
+      onboarded: false,
+      bloqueoMin: 10,
+      liviano: lento(),
+    };
   }
   setHlcNode(ajustes.deviceId);
   if (!sinDisco) {
@@ -144,7 +227,13 @@ export async function abrir() {
     mem.config.poner(mem.config.todos().map((c) => normalizar('config', c)));
     mem.jornadas.poner(await db.table('jornadas').orderBy('inicio').reverse().limit(400).toArray());
     mem.insumos.poner(await db.table('insumos').toArray());
-    mem.movs.poner(await db.table('movs').where('at').above(Date.now() - 70 * 86400_000).toArray());
+    mem.movs.poner(
+      await db
+        .table('movs')
+        .where('at')
+        .above(Date.now() - 70 * 86400_000)
+        .toArray(),
+    );
     mem.registro.poner(await db.table('registro').orderBy('at').reverse().limit(300).toArray());
     mem.customers.poner(await db.table('customers').orderBy('lastAt').reverse().limit(400).toArray());
   }
@@ -170,7 +259,8 @@ export async function abrir() {
 /** Saca de memoria lo viejo ya cerrado, para que la app siga liviana tras días encendida. */
 function podar() {
   const lim = Date.now() - D3;
-  for (const o of mem.orders.todos()) if (o.createdAt < lim && o.payStatus === 'pagado' && ['entregado', 'cancelado'].includes(o.status)) mem.orders.m.delete(o.id);
+  for (const o of mem.orders.todos())
+    if (o.createdAt < lim && o.payStatus === 'pagado' && ['entregado', 'cancelado'].includes(o.status)) mem.orders.m.delete(o.id);
   for (const g of mem.expenses.todos()) if (g.createdAt < lim) mem.expenses.m.delete(g.id);
   mem.orders.avisar();
   mem.expenses.avisar();
@@ -184,20 +274,33 @@ const canal = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(PRA
 const alCambiar = new Set<Oyente>();
 export const onCambioLocal = (f: Oyente) => (alCambiar.add(f), () => void alCambiar.delete(f));
 
-const GUARDA_PEDIDO = 90, GUARDA_CLIENTE = 365;
+const GUARDA_PEDIDO = 90,
+  GUARDA_CLIENTE = 365;
 /** Los datos de una persona no se guardan para siempre: a los 90 días el pedido queda sin celular ni dirección, y quien no vuelve en un año sale de la libreta. */
 export async function olvidar() {
   if (PRACTICA || sinDisco) return 0;
-  const lim = diaDe(Date.now() - GUARDA_PEDIDO * 86400_000), l = (await db.table('orders').where('dayKey').between(moverDia(lim, -120), lim).toArray()) as Pedido[];
+  const lim = diaDe(Date.now() - GUARDA_PEDIDO * 86400_000),
+    l = (await db.table('orders').where('dayKey').between(moverDia(lim, -120), lim).toArray()) as Pedido[];
   const viejos = l.filter((o) => !o.olvidado && (o.customer?.phone || o.customer?.address)).slice(0, 300);
   for (const o of viejos) await mutar('orders', o.id, (c) => c && { ...c, olvidado: 1 as const, customer: { name: primerNombre(c.customer?.name) } });
-  const c = (await db.table('customers').where('lastAt').below(Date.now() - GUARDA_CLIENTE * 86400_000).limit(300).toArray()) as { id: string; deleted?: 1 }[];
-  for (const x of c) if (!x.deleted) await mutar('customers', x.id, (y) => y && { id: y.id, orders: y.orders, spent: y.spent, lastAt: y.lastAt, deleted: 1 as const } as never);
+  const c = (await db
+    .table('customers')
+    .where('lastAt')
+    .below(Date.now() - GUARDA_CLIENTE * 86400_000)
+    .limit(300)
+    .toArray()) as { id: string; deleted?: 1 }[];
+  for (const x of c)
+    if (!x.deleted)
+      await mutar('customers', x.id, (y) => y && ({ id: y.id, orders: y.orders, spent: y.spent, lastAt: y.lastAt, deleted: 1 as const } as never));
   return viejos.length + c.length;
 }
 
 /** Lee, cambia y guarda en una sola transacción. Si `fn` devuelve undefined no toca nada. */
-export async function mutar<K extends NombreTabla>(t: K, id: string, fn: (cur: Tablas[K] | undefined) => Tablas[K] | undefined): Promise<Tablas[K] | undefined> {
+export async function mutar<K extends NombreTabla>(
+  t: K,
+  id: string,
+  fn: (cur: Tablas[K] | undefined) => Tablas[K] | undefined,
+): Promise<Tablas[K] | undefined> {
   let out: Tablas[K] | undefined;
   const cambiar = (cur: Tablas[K] | undefined) => {
     const n = fn(cur);
@@ -224,20 +327,35 @@ export const cambiar = <K extends NombreTabla>(t: K, id: string, c: Partial<Tabl
 /** Aplica lo que llegó de otros equipos, en una sola escritura por tabla. */
 /** Aplica lo que llegó. Devuelve los registros que venían de un equipo sin mando y no se aceptaron completos. */
 export async function recibirLote(t: NombreTabla, crudas: Sinc[], sinMando?: Set<Sinc>): Promise<string[]> {
-  const nuevas: Sinc[] = [], corregir: string[] = [];
+  const nuevas: Sinc[] = [],
+    corregir: string[] = [];
   await db.transaction('rw', db.table(t), async () => {
-    const ids = [...new Set(crudas.map((c) => c.id))], de = new Map(((await db.table(t).bulkGet(ids)) as (Sinc | undefined)[]).map((x, i) => [ids[i], x])), por = new Map(de);
+    const ids = [...new Set(crudas.map((c) => c.id))],
+      de = new Map(((await db.table(t).bulkGet(ids)) as (Sinc | undefined)[]).map((x, i) => [ids[i], x])),
+      por = new Map(de);
     for (const c of crudas) {
-      let f = normalizar(t, c) as Sinc; hlcObserve(f._hlc); const y = por.get(f.id);
-      if (sinMando?.has(c)) { const l = limitar(t, y, f); f = l.r; if (l.corrige) corregir.push(f.id); }
+      let f = normalizar(t, c) as Sinc;
+      hlcObserve(f._hlc);
+      const y = por.get(f.id);
+      if (sinMando?.has(c)) {
+        const l = limitar(t, y, f);
+        f = l.r;
+        if (l.corrige) corregir.push(f.id);
+      }
       por.set(f.id, fusionar(t, y, f));
     }
-    for (const [id, x] of por) { const l = de.get(id); if (x && (!l || !igual(x, l))) nuevas.push(x); }
+    for (const [id, x] of por) {
+      const l = de.get(id);
+      if (x && (!l || !igual(x, l))) nuevas.push(x);
+    }
     if (nuevas.length) await db.table(t).bulkPut(nuevas);
   });
   if (!nuevas.length) return corregir;
   const lim = Date.now() - D3;
-  const ver = t !== 'orders' ? nuevas : (nuevas as Pedido[]).filter((o) => o.createdAt >= lim || o.payStatus !== 'pagado' || !['entregado', 'cancelado'].includes(o.status));
+  const ver =
+    t !== 'orders'
+      ? nuevas
+      : (nuevas as Pedido[]).filter((o) => o.createdAt >= lim || o.payStatus !== 'pagado' || !['entregado', 'cancelado'].includes(o.status));
   if (ver.length) (mem[t] as unknown as Memoria<Sinc>).poner(ver);
   if (nuevas.length < 40) for (const f of nuevas) canal?.postMessage({ t, id: f.id });
   return corregir;
@@ -268,7 +386,8 @@ export function useSede(): Sede {
   return verSede(useAjustes().sede);
 }
 export const guardarNegocio = (c: Partial<Negocio>) => mutar('config', 'business', (cur) => ({ ...(cur ?? NEGOCIO), ...c, id: 'business' }));
-export const guardarSede = (id: string, c: Partial<Sede>) => mutar('config', 'business', (cur) => ({ ...(cur ?? NEGOCIO), sedes: (cur ?? NEGOCIO).sedes.map((s) => (s.id === id ? { ...s, ...c } : s)) }));
+export const guardarSede = (id: string, c: Partial<Sede>) =>
+  mutar('config', 'business', (cur) => ({ ...(cur ?? NEGOCIO), sedes: (cur ?? NEGOCIO).sedes.map((s) => (s.id === id ? { ...s, ...c } : s)) }));
 
 export function usePersonas(): Persona[] {
   const l = useTabla('people');
@@ -280,7 +399,8 @@ export function useYo(): Persona | undefined {
   return id ? mem.people.m.get(id) : undefined;
 }
 export const rolDe = (p?: Persona): Rol => p?.rol ?? (p?.owner ? 'dueno' : 'equipo');
-export const puestosDe = (p?: Persona): Puesto[] => (rolDe(p) === 'dueno' ? ['caja', 'cocina', 'domicilios', 'negocio'] : p?.puestos?.length ? p.puestos : ['caja', 'cocina', 'domicilios']);
+export const puestosDe = (p?: Persona): Puesto[] =>
+  rolDe(p) === 'dueno' ? ['caja', 'cocina', 'domicilios', 'negocio'] : p?.puestos?.length ? p.puestos : ['caja', 'cocina', 'domicilios'];
 export const puedeAutorizar = (p?: Persona) => rolDe(p) !== 'equipo';
 
 export const anotar = (tipo: Registro['tipo'], detalle: string, x: Partial<Registro> = {}) =>
@@ -331,8 +451,20 @@ export const codigoCorrecto = (c: string, p: Persona) => coincide(llano(c), p.re
 // Cinco intentos y espera creciente: probar los 10.000 PIN deja de ser posible. Se guarda para que reiniciar no lo borre.
 const LL = 'pz.intentos';
 type Intentos = Record<string, { n: number; hasta: number }>;
-const leerInt = (): Intentos => { try { return JSON.parse(localStorage.getItem(LL) ?? '{}'); } catch { return {}; } };
-const ponerInt = (x: Intentos) => { try { localStorage.setItem(LL, JSON.stringify(x)); } catch { /* sin almacenamiento */ } };
+const leerInt = (): Intentos => {
+  try {
+    return JSON.parse(localStorage.getItem(LL) ?? '{}');
+  } catch {
+    return {};
+  }
+};
+const ponerInt = (x: Intentos) => {
+  try {
+    localStorage.setItem(LL, JSON.stringify(x));
+  } catch {
+    /* sin almacenamiento */
+  }
+};
 export const esperaPin = (id: string) => Math.max(0, Math.ceil(((leerInt()[id]?.hasta ?? 0) - Date.now()) / 1000));
 export function anotarIntento(id: string, bien: boolean) {
   const x = leerInt();

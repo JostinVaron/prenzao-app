@@ -1,5 +1,7 @@
 export function dinero(n: number): string {
-  const v = Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+$)/g, '.');
+  const v = Math.round(Math.abs(n))
+    .toString()
+    .replace(/\B(?=(\d{3})+$)/g, '.');
   return `${n < 0 ? '−' : ''}$${v}`;
 }
 

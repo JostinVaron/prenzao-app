@@ -47,7 +47,9 @@ export function usePedidos(sede?: string) {
     return {
       activos: activos.filter((o) => !sinPagar(o)),
       porAceptar: propios.filter((o) => o.status === 'nuevo').sort(porHora),
-      cocina: activos.filter((o) => o.status === 'preparando' && !sinPagar(o)).sort((a, b) => Number(!!b.customer?.urgent) - Number(!!a.customer?.urgent) || desdeCocina(a) - desdeCocina(b)),
+      cocina: activos
+        .filter((o) => o.status === 'preparando' && !sinPagar(o))
+        .sort((a, b) => Number(!!b.customer?.urgent) - Number(!!a.customer?.urgent) || desdeCocina(a) - desdeCocina(b)),
       listos: activos.filter((o) => o.status === 'listo').sort((a, b) => a.statusAt - b.statusAt),
       camino: activos.filter((o) => o.status === 'enviado').sort((a, b) => a.statusAt - b.statusAt),
       porCobrar: propios.filter((o) => o.status !== 'cancelado' && o.status !== 'nuevo' && estadoPago(o) === 'pendiente').sort(porHora),
@@ -65,4 +67,11 @@ export function useEtiquetas(): (o: Pick<Pedido, 'id' | 'number'>) => string {
 
 /** ¿Cabe la cuenta al lado de la carta? (tablet acostada o computador) */
 const mq = typeof matchMedia === 'undefined' ? null : matchMedia('(min-width: 860px)');
-export const useAncho = () => useSyncExternalStore((o) => { mq?.addEventListener('change', o); return () => mq?.removeEventListener('change', o); }, () => mq?.matches ?? false);
+export const useAncho = () =>
+  useSyncExternalStore(
+    (o) => {
+      mq?.addEventListener('change', o);
+      return () => mq?.removeEventListener('change', o);
+    },
+    () => mq?.matches ?? false,
+  );

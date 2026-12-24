@@ -20,16 +20,46 @@ export function Autorizaciones() {
   const [x, setX] = useState<Pide | null>(null);
   const [p, setP] = useState<Persona | null>(null);
   const jefes = usePersonas().filter((q) => q.pinHash && puedeAutorizar(q));
-  useEffect(() => { abrir = (y) => { setX(y); setP(null); }; return () => { abrir = null; }; }, []);
+  useEffect(() => {
+    abrir = (y) => {
+      setX(y);
+      setP(null);
+    };
+    return () => {
+      abrir = null;
+    };
+  }, []);
   if (!x) return null;
-  const acabar = (id: string | null) => { x.fin(id); setX(null); };
+  const acabar = (id: string | null) => {
+    x.fin(id);
+    setX(null);
+  };
   const quien = p ?? (jefes.length === 1 ? jefes[0] : null);
   return (
-    <div className="encima"><Hoja abierta cerrar={() => acabar(null)} titulo="Necesita permiso" sub={`${x.accion}. Lo autoriza un dueño o encargado con su PIN.`}>
-      {quien ? <Pin key={quien.id} titulo={primerNombre(quien.name)} sub="Escribe tu PIN" espera={() => esperaPin(quien.id)} cancelar={() => (jefes.length > 1 ? setP(null) : acabar(null))}
-        revisar={async (c) => { const ok = await pinCorrecto(c, quien); anotarIntento(quien.id, ok); return ok; }}
-        listo={() => { void anotar('autorizacion', x.accion, { autorizo: quien.id }); avisar('Autorizado'); acabar(quien.id); }} />
-        : jefes.map((q) => <Renglon key={q.id} t={q.name} onClick={() => setP(q)} />)}
-    </Hoja></div>
+    <div className="encima">
+      <Hoja abierta cerrar={() => acabar(null)} titulo="Necesita permiso" sub={`${x.accion}. Lo autoriza un dueño o encargado con su PIN.`}>
+        {quien ? (
+          <Pin
+            key={quien.id}
+            titulo={primerNombre(quien.name)}
+            sub="Escribe tu PIN"
+            espera={() => esperaPin(quien.id)}
+            cancelar={() => (jefes.length > 1 ? setP(null) : acabar(null))}
+            revisar={async (c) => {
+              const ok = await pinCorrecto(c, quien);
+              anotarIntento(quien.id, ok);
+              return ok;
+            }}
+            listo={() => {
+              void anotar('autorizacion', x.accion, { autorizo: quien.id });
+              avisar('Autorizado');
+              acabar(quien.id);
+            }}
+          />
+        ) : (
+          jefes.map((q) => <Renglon key={q.id} t={q.name} onClick={() => setP(q)} />)
+        )}
+      </Hoja>
+    </div>
   );
 }

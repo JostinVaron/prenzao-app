@@ -19,7 +19,7 @@ export const estadoPago = (o: Pick<Pedido, 'payments' | 'total' | 'status'>): Pe
 export function textoPago(o: Pedido): string {
   const v = pagosVivos(o);
   if (!v.length) return '';
-  return [...new Set(v.map((p) => (p.metodo === 'efectivo' ? 'Efectivo' : p.cuenta ?? 'Transferencia')))].join(' + ');
+  return [...new Set(v.map((p) => (p.metodo === 'efectivo' ? 'Efectivo' : (p.cuenta ?? 'Transferencia'))))].join(' + ');
 }
 
 /** Billetes con los que un cliente probablemente paga ese total. */
@@ -44,7 +44,14 @@ export function flujo(pedidos: Pedido[]): { at: number; monto: number; metodo: M
   return out;
 }
 
-export interface CuentaCaja { base: number; ventas: number; gastos: number; movimientos: number; esperado: number; transferencias: number }
+export interface CuentaCaja {
+  base: number;
+  ventas: number;
+  gastos: number;
+  movimientos: number;
+  esperado: number;
+  transferencias: number;
+}
 
 /** Efectivo que debería haber: base + ventas en efectivo − gastos de la caja ± movimientos. */
 export function cuentaCaja(t: Pick<Turno, 'sede' | 'base' | 'desde' | 'moves'>, pedidos: Pedido[], gastos: Gasto[], hasta = Infinity): CuentaCaja {
@@ -52,7 +59,9 @@ export function cuentaCaja(t: Pick<Turno, 'sede' | 'base' | 'desde' | 'moves'>, 
   const f = flujo(pedidos.filter((o) => o.sede === t.sede)).filter((x) => dentro(x.at));
   const ventas = f.filter((x) => x.metodo === 'efectivo').reduce((a, x) => a + x.monto, 0);
   const transferencias = f.filter((x) => x.metodo === 'transferencia').reduce((a, x) => a + x.monto, 0);
-  const g = gastos.filter((x) => x.sede === t.sede && !x.deleted && x.fromCash && x.method === 'efectivo' && dentro(x.createdAt)).reduce((a, x) => a + x.amount, 0);
+  const g = gastos
+    .filter((x) => x.sede === t.sede && !x.deleted && x.fromCash && x.method === 'efectivo' && dentro(x.createdAt))
+    .reduce((a, x) => a + x.amount, 0);
   const mov = t.moves.reduce((a, m) => a + m.monto, 0);
   return { base: t.base, ventas, gastos: g, movimientos: mov, esperado: t.base + ventas - g + mov, transferencias };
 }

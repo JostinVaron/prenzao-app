@@ -25,7 +25,11 @@ export function Vigia({ puesto }: { puesto?: Puesto }) {
       if (puesto === 'cocina' && !p && o.status === 'preparando') void avisarYa(`Pedido ${et(o)}`, resumenItems(o.items), o.id);
       if (puesto === 'caja' && p) {
         const nuevo = o.log.filter((e) => e.status === 'aviso' && !p.log.some((x) => x.status === 'aviso' && x.at === e.at)).pop();
-        if (nuevo) { sonar('pendiente'); toque.warn(); avisar(`${et(o)}: ${nuevo.detail}`, 'ojo', { t: 'Visto', fn: () => {} }); }
+        if (nuevo) {
+          sonar('pendiente');
+          toque.warn();
+          avisar(`${et(o)}: ${nuevo.detail}`, 'ojo', { t: 'Visto', fn: () => {} });
+        }
       }
       if (p?.status !== 'preparando' || o.status !== 'listo') continue;
       const dom = o.channel === 'domicilio';
@@ -36,7 +40,14 @@ export function Vigia({ puesto }: { puesto?: Puesto }) {
       void avisarYa(`El ${et(o)} está listo`, dom ? 'Para salir a domicilio' : 'Para entregar', o.id + 'l');
     }
   }, [activos, puesto]);
-  const debe = puesto === 'caja' ? porCobrar.find((o) => (o.channel !== 'domicilio' || o.status === 'entregado' || sinPagar(o)) && ahora - Math.max(o.createdAt, o.lastNudgeAt ?? 0) >= n.reminderMinutes * 60000) : undefined;
+  const debe =
+    puesto === 'caja'
+      ? porCobrar.find(
+          (o) =>
+            (o.channel !== 'domicilio' || o.status === 'entregado' || sinPagar(o)) &&
+            ahora - Math.max(o.createdAt, o.lastNudgeAt ?? 0) >= n.reminderMinutes * 60000,
+        )
+      : undefined;
   useEffect(() => {
     if (!debe) return;
     sonar('pendiente');

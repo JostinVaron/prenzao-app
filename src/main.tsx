@@ -14,10 +14,26 @@ import { arrancarSincro } from './nucleo/sync/estado';
 class Red extends Component<{ children: ReactNode }, { e?: Error }> {
   state: { e?: Error } = {};
   static getDerivedStateFromError = (e: Error) => ({ e });
-  componentDidCatch(e: Error) { reportar(e, 'pantalla'); }
+  componentDidCatch(e: Error) {
+    reportar(e, 'pantalla');
+  }
   render() {
     if (!this.state.e) return this.props.children;
-    return <div className="inicio"><div className="arte"><Logo alto={190} /></div><div className="cont"><h1>Algo se trabó</h1><p>Tus pedidos están guardados. Toca para volver a abrir.</p><button type="button" className="btn b-naranja g ancho" onClick={() => location.reload()}>Volver a abrir</button><p>Ya quedó avisado en Negocio, Salud.</p></div></div>;
+    return (
+      <div className="inicio">
+        <div className="arte">
+          <Logo alto={190} />
+        </div>
+        <div className="cont">
+          <h1>Algo se trabó</h1>
+          <p>Tus pedidos están guardados. Toca para volver a abrir.</p>
+          <button type="button" className="btn b-naranja g ancho" onClick={() => location.reload()}>
+            Volver a abrir
+          </button>
+          <p>Ya quedó avisado en Negocio, Salud.</p>
+        </div>
+      </div>
+    );
   }
 }
 
@@ -30,11 +46,21 @@ else
       if (PRACTICA && pendiente()) await Dexie.delete('prenzao-practica'); // cada lección empieza con pedidos frescos
       await abrir();
       if (PRACTICA) await (await import('./nucleo/practica')).sembrarPractica();
-      raiz.render(<Red><App /></Red>);
+      raiz.render(
+        <Red>
+          <App />
+        </Red>,
+      );
       if (import.meta.env.VITE_PRUEBA) await import('./prueba');
       setTimeout(() => void arrancarSincro(), 100);
     } catch (e) {
-      const X = () => { throw e; };
-      raiz.render(<Red><X /></Red>);
+      const X = () => {
+        throw e;
+      };
+      raiz.render(
+        <Red>
+          <X />
+        </Red>,
+      );
     }
   })();

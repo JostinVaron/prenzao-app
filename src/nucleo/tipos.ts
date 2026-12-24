@@ -28,7 +28,8 @@ export interface Sede {
   web?: boolean; // recibe pedidos por prenzao.com
   gratisMin?: number; // hasta cuántos minutos a pie el domicilio va sin costo
   maxMin?: number; // más lejos de esto no se lleva
-  lat?: number; lng?: number; // dónde queda la sede, para medir la distancia
+  lat?: number;
+  lng?: number; // dónde queda la sede, para medir la distancia
   pagos?: { recoger?: boolean; entrega?: boolean; caja?: boolean }; // efectivo desde la página
   minimo?: number; // desde cuánto se lleva a domicilio
   llave?: { valor: string; banco?: string; nombre?: string; qr?: string };
@@ -69,7 +70,11 @@ export interface Producto extends Sinc {
   porSede?: Record<string, PorSede>;
 }
 
-export interface Extra { productId: string; name: string; price: number }
+export interface Extra {
+  productId: string;
+  name: string;
+  price: number;
+}
 
 export interface Renglon {
   id: string;
@@ -160,7 +165,13 @@ export interface Gasto extends Sinc {
   photo?: Blob; // solo en el equipo que la tomó
 }
 
-export interface Movimiento { id: string; at: number; by?: string; monto: number; motivo: string }
+export interface Movimiento {
+  id: string;
+  at: number;
+  by?: string;
+  monto: number;
+  motivo: string;
+}
 
 /** Turno de caja: se abre con una base y se cierra contando la plata. */
 export interface Turno extends Sinc {
@@ -203,7 +214,8 @@ export interface Registro extends Sinc {
   autorizo?: string;
   sede?: string;
   equipo?: string;
-  tipo: 'entrada' | 'autorizacion' | 'cancelacion' | 'devolucion' | 'descuento' | 'precio' | 'caja' | 'persona' | 'seguridad' | 'carta' | 'inventario';
+  tipo:
+    'entrada' | 'autorizacion' | 'cancelacion' | 'devolucion' | 'descuento' | 'precio' | 'caja' | 'persona' | 'seguridad' | 'carta' | 'inventario';
   detalle: string;
   antes?: string; // cómo estaba, para poder volver atrás
 }
@@ -301,4 +313,17 @@ export interface Tablas {
   movs: MovInv;
 }
 export type NombreTabla = keyof Tablas;
-export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config', 'registro', 'jornadas', 'insumos', 'movs'];
+export const TABLAS: NombreTabla[] = [
+  'products',
+  'orders',
+  'expenses',
+  'turnos',
+  'people',
+  'customers',
+  'devices',
+  'config',
+  'registro',
+  'jornadas',
+  'insumos',
+  'movs',
+];

@@ -20,24 +20,62 @@ Ejemplo para «pollo desmechado, tocineta, queso mozzarella, salsa de ajo»:
 Pollo jugoso y tocineta crocante bajo mozzarella derretida.
 Tocineta dorada, pollo desmechado y salsa de ajo cremosa.`;
 
-export interface Pregunta { que: 'ayuda' | 'carta'; t: string; datos?: string; ayuda?: string }
-const limpio = (x: unknown, n: number) => String(x ?? '').replace(/[\u0000-\u0009\u000b-\u001f<>]/g, ' ').slice(0, n);
+export interface Pregunta {
+  que: 'ayuda' | 'carta';
+  t: string;
+  datos?: string;
+  ayuda?: string;
+}
+const limpio = (x: unknown, n: number) =>
+  String(x ?? '')
+    .replace(/[\u0000-\u0009\u000b-\u001f<>]/g, ' ')
+    .slice(0, n);
 /** Por si algo se cuela: ni correos ni números largos salen de aquí. */
-const sinDatos = (s: string) => s.replace(/\S+@\S+/g, '[correo]').replace(/\b3\d{2}[ .-]?\d{3}[ .-]?\d{4}\b/g, '[celular]').replace(/\b\d{7,}\b/g, '[número]');
+const sinDatos = (s: string) =>
+  s
+    .replace(/\S+@\S+/g, '[correo]')
+    .replace(/\b3\d{2}[ .-]?\d{3}[ .-]?\d{4}\b/g, '[celular]')
+    .replace(/\b\d{7,}\b/g, '[número]');
 
 export async function pensar(env: Env, p: Pregunta): Promise<string | null> {
   const t = sinDatos(limpio(p.t, 400)).trim();
   if (!t) return null;
-  if (env.IA_PRUEBA) return p.que === 'carta' ? 'Pollo jugoso y mozzarella que se estira\nTeriyaki brillante sobre pollo desmenuzado' : `Respuesta de prueba: ${t}`;
+  if (env.IA_PRUEBA)
+    return p.que === 'carta' ? 'Pollo jugoso y mozzarella que se estira\nTeriyaki brillante sobre pollo desmenuzado' : `Respuesta de prueba: ${t}`;
   if (!env.AI) return null;
-  const messages = p.que === 'carta' ? [{ role: 'system', content: CARTA }, { role: 'user', content: t }]
-    : [{ role: 'system', content: REGLAS }, { role: 'user', content: `DATOS\n${sinDatos(limpio(p.datos, 6000))}\n\nAYUDA\n${limpio(p.ayuda, 5000)}\n\nPREGUNTA\n${t}` }];
+  const messages =
+    p.que === 'carta'
+      ? [
+          { role: 'system', content: CARTA },
+          { role: 'user', content: t },
+        ]
+      : [
+          { role: 'system', content: REGLAS },
+          { role: 'user', content: `DATOS\n${sinDatos(limpio(p.datos, 6000))}\n\nAYUDA\n${limpio(p.ayuda, 5000)}\n\nPREGUNTA\n${t}` },
+        ];
   for (const m of MODELOS) {
     try {
-      const r = (await Promise.race([env.AI.run(m as never, { messages, max_tokens: 700, temperature: p.que === 'carta' ? 0.7 : 0.2, chat_template_kwargs: { enable_thinking: false }, reasoning_effort: 'low' } as never), new Promise((_, no) => setTimeout(() => no(new Error('tarde')), 8_000))])) as { response?: unknown; choices?: { message?: { content?: string } }[] };
-      const s = String(r.response ?? r.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/[*_#`]+/g, '').trim();
+      const r = (await Promise.race([
+        env.AI.run(
+          m as never,
+          {
+            messages,
+            max_tokens: 700,
+            temperature: p.que === 'carta' ? 0.7 : 0.2,
+            chat_template_kwargs: { enable_thinking: false },
+            reasoning_effort: 'low',
+          } as never,
+        ),
+        new Promise((_, no) => setTimeout(() => no(new Error('tarde')), 8_000)),
+      ])) as { response?: unknown; choices?: { message?: { content?: string } }[] };
+      const s = String(r.response ?? r.choices?.[0]?.message?.content ?? '')
+        .replace(/<think>[\s\S]*?<\/think>/g, '')
+        .replace(/[*_#`]+/g, '')
+        .trim();
       if (s) return s.slice(0, 1600);
-    } catch (e) { console.warn('ia', m, String((e as Error)?.message ?? e).slice(0, 160)); }
+    } catch (e) {
+      console.warn('ia', m, String((e as Error)?.message ?? e).slice(0, 160));
+    }
   }
   return null;
 }

@@ -14,14 +14,35 @@ import { TABLAS, type NombreTabla, type Pedido, type Sinc } from '../tipos';
 import { b64url, deriveKeys, fromB64url, makePairCode, opaqueId, open, randomSecret, seal, type BizKeys } from './cifrado';
 import { ponerEsperan, publicar, type Esperando, verSincro } from './estado';
 
-const SERVIDORES: string[] = import.meta.env.VITE_PRUEBA ? [localStorage.getItem('prenzao.servidor') ?? 'http://localhost:8787'] : import.meta.env.VITE_SERVIDOR ? [import.meta.env.VITE_SERVIDOR] : DE_SIEMPRE;
-interface Config { ficha?: string; pase?: string; secret?: string; name?: string; seq?: number; epoca?: string; todo?: 1 }
+const SERVIDORES: string[] = import.meta.env.VITE_PRUEBA
+  ? [localStorage.getItem('prenzao.servidor') ?? 'http://localhost:8787']
+  : import.meta.env.VITE_SERVIDOR
+    ? [import.meta.env.VITE_SERVIDOR]
+    : DE_SIEMPRE;
+interface Config {
+  ficha?: string;
+  pase?: string;
+  secret?: string;
+  name?: string;
+  seq?: number;
+  epoca?: string;
+  todo?: 1;
+}
 type Fila = [d: string, seq: number, c: string, nivel?: number | null];
 type Vuelo = { key: string; at: number; d: string; c: string; seq?: number; t0: number };
 type Paquete = { t: NombreTabla; r: Sinc & Record<string, unknown> };
 const VUELOS = 24; // cambios en camino a la vez
 
-export interface Salud { hora: number; peso: number; registros: number; pedidos: number; equipos: number; modo: string; lector: boolean; fallas: { de: string; v: string; msg: string; n: number; at: number; desde: number }[] }
+export interface Salud {
+  hora: number;
+  peso: number;
+  registros: number;
+  pedidos: number;
+  equipos: number;
+  modo: string;
+  lector: boolean;
+  fallas: { de: string; v: string; msg: string; n: number; at: number; desde: number }[];
+}
 class Motor {
   private llaves: BizKeys | null = null;
   private cfg: Config = {};
@@ -88,8 +109,13 @@ class Motor {
   async codigo(dueno = false): Promise<string | null> {
     await this.config();
     if (!this.cfg.secret) return null;
-    const pase = b64url(randomSecret().slice(0, 16)), h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pase)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    return (await this.sala<{ ok: boolean }>('pase', { h, nivel: dueno ? 2 : 1 }))?.ok ? makePairCode({ secret: fromB64url(this.cfg.secret), name: this.cfg.name, pase }) : null;
+    const pase = b64url(randomSecret().slice(0, 16)),
+      h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pase)))]
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    return (await this.sala<{ ok: boolean }>('pase', { h, nivel: dueno ? 2 : 1 }))?.ok
+      ? makePairCode({ secret: fromB64url(this.cfg.secret), name: this.cfg.name, pase })
+      : null;
   }
   private llave = () => `${this.llaves!.clave}.${this.cfg.ficha}`;
 
@@ -119,20 +145,48 @@ class Motor {
 
   // ------------------------------------------------------------------ prenzao.com
   private async puerta(b: object): Promise<{ estado?: string; error?: string; esperan?: number }> {
-    const r = await fetch(`${this.servidor()}/api/puerta`, { method: 'POST', body: JSON.stringify({ eq: verAjustes().deviceId, ...b }), signal: AbortSignal.timeout(9000) });
+    const r = await fetch(`${this.servidor()}/api/puerta`, {
+      method: 'POST',
+      body: JSON.stringify({ eq: verAjustes().deviceId, ...b }),
+      signal: AbortSignal.timeout(9000),
+    });
     return r.json();
   }
-  async peticiones(): Promise<{ radicado: string; at: number; nombre: string; contacto: string; tipo: string; texto: string; sede: string; respuesta?: string; respAt?: number }[]> {
+  async peticiones(): Promise<
+    {
+      radicado: string;
+      at: number;
+      nombre: string;
+      contacto: string;
+      tipo: string;
+      texto: string;
+      sede: string;
+      respuesta?: string;
+      respAt?: number;
+    }[]
+  > {
     if (!this.llaves) return [];
-    try { return ((await this.puerta({ sala: this.llaves.sala, clave: this.llave(), pqr: 1 })) as { l?: never[] }).l ?? []; } catch { return []; }
+    try {
+      return ((await this.puerta({ sala: this.llaves.sala, clave: this.llave(), pqr: 1 })) as { l?: never[] }).l ?? [];
+    } catch {
+      return [];
+    }
   }
   async responderPqr(radicado: string, texto: string): Promise<boolean> {
     if (!this.llaves) return false;
-    try { return !!((await this.puerta({ sala: this.llaves.sala, clave: this.llave(), resp: { radicado, texto } })) as { ok?: boolean }).ok; } catch { return false; }
+    try {
+      return !!((await this.puerta({ sala: this.llaves.sala, clave: this.llave(), resp: { radicado, texto } })) as { ok?: boolean }).ok;
+    } catch {
+      return false;
+    }
   }
   async pagina(codigo?: string): Promise<{ estado?: string; error?: string; esperan?: number }> {
     if (!this.llaves) return { error: 'Este equipo aún no está conectado' };
-    try { return await this.puerta({ sala: this.llaves.sala, clave: this.llave(), codigo }); } catch { return { error: 'No hay internet en este momento' }; }
+    try {
+      return await this.puerta({ sala: this.llaves.sala, clave: this.llave(), codigo });
+    } catch {
+      return { error: 'No hay internet en este momento' };
+    }
   }
 
   // ------------------------------------------------------------------ conexión
@@ -144,17 +198,35 @@ class Motor {
     this.llaves = await deriveKeys(fromB64url(this.cfg.secret));
     this.recibidos = 0;
     publicar({ vinculado: true, listo: false, recibidos: 0, conexion: 'sin' });
-    const cada = (f: () => void, ms: number) => { const i = setInterval(f, ms); this.limpiezas.push(() => clearInterval(i)); };
-    const oir = (o: EventTarget, ev: string, f: () => void) => { o.addEventListener(ev, f); this.limpiezas.push(() => o.removeEventListener(ev, f)); };
+    const cada = (f: () => void, ms: number) => {
+      const i = setInterval(f, ms);
+      this.limpiezas.push(() => clearInterval(i));
+    };
+    const oir = (o: EventTarget, ev: string, f: () => void) => {
+      o.addEventListener(ev, f);
+      this.limpiezas.push(() => o.removeEventListener(ev, f));
+    };
     this.limpiezas.push(onCambioLocal(() => this.pronto(0)));
-    oir(window, 'online', () => { this.fallos = 0; this.volver(0); });
+    oir(window, 'online', () => {
+      this.fallos = 0;
+      this.volver(0);
+    });
     oir(window, 'offline', () => this.caer());
     // al volver a la app se comprueba de una vez: Android pudo dormir la conexión sin avisar
-    const despierta = () => { if (document.hidden) return; if (this.ws?.readyState === 1) this.latir(2500); else { this.fallos = 0; this.volver(0); } };
+    const despierta = () => {
+      if (document.hidden) return;
+      if (this.ws?.readyState === 1) this.latir(2500);
+      else {
+        this.fallos = 0;
+        this.volver(0);
+      }
+    };
     oir(document, 'visibilitychange', despierta);
     oir(window, 'pageshow', despierta);
     oir(window, 'focus', despierta);
-    cada(() => { if (this.ws?.readyState === 1) this.latir(6000); }, 20000);
+    cada(() => {
+      if (this.ws?.readyState === 1) this.latir(6000);
+    }, 20000);
     cada(() => this.vigilar(), 2000);
     cada(() => void this.presencia(), 10 * 60000);
     setTimeout(() => publicar({ listo: true }), 9000); // sin señal no se bloquea nada
@@ -174,7 +246,16 @@ class Motor {
   }
   private presencia() {
     const a = verAjustes();
-    return mutar('devices', a.deviceId, (c) => ({ ...(c ?? {}), id: a.deviceId, name: a.deviceName, platform: navigator.platform || 'web', personId: a.personId, sede: a.sede, puesto: a.puesto, lastSeen: Date.now() }));
+    return mutar('devices', a.deviceId, (c) => ({
+      ...(c ?? {}),
+      id: a.deviceId,
+      name: a.deviceName,
+      platform: navigator.platform || 'web',
+      personId: a.personId,
+      sede: a.sede,
+      puesto: a.puesto,
+      lastSeen: Date.now(),
+    }));
   }
 
   private conectar() {
@@ -182,47 +263,92 @@ class Motor {
     const a = verAjustes();
     this.sede = a.sede ?? '';
     this.todo = this.manda();
-    const w = new WebSocket(`${this.servidor().replace(/^http/, 'ws')}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.todo}&nom=${encodeURIComponent(a.deviceName)}`, ['pz', this.llave(), ...(this.cfg.pase ? [this.cfg.pase] : [])]);
+    const w = new WebSocket(
+      `${this.servidor().replace(/^http/, 'ws')}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.todo}&nom=${encodeURIComponent(a.deviceName)}`,
+      ['pz', this.llave(), ...(this.cfg.pase ? [this.cfg.pase] : [])],
+    );
     this.ws = w;
-    const tarda = setTimeout(() => { if (w.readyState !== 1) this.caer(w); }, 7000);
-    w.onopen = () => { clearTimeout(tarda); w.send(JSON.stringify({ k: 'hola', desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca })); };
+    const tarda = setTimeout(() => {
+      if (w.readyState !== 1) this.caer(w);
+    }, 7000);
+    w.onopen = () => {
+      clearTimeout(tarda);
+      w.send(JSON.stringify({ k: 'hola', desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca }));
+    };
     w.onmessage = (e) => {
       if (this.ws !== w) return;
-      if (this.tPong) { clearTimeout(this.tPong); this.tPong = null; }
+      if (this.tPong) {
+        clearTimeout(this.tPong);
+        this.tPong = null;
+      }
       if (e.data === 'P') return;
       const m = JSON.parse(e.data as string);
       // en fila y en orden: lo que llega se guarda antes de mirar lo siguiente
       this.entrada = this.entrada.then(() => (this.ws === w ? this.alLlegar(m) : undefined)).catch((x) => console.error('sync', x));
     };
-    w.onerror = () => { clearTimeout(tarda); this.caer(w); };
-    w.onclose = (e) => { clearTimeout(tarda); if (e.code === 4003) return void this.expulsar(); if (e.code === 4004) return this.sinPase(); this.caer(w); };
+    w.onerror = () => {
+      clearTimeout(tarda);
+      this.caer(w);
+    };
+    w.onclose = (e) => {
+      clearTimeout(tarda);
+      if (e.code === 4003) return void this.expulsar();
+      if (e.code === 4004) return this.sinPase();
+      this.caer(w);
+    };
   }
   /** El servidor no conoce este equipo: se sigue trabajando aquí, pero hay que escanear un código nuevo para conectarse. */
-  private sinPase() { this.caer(); if (this.tVolver) clearTimeout(this.tVolver); publicar({ sinPase: true, conexion: 'sin', listo: true }); this.volver(60_000); }
+  private sinPase() {
+    this.caer();
+    if (this.tVolver) clearTimeout(this.tVolver);
+    publicar({ sinPase: true, conexion: 'sin', listo: true });
+    this.volver(60_000);
+  }
   /** Sacaron este equipo del negocio: suelta la llave y borra lo que tenía. */
   private async expulsar() {
-    this.parar(); this.llaves = null;
-    const { montarGuardia } = await import('../cobros'); await montarGuardia(false);
-    try { localStorage.clear(); } catch { /* sin almacenamiento */ }
-    db.close(); await db.delete(); location.replace(location.pathname);
+    this.parar();
+    this.llaves = null;
+    const { montarGuardia } = await import('../cobros');
+    await montarGuardia(false);
+    try {
+      localStorage.clear();
+    } catch {
+      /* sin almacenamiento */
+    }
+    db.close();
+    await db.delete();
+    location.replace(location.pathname);
   }
   private todo = 0;
   /** Dueño y encargados atienden las dos sedes: el servidor lo sabe para no recibir plata donde no hay nadie. */
-  private manda() { const p = mem.people.m.get(verAjustes().personId ?? ''); return p && (p.owner || p.rol === 'dueno' || p.rol === 'encargado') ? 1 : 0; }
+  private manda() {
+    const p = mem.people.m.get(verAjustes().personId ?? '');
+    return p && (p.owner || p.rol === 'dueno' || p.rol === 'encargado') ? 1 : 0;
+  }
   private latir(ms: number) {
     const w = this.ws;
     if (!w || w.readyState !== 1 || this.tPong) return;
     w.send('p');
-    this.tPong = setTimeout(() => { this.tPong = null; this.caer(w); }, ms);
+    this.tPong = setTimeout(() => {
+      this.tPong = null;
+      this.caer(w);
+    }, ms);
   }
   private caer(w = this.ws) {
     if (!w || this.ws !== w) return;
     this.ws = null;
     this.abierto = false;
     this.vuelos.clear(); // siguen en la cola del equipo: se vuelven a mandar
-    if (this.tPong) { clearTimeout(this.tPong); this.tPong = null; }
+    if (this.tPong) {
+      clearTimeout(this.tPong);
+      this.tPong = null;
+    }
     w.onclose = w.onerror = w.onmessage = w.onopen = null;
-    try { w.close(); } catch { /* ya cerrada */ }
+    try {
+      w.close();
+    } catch {
+      /* ya cerrada */
+    }
     this.fallos++;
     if (this.fallos % 2 === 0) this.cual++;
     publicar({ conexion: 'sin' });
@@ -231,31 +357,73 @@ class Motor {
   private volver(ms: number) {
     if (!this.vivo) return;
     if (this.tVolver) clearTimeout(this.tVolver);
-    this.tVolver = setTimeout(() => { this.tVolver = null; this.conectar(); }, ms);
+    this.tVolver = setTimeout(() => {
+      this.tVolver = null;
+      this.conectar();
+    }, ms);
   }
   /** Por dónde pregunta el servicio que timbra con la app cerrada. */
-  timbre() { const a = verAjustes(); return this.llaves && { url: `${this.servidor()}/api/sala/${this.llaves.sala}?timbre&eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(a.sede ?? '')}&todo=${this.manda()}`, clave: this.llave() }; }
+  timbre() {
+    const a = verAjustes();
+    return (
+      this.llaves && {
+        url: `${this.servidor()}/api/sala/${this.llaves.sala}?timbre&eq=${encodeURIComponent(a.deviceId)}&sede=${encodeURIComponent(a.sede ?? '')}&todo=${this.manda()}`,
+        clave: this.llave(),
+      }
+    );
+  }
   async sala<T>(que: string, b?: object, ms = 9000): Promise<T | null> {
     if (!this.llaves) return null;
-    try { const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?${que}&eq=${encodeURIComponent(verAjustes().deviceId)}`, { method: b ? 'POST' : 'GET', headers: { authorization: `Bearer ${this.llave()}` }, body: b && JSON.stringify(b), signal: AbortSignal.timeout(ms) }); return r.ok ? ((await r.json()) as T) : null; } catch { return null; }
+    try {
+      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?${que}&eq=${encodeURIComponent(verAjustes().deviceId)}`, {
+        method: b ? 'POST' : 'GET',
+        headers: { authorization: `Bearer ${this.llave()}` },
+        body: b && JSON.stringify(b),
+        signal: AbortSignal.timeout(ms),
+      });
+      return r.ok ? ((await r.json()) as T) : null;
+    } catch {
+      return null;
+    }
   }
   /** Un celular perdido queda por fuera y se borra solo apenas tenga internet. Los demás siguen igual. */
-  async sacar(id: string) { return !!(await this.sala<{ ok: boolean }>('sacar', { id }))?.ok; }
-  salud() { return this.sala<Salud>('salud'); }
+  async sacar(id: string) {
+    return !!(await this.sala<{ ok: boolean }>('sacar', { id }))?.ok;
+  }
+  salud() {
+    return this.sala<Salud>('salud');
+  }
   /** Los equipos que el servidor deja entrar, y cuáles mandan. */
-  equipos() { return this.sala<{ nivel: number; l: { id: string; nivel: number; nombre: string; alta: number; por: string }[] }>('equipos'); }
-  async mando(id: string, dueno: boolean) { return !!(await this.sala<{ ok: boolean }>('mando', { id, nivel: dueno ? 2 : 1 }))?.ok; }
+  equipos() {
+    return this.sala<{ nivel: number; l: { id: string; nivel: number; nombre: string; alta: number; por: string }[] }>('equipos');
+  }
+  async mando(id: string, dueno: boolean) {
+    return !!(await this.sala<{ ok: boolean }>('mando', { id, nivel: dueno ? 2 : 1 }))?.ok;
+  }
   /** Una persona miró el banco: el pago está, o no está. */
   async resolver(id: string, si: boolean) {
     if (!this.llaves) return false;
-    try { const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?resolver&eq=${encodeURIComponent(verAjustes().deviceId)}`, { method: 'POST', headers: { authorization: `Bearer ${this.llave()}` }, body: JSON.stringify({ id, si, by: verAjustes().personId }), signal: AbortSignal.timeout(9000) }); return r.ok && !!((await r.json()) as { ok: boolean }).ok; } catch { return false; }
+    try {
+      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?resolver&eq=${encodeURIComponent(verAjustes().deviceId)}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.llave()}` },
+        body: JSON.stringify({ id, si, by: verAjustes().personId }),
+        signal: AbortSignal.timeout(9000),
+      });
+      return r.ok && !!((await r.json()) as { ok: boolean }).ok;
+    } catch {
+      return false;
+    }
   }
   /** Cada 2 s: confirmaciones que no llegaron, cambio de sede, y el camino de respaldo si lo directo no pasa. */
   private vigilar() {
     if (this.abierto) {
       const viejo = Math.min(...[...this.vuelos.values()].map((v) => v.t0));
       if (Date.now() - viejo > 8000) return this.caer();
-      if ((verAjustes().sede ?? '') !== this.sede || this.manda() !== this.todo) { this.fallos = 0; return this.caer(); }
+      if ((verAjustes().sede ?? '') !== this.sede || this.manda() !== this.todo) {
+        this.fallos = 0;
+        return this.caer();
+      }
       if (!this.vuelos.size) this.pronto(0);
     } else if (this.fallos >= 3 && navigator.onLine !== false) void this.sondear();
   }
@@ -270,7 +438,10 @@ class Motor {
         await this.guardarCfg();
       }
       this.menuV = m.menu;
-      if (this.cfg.pase) { delete this.cfg.pase; await this.guardarCfg(); }
+      if (this.cfg.pase) {
+        delete this.cfg.pase;
+        await this.guardarCfg();
+      }
       publicar({ sinPase: false, nivel: m.nivel });
       publicar({ relojMalo: Math.abs(m.hora - Date.now()) > 240_000 });
     } else if (m.k === 'lote') {
@@ -282,7 +453,11 @@ class Motor {
     else await this.respuesta(m);
   }
   private async alDia() {
-    if (this.cfg.todo) { await this.republicar(); delete this.cfg.todo; await this.guardarCfg(); }
+    if (this.cfg.todo) {
+      await this.republicar();
+      delete this.cfg.todo;
+      await this.guardarCfg();
+    }
     this.abierto = true;
     this.fallos = 0;
     publicar({ listo: true, conexion: 'enVivo' });
@@ -296,23 +471,48 @@ class Motor {
     const llaves: { id: string; llave: string }[] = [];
     const fines: { id: string; at: number }[] = [];
     const cobros: { id: string; tx: string; valor: number; metodo: string; at: number }[] = [];
-    await Promise.all(filas.map(async ([d, seq, c, nivel]) => {
-      this.seqs.set(d, seq);
-      if (d.startsWith('g/')) { try { const x = JSON.parse(c); if (d.endsWith('/dev')) llaves.push(x); else if (d.endsWith('/fin')) fines.push(x); else cobros.push(x); } catch { /* dañado */ } return; }
-      try {
-        const p: Paquete = d.startsWith('w/') ? { t: 'orders', r: pedidoDeWeb(JSON.parse(c) as CrudoWeb) as never } : await open<Paquete>(this.llaves!, c);
-        if (!TABLAS.includes(p.t) || !p.r?.id) return;
-        if (nivel === 1) debil.add(p.r);
-        const l = por.get(p.t);
-        l ? l.push(p.r) : por.set(p.t, [p.r]);
-      } catch { /* dañado o de otra llave */ }
-    }));
+    await Promise.all(
+      filas.map(async ([d, seq, c, nivel]) => {
+        this.seqs.set(d, seq);
+        if (d.startsWith('g/')) {
+          try {
+            const x = JSON.parse(c);
+            if (d.endsWith('/dev')) llaves.push(x);
+            else if (d.endsWith('/fin')) fines.push(x);
+            else cobros.push(x);
+          } catch {
+            /* dañado */
+          }
+          return;
+        }
+        try {
+          const p: Paquete = d.startsWith('w/')
+            ? { t: 'orders', r: pedidoDeWeb(JSON.parse(c) as CrudoWeb) as never }
+            : await open<Paquete>(this.llaves!, c);
+          if (!TABLAS.includes(p.t) || !p.r?.id) return;
+          if (nivel === 1) debil.add(p.r);
+          const l = por.get(p.t);
+          l ? l.push(p.r) : por.set(p.t, [p.r]);
+        } catch {
+          /* dañado o de otra llave */
+        }
+      }),
+    );
     for (const [t, l] of por) this.corregir(t, await recibirLote(t, l, debil));
     if (llaves.length) void import('../pedidos').then(({ llaveDevolucion }) => llaves.forEach((g) => void llaveDevolucion(`web-${g.id}`, g.llave)));
-    if (fines.length) void import('../pedidos').then(({ canceladoPorCliente }) => fines.forEach((g) => void canceladoPorCliente(`web-${g.id}`, g.at)));
-    if (cobros.length) void import('../pedidos').then(({ pagar }) => cobros.forEach((g) => void pagar(`web-${g.id}`, [{ id: `pas-${g.tx}`, metodo: 'transferencia', cuenta: g.metodo, monto: g.valor, at: g.at }])));
+    if (fines.length)
+      void import('../pedidos').then(({ canceladoPorCliente }) => fines.forEach((g) => void canceladoPorCliente(`web-${g.id}`, g.at)));
+    if (cobros.length)
+      void import('../pedidos').then(({ pagar }) =>
+        cobros.forEach(
+          (g) => void pagar(`web-${g.id}`, [{ id: `pas-${g.tx}`, metodo: 'transferencia', cuenta: g.metodo, monto: g.valor, at: g.at }]),
+        ),
+      );
     this.cfg.seq = Math.max(this.cfg.seq ?? 0, filas[filas.length - 1][1]);
-    this.tCfg ??= setTimeout(() => { this.tCfg = null; void this.guardarCfg(); }, 400);
+    this.tCfg ??= setTimeout(() => {
+      this.tCfg = null;
+      void this.guardarCfg();
+    }, 400);
     this.recibidos += filas.length;
     publicar({ ultimo: Date.now(), recibidos: this.recibidos });
     if (por.has('config') || por.has('products')) void this.menu();
@@ -320,23 +520,39 @@ class Motor {
 
   // ------------------------------------------------------------------ enviar
   private pronto(ms: number) {
-    if (this.tEnviar) { if (ms) return; clearTimeout(this.tEnviar); }
-    this.tEnviar = setTimeout(() => { this.tEnviar = null; void this.enviar(); }, ms);
+    if (this.tEnviar) {
+      if (ms) return;
+      clearTimeout(this.tEnviar);
+    }
+    this.tEnviar = setTimeout(() => {
+      this.tEnviar = null;
+      void this.enviar();
+    }, ms);
   }
   private async preparar(cuantos: number): Promise<{ v: Vuelo; m: object }[]> {
     const volando = new Set([...this.vuelos.values()].map((v) => v.key));
     // los pedidos primero: la cocina no espera a la contabilidad
-    const cola = (await db.table('outbox').orderBy('at').reverse().limit(400).toArray()).filter((x) => !volando.has(x.key)).sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders') || a.at - b.at).slice(0, cuantos);
+    const cola = (await db.table('outbox').orderBy('at').reverse().limit(400).toArray())
+      .filter((x) => !volando.has(x.key))
+      .sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders') || a.at - b.at)
+      .slice(0, cuantos);
     const out: { v: Vuelo; m: object }[] = [];
     for (const it of cola) {
       const fila = await db.table(it.table).get(it.id);
-      if (!fila) { await db.table('outbox').delete(it.key); continue; }
+      if (!fila) {
+        await db.table('outbox').delete(it.key);
+        continue;
+      }
       const { photo, lastNudgeAt, ...r } = fila;
-      void photo; void lastNudgeAt;
+      void photo;
+      void lastNudgeAt;
       const d = await opaqueId(this.llaves!, it.key);
       const c = await seal(this.llaves!, { t: it.table, r });
       const v: Vuelo = { key: it.key, at: it.at, d, c, t0: Date.now() };
-      out.push({ v, m: { k: 'poner', n: ++this.n, d, base: this.seqs.get(d) ?? 0, c, pub: it.table === 'orders' ? estadoParaWeb(fila as Pedido) : undefined } });
+      out.push({
+        v,
+        m: { k: 'poner', n: ++this.n, d, base: this.seqs.get(d) ?? 0, c, pub: it.table === 'orders' ? estadoParaWeb(fila as Pedido) : undefined },
+      });
     }
     return out;
   }
@@ -347,36 +563,54 @@ class Motor {
     const w = this.ws;
     try {
       const cabe = VUELOS - this.vuelos.size;
-      if (cabe > 0) for (const { v, m } of await this.preparar(cabe)) {
-        if (this.ws !== w || w.readyState !== 1) return;
-        v.t0 = Date.now();
-        this.vuelos.set((m as { n: number }).n, v);
-        w.send(JSON.stringify(m));
-      }
+      if (cabe > 0)
+        for (const { v, m } of await this.preparar(cabe)) {
+          if (this.ws !== w || w.readyState !== 1) return;
+          v.t0 = Date.now();
+          this.vuelos.set((m as { n: number }).n, v);
+          w.send(JSON.stringify(m));
+        }
       publicar({ pendientes: await db.table('outbox').count() });
     } finally {
       this.enviando = false;
-      if (this.otra) { this.otra = false; this.pronto(0); }
+      if (this.otra) {
+        this.otra = false;
+        this.pronto(0);
+      }
     }
   }
   private async respuesta(m: { k: string; n: number; d: string; seq: number; c?: string; nivel?: number | null }) {
     const v = this.vuelos.get(m.n);
     if (!v) return;
     this.vuelos.delete(m.n);
-    if (m.k === 'no') await this.aplicarUna(m.d, m.seq, m.c!, m.nivel); // otro llegó antes: se fusiona y la cola lo vuelve a mandar
+    if (m.k === 'no')
+      await this.aplicarUna(m.d, m.seq, m.c!, m.nivel); // otro llegó antes: se fusiona y la cola lo vuelve a mandar
     else {
-      if (m.k === 'ok') { this.seqs.set(m.d, m.seq); publicar({ demora: Date.now() - v.t0 }); }
+      if (m.k === 'ok') {
+        this.seqs.set(m.d, m.seq);
+        publicar({ demora: Date.now() - v.t0 });
+      }
       if (/^(config|products)\//.test(v.key)) void this.menu(); // lo que cambio en este mismo equipo también cambia en la página
       // si cambió otra vez mientras viajaba, sigue en la cola
-      await db.transaction('rw', db.table('outbox'), async () => { const cur = await db.table('outbox').get(v.key); if (cur && cur.at === v.at) await db.table('outbox').delete(v.key); });
+      await db.transaction('rw', db.table('outbox'), async () => {
+        const cur = await db.table('outbox').get(v.key);
+        if (cur && cur.at === v.at) await db.table('outbox').delete(v.key);
+      });
     }
     if (this.vuelos.size < VUELOS / 2) this.pronto(0);
   }
   /** El dueño vuelve a escribir lo bueno encima de lo que un equipo sin mando no podía cambiar. */
-  private corregir(t: NombreTabla, ids: string[]) { if (verSincro().nivel === 2) for (const id of new Set(ids)) void mutar(t, id, (c) => c); }
+  private corregir(t: NombreTabla, ids: string[]) {
+    if (verSincro().nivel === 2) for (const id of new Set(ids)) void mutar(t, id, (c) => c);
+  }
   private async aplicarUna(d: string, seq: number, c: string, nivel?: number | null) {
     this.seqs.set(d, seq);
-    try { const p = await open<Paquete>(this.llaves!, c); this.corregir(p.t, await recibirLote(p.t, [p.r], nivel === 1 ? new Set([p.r]) : undefined)); } catch { /* ilegible: gana la nuestra */ }
+    try {
+      const p = await open<Paquete>(this.llaves!, c);
+      this.corregir(p.t, await recibirLote(p.t, [p.r], nivel === 1 ? new Set([p.r]) : undefined));
+    } catch {
+      /* ilegible: gana la nuestra */
+    }
   }
 
   /** Respaldo: si la red bloquea conexiones en vivo, se pregunta cada 2 s por HTTP. Mismas reglas. */
@@ -386,20 +620,53 @@ class Motor {
     try {
       const l = await this.preparar(40);
       l.forEach(({ v, m }) => this.vuelos.set((m as { n: number }).n, v));
-      const r = await fetch(`${this.servidor()}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(verAjustes().deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.manda()}&nom=${encodeURIComponent(verAjustes().deviceName)}`, { method: 'POST', headers: { authorization: `Bearer ${this.llave()}`, ...(this.cfg.pase ? { 'x-pase': this.cfg.pase } : {}) }, body: JSON.stringify({ desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca, sede: this.sede, poner: l.map((x) => x.m) }), signal: AbortSignal.timeout(9000) }).then((x) => { if (x.status === 403) { void this.expulsar(); throw new Error('fuera'); } if (x.status === 401) { this.sinPase(); throw new Error('pase'); } if (!x.ok) throw new Error(String(x.status)); return x.json(); });
+      const r = await fetch(
+        `${this.servidor()}/api/sala/${this.llaves.sala}?eq=${encodeURIComponent(verAjustes().deviceId)}&sede=${encodeURIComponent(this.sede)}&todo=${this.manda()}&nom=${encodeURIComponent(verAjustes().deviceName)}`,
+        {
+          method: 'POST',
+          headers: { authorization: `Bearer ${this.llave()}`, ...(this.cfg.pase ? { 'x-pase': this.cfg.pase } : {}) },
+          body: JSON.stringify({ desde: this.cfg.seq ?? 0, epoca: this.cfg.epoca, sede: this.sede, poner: l.map((x) => x.m) }),
+          signal: AbortSignal.timeout(9000),
+        },
+      ).then((x) => {
+        if (x.status === 403) {
+          void this.expulsar();
+          throw new Error('fuera');
+        }
+        if (x.status === 401) {
+          this.sinPase();
+          throw new Error('pase');
+        }
+        if (!x.ok) throw new Error(String(x.status));
+        return x.json();
+      });
       if (this.abierto) return;
       this.entrada = this.entrada.then(async () => {
-        if (r.epoca !== this.cfg.epoca) { this.seqs.clear(); this.cfg = { ...this.cfg, epoca: r.epoca, seq: 0, todo: 1 }; }
+        if (r.epoca !== this.cfg.epoca) {
+          this.seqs.clear();
+          this.cfg = { ...this.cfg, epoca: r.epoca, seq: 0, todo: 1 };
+        }
         for (const x of r.r) await this.respuesta(x);
         await this.aplicar(r.f);
         if (r.esperan) ponerEsperan(r.esperan);
-        if (r.fin && this.cfg.todo) { await this.republicar(); delete this.cfg.todo; }
+        if (r.fin && this.cfg.todo) {
+          await this.republicar();
+          delete this.cfg.todo;
+        }
         await this.guardarCfg();
       });
       await this.entrada;
       if (!this.abierto) publicar({ listo: true, conexion: 'respaldo', pendientes: await db.table('outbox').count() });
-      if (r.f.length || l.length) setTimeout(() => { if (!this.abierto) void this.sondear(); }, 300);
-    } catch { publicar({ conexion: 'sin' }); } finally { this.vuelos.clear(); this.sondeando = false; }
+      if (r.f.length || l.length)
+        setTimeout(() => {
+          if (!this.abierto) void this.sondear();
+        }, 300);
+    } catch {
+      publicar({ conexion: 'sin' });
+    } finally {
+      this.vuelos.clear();
+      this.sondeando = false;
+    }
   }
 
   /** La carta que ve el cliente sale de aquí: precio, agotado o ingrediente que cambie, cambia en la página. */

@@ -50,7 +50,7 @@ jobs:
       - name: App del equipo en prenzao.com/app (iPhone y computador)
         run: npm ci && npm run typecheck && npx vitest run && npx vite build --outDir servidor/public/app --emptyOutDir
       - name: Norma Prenzao
-        run: npx vite build >/dev/null && node pruebas/norma.mjs && npm audit --omit=dev --audit-level=high
+        run: npx vite build >/dev/null && node pruebas/norma.mjs && npx prettier --check src servidor/src servidor/web pruebas --log-level warn && npm audit --omit=dev --audit-level=high
       # El repositorio es privado: el instalador se baja de prenzao.com, no de GitHub
       - name: Instalador de Android
         env:

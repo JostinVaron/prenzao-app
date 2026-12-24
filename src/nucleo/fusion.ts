@@ -12,7 +12,9 @@ export function canon(v: unknown): string {
     if (k === 'photo' || k === 'lastNudgeAt') return undefined;
     if (val && typeof val === 'object' && !Array.isArray(val)) {
       const o = val as Record<string, unknown>;
-      return Object.keys(o).sort().reduce<Record<string, unknown>>((a, key) => ((a[key] = o[key]), a), {});
+      return Object.keys(o)
+        .sort()
+        .reduce<Record<string, unknown>>((a, key) => ((a[key] = o[key]), a), {});
     }
     return val;
   });
@@ -40,14 +42,16 @@ export function fusionar<T extends Sinc>(tabla: NombreTabla, a: T | undefined, b
     }
   }
   if (tabla === 'turnos') {
-    const ta = a as unknown as Turno, tb = b as unknown as Turno;
+    const ta = a as unknown as Turno,
+      tb = b as unknown as Turno;
     const base = !!ta.closedAt === !!tb.closedAt ? (out as unknown as Turno) : { ...(ta.closedAt ? ta : tb) };
     base.moves = union<Movimiento>(ta.moves, tb.moves, (m) => m.id);
     Object.assign(out, base);
   }
   if (tabla === 'jornadas') {
     // si uno la cerró y otro aún no lo sabía, queda cerrada
-    const ja = a as unknown as Jornada, jb = b as unknown as Jornada;
+    const ja = a as unknown as Jornada,
+      jb = b as unknown as Jornada;
     if (!!ja.fin !== !!jb.fin) (out as unknown as Jornada).fin = ja.fin ?? jb.fin;
   }
   if (tabla === 'expenses') {
@@ -67,10 +71,16 @@ export function limitar<T extends Sinc>(t: NombreTabla, a: T | undefined, b: T):
   if (!a || (t !== 'products' && t !== 'config' && t !== 'people')) return { r: b, corrige: false };
   let r: T = a;
   if (t === 'products') {
-    const pa = a as unknown as Producto, pb = b as unknown as Producto, por: Record<string, PorSede> = { ...pa.porSede };
-    for (const [s, x] of Object.entries(pb.porSede ?? {})) if ((x._h ?? '') > (por[s]?._h ?? '')) por[s] = { ...por[s], agotado: x.agotado, _h: x._h };
+    const pa = a as unknown as Producto,
+      pb = b as unknown as Producto,
+      por: Record<string, PorSede> = { ...pa.porSede };
+    for (const [s, x] of Object.entries(pb.porSede ?? {}))
+      if ((x._h ?? '') > (por[s]?._h ?? '')) por[s] = { ...por[s], agotado: x.agotado, _h: x._h };
     r = { ...a, porSede: por };
-  } else if (t === 'people') { const x = a as unknown as Persona; r = { ...b, owner: x.owner, rol: x.rol, active: x.active, name: x.name }; }
+  } else if (t === 'people') {
+    const x = a as unknown as Persona;
+    r = { ...b, owner: x.owner, rol: x.rol, active: x.active, name: x.name };
+  }
   const sin = (x: T) => ({ ...x, _hlc: '', updatedAt: 0 });
   return igual(sin(r), sin(b)) ? { r: b, corrige: false } : { r, corrige: true };
 }
@@ -94,18 +104,49 @@ const unirPago = (p: Pago, q: Pago): Pago => {
   return p.anulado ? p : q;
 };
 
-const CONTENIDO = ['channel', 'items', 'subtotal', 'deliveryFee', 'descuento', 'total', 'customer', 'note', 'cambios', 'pagaCon', 'domPend', 'prometido', '_c'] as const;
+const CONTENIDO = [
+  'channel',
+  'items',
+  'subtotal',
+  'deliveryFee',
+  'descuento',
+  'total',
+  'customer',
+  'note',
+  'cambios',
+  'pagaCon',
+  'domPend',
+  'prometido',
+  '_c',
+] as const;
 
 function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   const out: Pedido = { ...gana(a, b, a._hlc, b._hlc) };
   // Contenido: gana la última edición, aunque el otro equipo haya cambiado el estado
   const parte = (o: Pedido) => Object.fromEntries(CONTENIDO.map((k) => [k, o[k]]));
-  const ca = a._c ?? '', cb = b._c ?? '';
+  const ca = a._c ?? '',
+    cb = b._c ?? '';
   // misma edición, pero uno perdió los datos del cliente (cambió la llave del teléfono): vale el que los tiene
   Object.assign(out, ca === cb && !a.customer !== !b.customer ? parte(a.customer ? a : b) : gana(parte(a), parte(b), ca, cb));
   // Estado: avanza siempre; solo una devolución a propósito (_s) lo regresa
-  const sa = a._s ?? 0, sb = b._s ?? 0;
-  const e = sa !== sb ? (sb > sa ? b : a) : RANGO[a.status] !== RANGO[b.status] ? (RANGO[b.status] > RANGO[a.status] ? b : a) : a.statusAt !== b.statusAt ? (b.statusAt < a.statusAt ? b : a) : (b.cancelReason ?? '') > (a.cancelReason ?? '') ? b : a;
+  const sa = a._s ?? 0,
+    sb = b._s ?? 0;
+  const e =
+    sa !== sb
+      ? sb > sa
+        ? b
+        : a
+      : RANGO[a.status] !== RANGO[b.status]
+        ? RANGO[b.status] > RANGO[a.status]
+          ? b
+          : a
+        : a.statusAt !== b.statusAt
+          ? b.statusAt < a.statusAt
+            ? b
+            : a
+          : (b.cancelReason ?? '') > (a.cancelReason ?? '')
+            ? b
+            : a;
   out.status = e.status;
   out.statusAt = e.statusAt;
   out._s = e._s;
@@ -115,10 +156,13 @@ function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   out.payStatus = estadoPago(out);
   // lo visto queda visto, y una devolución hecha no se vuelve pendiente
   out.visto = !a.visto ? b.visto : !b.visto ? a.visto : a.visto.at <= b.visto.at ? a.visto : b.visto;
-  const da = a.devol, db = b.devol, peso = (d: NonNullable<typeof da>) => `${d.estado === 'hecha' ? 1 : 0}${String(d.at).padStart(14, '0')}${canon(d)}`;
+  const da = a.devol,
+    db = b.devol,
+    peso = (d: NonNullable<typeof da>) => `${d.estado === 'hecha' ? 1 : 0}${String(d.at).padStart(14, '0')}${canon(d)}`;
   out.devol = !da ? db : !db ? da : { ...(peso(da) >= peso(db) ? da : db) };
   if (out.devol && !out.devol.llave && (da?.llave || db?.llave)) out.devol.llave = da?.llave ?? db?.llave;
-  out.espera = a.espera ?? b.espera; out.entro = a.entro && b.entro ? Math.min(a.entro, b.entro) : a.entro ?? b.entro;
+  out.espera = a.espera ?? b.espera;
+  out.entro = a.entro && b.entro ? Math.min(a.entro, b.entro) : (a.entro ?? b.entro);
   if (!out.espera) delete out.espera;
   if (!out.entro) delete out.entro;
   if (!out.visto) delete out.visto;
@@ -127,7 +171,10 @@ function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   out.updatedAt = Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0);
   out.lastNudgeAt = Math.max(a.lastNudgeAt ?? 0, b.lastNudgeAt ?? 0) || undefined;
   out._hlc = hlcMax(a._hlc, b._hlc);
-  if (a.olvidado || b.olvidado) { out.olvidado = 1; out.customer = (a.olvidado ? a : b).customer; }
+  if (a.olvidado || b.olvidado) {
+    out.olvidado = 1;
+    out.customer = (a.olvidado ? a : b).customer;
+  }
   if (a.deleted || b.deleted) out.deleted = 1;
   return out;
 }

@@ -34,8 +34,17 @@ export const CARTA: Producto[] = MENU.map((p, i) => {
   const sinUno = uno && p.nombre.toLowerCase().startsWith(uno.toLowerCase() + ' ') ? p.nombre.slice(uno.length + 1) : p.nombre;
   const [short, name] = NOMBRES[p.id] ?? [sinUno, nombreCompleto(p.nombre, p.cat)];
   return {
-    id: p.id, short, name, category: p.cat, price: p.precio ?? 0, description: p.ingredientes, porConfirmar: p.porConfirmar,
-    foto: p.id, sort: i, active: true, _hlc: SEMILLA,
+    id: p.id,
+    short,
+    name,
+    category: p.cat,
+    price: p.precio ?? 0,
+    description: p.ingredientes,
+    porConfirmar: p.porConfirmar,
+    foto: p.id,
+    sort: i,
+    active: true,
+    _hlc: SEMILLA,
   };
 });
 const POR_ID = new Map(CARTA.map((p) => [p.id, p]));
@@ -47,7 +56,6 @@ export function agotadoEn(p: Producto, sede: string | undefined, dia: string) {
   return a === 'siempre' || a === dia;
 }
 export const visibleEn = (p: Producto, sede?: string) => p.active && !p.deleted && !(sede && p.porSede?.[sede]?.oculto) && precioEn(p, sede) > 0;
-
 
 /** Ingredientes sueltos de un plato, ya corregidos: «Pollo, Tomate, Salsa de ajo.» → 3 */
 export const ingredientesDe = (p: Pick<Producto, 'description' | 'ing'>) => p.ing ?? ingredientes(p.description);

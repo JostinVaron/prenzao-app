@@ -8,10 +8,16 @@ let vencida = false; // pasó el tiempo en un puesto que no se bloquea (cocina):
 let exento = false;
 const oy = new Set<() => void>();
 const avisar = () => oy.forEach((o) => o());
-export const useSesion = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => abierta);
+export const useSesion = () =>
+  useSyncExternalStore(
+    (o) => (oy.add(o), () => void oy.delete(o)),
+    () => abierta,
+  );
 
 export async function abrirSesion(personId: string) {
-  abierta = true; vencida = false; ultimo = Date.now();
+  abierta = true;
+  vencida = false;
+  ultimo = Date.now();
   await ajustar({ personId });
   if (!PRACTICA) void anotar('entrada', 'Entró');
   avisar();
@@ -22,10 +28,22 @@ export function cerrarSesion() {
   avisar();
 }
 /** La cocina no se bloquea: manos ocupadas y pantalla siempre a la vista. */
-export const noBloquear = (v: boolean) => { exento = v; if (!v && vencida) cerrarSesion(); };
+export const noBloquear = (v: boolean) => {
+  exento = v;
+  if (!v && vencida) cerrarSesion();
+};
 const limite = () => verAjustes().bloqueoMin * 60000;
 const pasado = () => limite() > 0 && Date.now() - ultimo > limite();
 if (typeof addEventListener !== 'undefined') {
-  addEventListener('pointerdown', () => { if (abierta && pasado() && exento) vencida = true; ultimo = Date.now(); }, true);
-  setInterval(() => { if (abierta && !exento && verAjustes()?.personId && pasado()) cerrarSesion(); }, 10000);
+  addEventListener(
+    'pointerdown',
+    () => {
+      if (abierta && pasado() && exento) vencida = true;
+      ultimo = Date.now();
+    },
+    true,
+  );
+  setInterval(() => {
+    if (abierta && !exento && verAjustes()?.personId && pasado()) cerrarSesion();
+  }, 10000);
 }

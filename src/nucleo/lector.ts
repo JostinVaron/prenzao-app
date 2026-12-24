@@ -32,7 +32,20 @@ const norm = (s: string) =>
     .trim();
 
 const CAT_SYN: Record<string, string[]> = {
-  prenzados: ['prenzado', 'prenzados', 'sandwich', 'sanduche', 'sanduches', 'sandwiches', 'sanduchito', 'prenzao', 'prenzaos', 'prensado', 'sanwich', 'sanwiches'],
+  prenzados: [
+    'prenzado',
+    'prenzados',
+    'sandwich',
+    'sanduche',
+    'sanduches',
+    'sandwiches',
+    'sanduchito',
+    'prenzao',
+    'prenzaos',
+    'prensado',
+    'sanwich',
+    'sanwiches',
+  ],
   hamburguesas: ['hamburguesa', 'hamburguesas', 'burger', 'burguer', 'hamburguer', 'hamburgesa'],
   hotdogs: ['hot dog', 'hotdog', 'hot dogs', 'perro', 'perros', 'perrito', 'perritos', 'jotdog'],
   salchipapas: ['salchipapa', 'salchipapas', 'salchi'],
@@ -53,7 +66,20 @@ const DEFAULT_CAT_FOR_SHORT: Record<string, string> = {
 };
 
 const NUM: Record<string, number> = {
-  un: 1, uno: 1, una: 1, dos: 2, par: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, doce: 12,
+  un: 1,
+  uno: 1,
+  una: 1,
+  dos: 2,
+  par: 2,
+  tres: 3,
+  cuatro: 4,
+  cinco: 5,
+  seis: 6,
+  siete: 7,
+  ocho: 8,
+  nueve: 9,
+  diez: 10,
+  doce: 12,
 };
 const GENERIC = new Set(['sencillo', 'sencilla', 'especial', 'artesanal', 'mixto', 'pollo', 'salsa', 'gaseosa', 'papas', 'carne']);
 const FILLER = new Set(['de', 'del', 'con', 'el', 'la', 'los', 'las', 'mas', 'y']);
@@ -82,7 +108,8 @@ function lev1(a: string, b: string): boolean {
   return diff + (a.length - i) + (b.length - j) <= 1;
 }
 
-const wordEq = (input: string, alias: string) => lev1(input, alias) || (alias.endsWith('s') ? false : input === alias + 's' || input === alias + 'es');
+const wordEq = (input: string, alias: string) =>
+  lev1(input, alias) || (alias.endsWith('s') ? false : input === alias + 's' || input === alias + 'es');
 
 interface Alias {
   product: Producto;
@@ -119,7 +146,9 @@ function buildAliases(products: Producto[]): Alias[] {
   }
   // «pollo» a secas es el Pollo Clásico, que en el menú se llama solo «Pollo»
   const clasico = products.find((p) => p.id === 'prenzado-pollo');
-  if (clasico) for (const syn of CAT_SYN.prenzados) out.push({ product: clasico, tokens: [syn, 'pollo'], sure: true }, { product: clasico, tokens: [syn, 'de', 'pollo'], sure: true });
+  if (clasico)
+    for (const syn of CAT_SYN.prenzados)
+      out.push({ product: clasico, tokens: [syn, 'pollo'], sure: true }, { product: clasico, tokens: [syn, 'de', 'pollo'], sure: true });
   const combo = products.find((p) => p.id === 'combo-papas-y-gaseosa');
   if (combo) for (const t of [['combo'], ['papas', 'gaseosa']]) out.push({ product: combo, tokens: t, sure: true });
   // primero los alias más largos (más específicos)
@@ -147,7 +176,8 @@ function qtyBefore(words: string[], i: number): number {
     const x = w.match(/^x?(\d{1,2})x?$/);
     if (x) return Number(x[1]);
     if (NUM[w]) return NUM[w];
-    if (!FILLER.has(w) && !['me', 'regala', 'regalas', 'quiero', 'porfa', 'favor', 'manda', 'mandame', 'pedir', 'necesito', 'dame'].includes(w)) break;
+    if (!FILLER.has(w) && !['me', 'regala', 'regalas', 'quiero', 'porfa', 'favor', 'manda', 'mandame', 'pedir', 'necesito', 'dame'].includes(w))
+      break;
   }
   return 0;
 }
@@ -161,7 +191,8 @@ function qtyAfter(words: string[], j: number): number {
   return 0;
 }
 
-const ADDRESS_RE = /\b(calle|cll|cl|carrera|cra|kra|kr|cr|diagonal|dg|diag|transversal|tv|tr|trans|avenida|av|autopista|manzana|mz|barrio|conjunto|torre|apto|apartamento|bloque|interior|int|lote|vereda)\b|#\s*\d|\d+\s*-\s*\d+/i;
+const ADDRESS_RE =
+  /\b(calle|cll|cl|carrera|cra|kra|kr|cr|diagonal|dg|diag|transversal|tv|tr|trans|avenida|av|autopista|manzana|mz|barrio|conjunto|torre|apto|apartamento|bloque|interior|int|lote|vereda)\b|#\s*\d|\d+\s*-\s*\d+/i;
 
 export function leerWhatsApp(text: string, carta: Producto[], sede?: string): PedidoLeido {
   const products = carta.filter((p) => visibleEn(p, sede)).map((p) => ({ ...p, price: (sede && p.porSede?.[sede]?.price) || p.price }));
@@ -226,10 +257,18 @@ export function leerWhatsApp(text: string, carta: Producto[], sede?: string): Pe
     const clean = ln.replace(/^\s*(direcci[oó]n|dir|para|enviar a|llevar a|a la)\s*[:\-]?\s*/i, '').trim();
     if (ADDRESS_RE.test(clean) && clean.length >= 6) {
       // si la línea también trae el pedido, quedarnos desde la palabra de dirección
-      const idx = clean.search(/\b(calle|cll|cl|carrera|cra|kra|kr|cr|diagonal|dg|transversal|tv|avenida|av|autopista|manzana|mz|barrio|conjunto)\b/i);
+      const idx = clean.search(
+        /\b(calle|cll|cl|carrera|cra|kra|kr|cr|diagonal|dg|transversal|tv|avenida|av|autopista|manzana|mz|barrio|conjunto)\b/i,
+      );
       let addr = idx > 0 ? clean.slice(idx) : clean;
-      addr = addr.split(/[.;]\s+(?=[A-Za-zÁÉÍÓÚáéíóú])|,\s*(?=(?:soy|pago|paga|pagar|pago|nequi|daviplata|bancolombia|efectivo|urgente|es urgente|gracias|porfa|por favor|cel|tel|mi nombre)\b)/i)[0];
-      addr = addr.replace(/\b(nequi|daviplata|bancolombia|efectivo)\b.*$/i, '').replace(/(?:\+?57)?\s*3\d{2}[\s.-]?\d{3}[\s.-]?\d{4}.*$/, '').replace(/\s+/g, ' ').replace(/[.,;\s]+$/, '');
+      addr = addr.split(
+        /[.;]\s+(?=[A-Za-zÁÉÍÓÚáéíóú])|,\s*(?=(?:soy|pago|paga|pagar|pago|nequi|daviplata|bancolombia|efectivo|urgente|es urgente|gracias|porfa|por favor|cel|tel|mi nombre)\b)/i,
+      )[0];
+      addr = addr
+        .replace(/\b(nequi|daviplata|bancolombia|efectivo)\b.*$/i, '')
+        .replace(/(?:\+?57)?\s*3\d{2}[\s.-]?\d{3}[\s.-]?\d{4}.*$/, '')
+        .replace(/\s+/g, ' ')
+        .replace(/[.,;\s]+$/, '');
       if (addr.length >= 6 && addr.length <= 120) {
         customer.address = addr;
         break;
@@ -248,8 +287,17 @@ export function leerWhatsApp(text: string, carta: Producto[], sede?: string): Pe
   if (acc) {
     payMethod = 'transferencia';
     const k = acc[1];
-    payAccount = k.startsWith('nequi') ? 'Nequi' : k.includes('davi') ? 'Daviplata' : k === 'bancolombia' ? 'Bancolombia' : k.includes('bre') || k === 'llave' ? 'Llave Bre-B' : undefined;
-  } else if (/\b(efectivo|billete|cash|contraentrega|contra entrega|pago al recibir|le pago alla|devuelta|vueltas|cambio de)\b/.test(n)) payMethod = 'efectivo';
+    payAccount = k.startsWith('nequi')
+      ? 'Nequi'
+      : k.includes('davi')
+        ? 'Daviplata'
+        : k === 'bancolombia'
+          ? 'Bancolombia'
+          : k.includes('bre') || k === 'llave'
+            ? 'Llave Bre-B'
+            : undefined;
+  } else if (/\b(efectivo|billete|cash|contraentrega|contra entrega|pago al recibir|le pago alla|devuelta|vueltas|cambio de)\b/.test(n))
+    payMethod = 'efectivo';
   let cashReceived: number | undefined;
   const cm = n.match(/\b(?:con|de|billete de|cambio de|devuelta de|vueltas de)\s+(\d{1,3})(?:\s?(?:mil|k)|\.?000)\b/);
   if (cm) {
@@ -282,7 +330,10 @@ export interface LinkOrder {
 
 export function encodeLinkOrder(o: LinkOrder): string {
   const json = JSON.stringify(o);
-  const b = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b = btoa(unescape(encodeURIComponent(json)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
   return `PZO1:${b}`;
 }
 
@@ -299,7 +350,17 @@ function parseStructured(raw: string, products: Producto[], todos: Producto[]): 
         const id = idProducto(viejo);
         const p = byId.get(id);
         if (!p) faltan.push(`${qty} ${todos.find((x) => x.id === id)?.name ?? 'plato que ya no existe'}`);
-        return p ? { id: `w${id}`, productId: p.id, name: p.name, price: p.price, qty: Math.max(1, Math.min(50, Math.round(Number(qty)) || 1)), note: note || undefined, sure: true } : null;
+        return p
+          ? {
+              id: `w${id}`,
+              productId: p.id,
+              name: p.name,
+              price: p.price,
+              qty: Math.max(1, Math.min(50, Math.round(Number(qty)) || 1)),
+              note: note || undefined,
+              sure: true,
+            }
+          : null;
       })
       .filter(Boolean) as PedidoLeido['items'];
     return {
