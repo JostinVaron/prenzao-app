@@ -215,6 +215,7 @@ async function charlar(env: Env, p: Pregunta): Promise<Pensado | ReadableStream<
     }
   return null;
 }
+const yaCerro = () => undefined; // la conexión con la IA ya se había cerrado: no hay nada que hacer
 const tarde = (ms: number) => new Promise<never>((_, no) => setTimeout(() => no(new Error('tarde')), ms));
 interface Trozo {
   response?: string;
@@ -277,9 +278,9 @@ function pasar(f: ReadableStreamDefaultReader<string>, primero: string, mod: str
       if (new RegExp(`\\b(${[...NOMBRES].join('|')})\\s*\\(`).test(r.t)) r.t = '';
       c.enqueue(e.encode(`${JSON.stringify({ fin: { t: r.t, usa: r.usa, ...(mod ? { mod, g: r.g } : {}) } })}\n`));
       c.close();
-      void f.cancel().catch(() => {});
+      void f.cancel().catch(yaCerro);
     },
-    cancel: () => void f.cancel().catch(() => {}),
+    cancel: () => void f.cancel().catch(yaCerro),
   });
 }
 /** Para las pruebas de punta a punta, sin gastar IA: «usa:ventas {...}» pide una herramienta y luego repite lo que le contestaron. */
