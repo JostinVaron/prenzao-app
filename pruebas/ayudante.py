@@ -9,7 +9,7 @@ def ok(c,m): print('OK   ' if c else 'FALLA',m); c or M.append(m)
 async def di(p,q):
     await p.locator('.pide input').fill(q); await p.keyboard.press('Enter')
     await p.wait_for_function("q=>{const l=[...document.querySelectorAll('.resp')],u=l[l.length-1];return u&&u.querySelector('h2').textContent===q&&!u.querySelector('.pensando')}",arg=q.strip(),timeout=20000)
-    return await p.locator('.resp').last.locator('> div').inner_text()
+    return await p.locator('.resp').last.locator('> div:not(.otras)').inner_text()
 async def abre(p):
     await p.locator('[data-g=ayuda]').first.click(); await p.wait_for_selector('.pide input')
 async def main():
@@ -21,7 +21,7 @@ async def main():
         t=await di(p,'2 mixtos y 1 mexicano, me pagan con 100 mil'); ok('$50.000' in t and '$50.000' in t.split('Total')[-1],f'hace la cuenta y las vueltas: {t[:40]!r}')
         t=await di(p,'se acabó la tocineta'); ok('Tocineta' in t,'propone sacar lo que lleva tocineta'); n0=await p.evaluate("pz.mem.products.todos().filter(x=>x.porSede?.tunal?.agotado).length"); ok(n0==0,'y no lo hace hasta que alguien lo toque')
         await p.locator('.fi-a .btn').last.click(); await p.wait_for_selector('.fi-a.ya'); n=await p.evaluate("pz.mem.products.todos().filter(x=>x.porSede?.tunal?.agotado).length"); ok(n>=4,f'al tocarlo salen {n} platos de la venta')
-        await di(p,'sube el mixto a 17.500'); await p.locator('.fi-a:not(.ya) .btn').last.click(); await p.wait_for_function("pz.mem.products.m.get('prenzado-mixto').price===17500"); ok(await p.evaluate("pz.mem.registro.todos().some(x=>x.tipo==='precio')"),'cambia un precio y queda escrito quién fue')
+        await di(p,'sube el mixto a 17.500'); await p.locator('.fi-a:not(.ya) .btn').last.click(); await p.wait_for_function("pz.mem.products.m.get('prenzado-mixto').price===17500"); await p.wait_for_timeout(700); ok(await p.evaluate("pz.mem.registro.todos().some(x=>x.tipo==='precio')"),'cambia un precio y queda escrito quién fue')
         await di(p,'anota un gasto de 35 mil en gas'); await p.locator('.fi-a:not(.ya) .btn').last.click(); await p.wait_for_function("pz.mem.expenses.todos().some(x=>x.amount===35000&&x.category==='Gas')"); ok(True,'anota el gasto')
         t=await di(p,'se quemó la mano una compañera'); ok('20 minutos' in t and '123' in t,'una quemadura no espera a la IA')
         t=await di(p,'15% de 80 mil'); ok(t.strip()=='12.000',f'saca porcentajes: {t.strip()}')
