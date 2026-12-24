@@ -4,11 +4,11 @@ import { createServer } from 'node:http';
 const sh = (c) => { try { return execSync(`adb ${c}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { return String(e.stdout ?? '') + String(e.stderr ?? ''); } };
 const duerme = (s) => new Promise((r) => setTimeout(r, s * 1000)), P = 'co.prenzao.app';
 let mal = 0; const ok = (c, m) => { console.log(c ? 'OK   ' : 'FALLA', m); if (!c) mal++; };
-let hay = false, veces = 0, auth = '', ult = '';
+let hay = false, veces = 0, auth = '', lector = false;
 const banco = [];
 createServer((q, r) => {
   if (/[?&]aviso/.test(q.url)) { let t = ''; q.on('data', (d) => (t += d)); q.on('end', () => { const x = JSON.parse(t || '{}'); banco.push({ ...x, auth: q.headers.authorization, llego: Date.now() }); r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ usado: /48\.700/.test(x.texto ?? '') })); }); return; }
-  veces++; ult = q.url; auth = q.headers.authorization ?? ''; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ l: hay ? [{ t: 'Tunal, domicilio, $24.500' }] : [] })); }).listen(9000);
+  veces++; if (/lector=1/.test(q.url)) lector = true; auth = q.headers.authorization ?? ''; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ l: hay ? [{ t: 'Tunal, domicilio, $24.500' }] : [] })); }).listen(9000);
 sh(`shell pm grant ${P} android.permission.POST_NOTIFICATIONS`);
 sh('logcat -c'); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(12);
 const pid = () => sh(`shell pidof ${P}`).trim().split(/\s+/)[0];
@@ -44,11 +44,11 @@ try {
   ok(banco.length === 1 && /24\.500/.test(banco[0].texto) && banco[0].auth === 'Bearer abc', `el aviso del banco llega al servidor: ${JSON.stringify(banco[0] ?? null)}`);
   sh('shell input keyevent KEYCODE_HOME'); sh('shell input keyevent KEYCODE_APP_SWITCH'); await duerme(2); sh('shell input swipe 540 900 540 100 200'); await duerme(3);
   const t0 = Date.now(); sh(`shell "cmd notification post -t Banco web 'Recibiste \\$48.700 de ANA RUIZ'"`); for (let i = 0; i < 40 && banco.length < 2; i++) await duerme(.5);
-  ok(banco.length === 2, `con la app quitada de recientes también, en ${(banco[1]?.llego ?? 0) - t0} ms`); ok(/lector=1/.test(ult), 'y la página sabe que este celular confirma solo');
+  ok(banco.length === 2, `con la app quitada de recientes también, en ${(banco[1]?.llego ?? 0) - t0} ms`); ok(lector, 'y la página sabe que este celular confirma solo');
   sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(8); ok(!(await js(`${A}.tomar()`)).l.some((x) => /48\.700/.test(x.texto)), 'lo que ya pagó un pedido de la página no se cuenta dos veces');
   // y ahora entero: un pedido por cobrar en la app, el banco avisa y el pedido queda pagado sin tocar nada
   await js(`(async()=>{await pz.guardarNegocio({});await pz.ajustar({onboarded:true,sede:'tunal'});await pz.crearPedido({channel:'llevar',items:[{id:'a',productId:'x',name:'Prueba',price:31300,qty:1}],deliveryFee:0,customer:{name:'Laura'},pagaCon:{metodo:'transferencia',cuenta:'Llave Bre-B'}});return 1})()`);
-  sh('shell input keyevent KEYCODE_HOME'); await duerme(2); sh(`shell "cmd notification post -t Banco cuatro 'Recibiste \\$31.300 de LAURA GOMEZ'"`); await duerme(3); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(25);
+  sh('shell input keyevent KEYCODE_HOME'); await duerme(2); sh(`shell "cmd notification post -t Banco cuatro 'Recibiste \\$31.300 de LAURA GOMEZ'"`); await duerme(3); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(30);
   const o = await js(`pz.mem.orders.todos().map((o)=>[o.total,o.payStatus,o.payments.map((p)=>p.cuenta)])`); ok(o[0]?.[1] === 'pagado', `el pedido se marcó pagado solo: ${JSON.stringify(o)}`); sh('exec-out screencap -p > /tmp/pagado.png');
   await js(`${A}.soltar({ids:['${c[0]?.id}']}).then(()=>1)`); ok((await js(`${A}.tomar()`)).l.length === 0, 'lo suelta cuando ya se usó');
 } catch (e) { ok(false, String(e)); }

@@ -69,6 +69,7 @@ public class AvisosPlugin extends Plugin {
         String p = call.getString("pkg", "");
         if (Boolean.TRUE.equals(call.getBoolean("on", true))) b.add(p); else b.remove(p);
         AvisosPago.prefs(getContext()).edit().putStringSet("bancos", b).putLong("aprende", 0).putString("vistos", "[]").commit();
+        GuardiaService.despertar();
         call.resolve();
     }
 

@@ -7,6 +7,7 @@ import { pagar } from './pedidos';
 import { cruzar, entro, type AvisoBanco } from './plata';
 import { platform, toque } from './plataforma';
 import { sonar } from './sonido';
+import { verSincro } from './sync/estado';
 
 interface GuardiaP { poner(o: { on: boolean; url: string; clave: string; horas: number[][] }): Promise<void>; estado(): Promise<EstadoGuardia>; bateria(): Promise<void>; ajustesAvisos(): Promise<void>; probar(): Promise<void> }
 export interface EstadoGuardia { on: boolean; corriendo: boolean; ultima: number; avisos: boolean; bateria: boolean }
@@ -44,7 +45,7 @@ export async function revisarPagos() {
     for (const a of l) {
       const v = entro(a.texto);
       if (!v || Date.now() - a.at > 20 * 3600_000) { fuera.push(a.id); continue; }
-      if (!a.srv && Date.now() - a.at < 25_000) { espera = true; continue; } // primero le preguntamos a la página si es de un pedido en línea
+      if (!a.srv && verSincro().vinculado && Date.now() - a.at < 25_000) { espera = true; continue; } // primero le preguntamos a la página si es de un pedido en línea
       const c = cruzar(a, v, mem.orders.todos());
       if ('id' in c) {
         const o = await pagar(c.id, [pagoDe(a, v)]);

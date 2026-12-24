@@ -39,9 +39,11 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
     catch (e) { setErr((e as Error).message); setVa(false); }
   };
   if (!lineas.length) return <main class="texto vacio"><h1>Tu pedido está vacío</h1><p>Elige un plato y aparece aquí.</p><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton></main>;
+  const SinPago = () => <div class="aviso"><b>{s.nombre} todavía no recibe pagos por la página.</b> Llámanos y te atendemos: <a href={`tel:+57${s.whatsapp}`}>{tel(s.whatsapp)}</a>.</div>;
   const Pie = ({ t, fn, no }: { t: string; fn: () => void; no?: boolean }) => <footer class="paso-p"><div><span>Total<b>{plata(total)}</b></span><Boton c="g" disabled={no} onClick={fn}>{t}</Boton></div>{err && <p role="alert">{err}</p>}</footer>;
   if (paso === 1) return (
     <main class="paso"><h1>Tu pedido</h1>
+      {!paga && <SinPago />}
       <Lineas m={m} s={s} lineas={lineas} setLineas={setLineas} cambiar={cambiar} />
       <p><A a="/carta" ir={ir}>Agregar algo más</A></p>
       {sinCombo && <button type="button" class="mas oferta" onClick={() => { vibra(15); setLineas(lineas.map((x) => (x === sinCombo ? { ...x, extras: [...x.extras, COMBO] } : x))); }}><Foto id={combo.foto} pronto /><span><b>¿{de(sinCombo.id).corto} en combo?</b><small>Papas y gaseosa</small></span><em>+{plata(combo.precio[s.id])}</em><i class="marca" /></button>}
@@ -49,7 +51,7 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
   );
   if (paso === 2) return (
     <main class="paso"><h1>¿Cómo lo quieres?</h1>
-      {canales.map((c) => <Grande key={c} t={c === 'aqui' ? `Comer aquí, en ${PUNTO[punto]}` : c === 'llevar' ? 'Paso por él' : 'A domicilio'} d={c === 'aqui' ? 'Te lo llevamos' : c === 'llevar' ? `Lo recoges en ${s.direccion}` : s.domicilio > 0 ? `Cuesta ${plata(s.domicilio)}` : 'Hoy sin costo de envío'} on={como === c} fn={() => setCanal(c)} />)}
+      {canales.map((c) => <Grande key={c} t={c === 'aqui' ? `Comer aquí, en ${PUNTO[punto]}` : c === 'llevar' ? 'Paso por él' : 'A domicilio'} d={c === 'aqui' ? 'Te lo llevamos' : c === 'llevar' ? `Lo recoges en ${s.direccion}` : s.domicilio > 0 ? `Cuesta ${plata(s.domicilio)}` : 'Sin costo de envío'} on={como === c} fn={() => setCanal(c)} />)}
       {!punto && m.sedes.length > 1 && <><h2>¿Desde cuál sede?</h2>{m.sedes.map((x) => <Grande key={x.id} t={x.nombre} d={`${x.direccion}. ${estadoSede(x)}`} on={x.id === s.id} fn={() => setSede(x.id)} />)}</>}
       {s.abierto && s.para && <p class="aviso">{s.nombre} abre a las {h12(s.abre)}. Pagas ahora y lo hacemos de primero cuando abramos.</p>}
       {poco && <p class="aviso">El domicilio es desde {plata(s.minimo!)}. Te faltan {plata(s.minimo! - sub)}.</p>}
@@ -72,7 +74,7 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
       <dl>{lineas.map((l) => <div key={l.k}><dt>{l.qty} {de(l.id).nombre}{(l.sin.length > 0 || l.extras.length > 0) && <small>{[l.sin.length ? `Sin ${bajo(l.sin.join(', '))}` : '', ...l.extras.map((e) => `con ${(e === COMBO ? 'papas y gaseosa' : de(e).corto).toLowerCase()}`)].filter(Boolean).join(', ')}</small>}</dt><dd>{plata(valor(m, l, s.id))}</dd></div>)}{como === 'domicilio' && <div><dt>Domicilio</dt><dd>{dom ? plata(dom) : 'Sin costo'}</dd></div>}<div class="tot"><dt>Total</dt><dd>{plata(total)}</dd></div></dl>
       {s.llave && m.pasarela && <><h2>¿Cómo pagas?</h2><Grande t="Llave Bre-B" d="Desde la app de cualquier banco" on={pago === 'llave'} fn={() => setPago('llave')} /><Grande t="PSE, Nequi o tarjeta" d="En la página segura de Wompi" on={pago === 'pasarela'} fn={() => setPago('pasarela')} /></>}
       {paga ? <div class="aviso seg"><b>Primero pagas y enseguida cocinamos.</b> En la pantalla que sigue te damos la llave{pago === 'llave' ? ' Bre-B' : ''} y el valor. Tu pago se confirma solo.</div>
-        : <div class="aviso"><b>{s.nombre} todavía no recibe pagos por la página.</b> Llámanos y te atendemos: <a href={`tel:+57${s.whatsapp}`}>{tel(s.whatsapp)}</a>.</div>}
+        : <SinPago />}
       <p class="gris">Al seguir aceptas los <A a="/terminos" ir={ir}>términos</A> y el <A a="/datos" ir={ir}>tratamiento de tus datos</A>.</p>
       <Pie t={va ? 'Enviando' : 'Ir a pagar'} no={va || !s.abierto || !paga} fn={() => void enviar()} /></main>
   );

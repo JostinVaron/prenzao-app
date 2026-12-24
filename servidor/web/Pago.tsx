@@ -37,7 +37,7 @@ export function Pagar({ s, sede, foto, poner, cambiar }: { s: Seguimiento; sede?
       {s.noVemos && !s.aviso && <section class="pago-c ojo-c" role="alert"><p><b>Todavía no vemos tu pago.</b> Revisa en tu banco que haya salido, que la llave sea la misma y que el valor sea exacto. Si salió, vuelve a tocar «Ya pagué».</p></section>}
       {p && s.pago === 'llave' && <section class="pago-c">
         <ol class="tres">
-          <li><div><h2>Copia nuestra llave Bre-B</h2><button type="button" class={`copia ${copio === 'l' ? 'ya' : ''}`} onClick={() => void copiar('l', p.llave)}><b>{p.llave}</b><em>{copio === 'l' ? 'Copiada' : 'Copiar'}</em></button></div></li>
+          <li><div><h2>Copia nuestra llave Bre-B</h2><button type="button" class={`copia ${copio === 'l' ? 'ya' : ''} ${p.llave.length > 12 ? 'larga' : ''}`} style={{ '--n': p.llave.length }} onClick={() => void copiar('l', p.llave)}><b>{p.llave}</b><em>{copio === 'l' ? 'Copiada' : 'Copiar'}</em></button></div></li>
           <li><div><h2>Copia el valor exacto</h2><button type="button" class={`copia ${copio === 'v' ? 'ya' : ''}`} onClick={() => void copiar('v', String(s.total))}><b>{plata(s.total)}</b><em>{copio === 'v' ? 'Copiado' : 'Copiar'}</em></button>{!!s.ajuste && <p class="gris">Te quitamos {plata(s.ajuste)}: así ese valor es solo tuyo y reconocemos tu pago al instante.</p>}</div></li>
           <li><div><h2>Envíalo desde la app de tu banco</h2><p>Entra a Bre-B, pega la llave y el valor.{p.nombre && <> Antes de confirmar, tu banco te muestra a quién va, con algunas letras tapadas. Tiene que ser <b>{p.nombre}</b>.</>}</p></div></li>
         </ol>

@@ -36,6 +36,9 @@ public class GuardiaService extends Service {
     static volatile long ultima = 0;
     private Thread hilo;
     private volatile boolean sigue;
+    private static volatile Thread vivo;
+    /** Pregunta ya, sin esperar el turno: por ejemplo, apenas se escoge el banco. */
+    static void despertar() { Thread t = vivo; if (t != null) t.interrupt(); }
     private PowerManager.WakeLock despierto;
 
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, MODE_PRIVATE); }
@@ -81,7 +84,8 @@ public class GuardiaService extends Service {
             ServiceCompat.startForeground(this, ID_FIJO, n, Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0);
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (!prefs(this).getBoolean("on", false)) { stopSelf(); return START_NOT_STICKY; }
-        if (hilo == null || !hilo.isAlive()) { sigue = true; hilo = new Thread(this::ronda, "guardia"); hilo.start(); }
+        if (hilo == null || !hilo.isAlive()) { sigue = true; hilo = new Thread(this::ronda, "guardia"); vivo = hilo; hilo.start(); }
+        else despertar();
         corriendo = true;
         return START_STICKY;
     }
@@ -110,7 +114,7 @@ public class GuardiaService extends Service {
                     } else if (habia) { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_TIMBRE); habia = false; }
                 } else if (habia) { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ID_TIMBRE); habia = false; }
             } catch (Exception e) { fallas++; }
-            try { Thread.sleep(fallas > 0 ? Math.min(120_000L, 15_000L * fallas) : turno ? 15_000L : 60_000L); } catch (InterruptedException e) { return; }
+            try { Thread.sleep(fallas > 0 ? Math.min(120_000L, 15_000L * fallas) : turno ? 15_000L : 60_000L); } catch (InterruptedException e) { if (!sigue) return; }
         }
     }
 

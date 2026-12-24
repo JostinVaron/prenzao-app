@@ -30,12 +30,12 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
   if (s.estado === 'vencido') return <Vencido s={s} sede={sede} poner={poner} otra={() => (mio ? repetir(mio) : ir('/carta'))} />;
   const pasos = ['nuevo', 'preparando', 'listo', ...(s.canal === 'domicilio' ? ['enviado'] : []), 'entregado'], i = pasos.indexOf(s.estado);
   const ya = Date.now() + desfase(s), quedan = s.min && s.desde ? Math.ceil(s.min - (ya - s.desde) / 60000) : 0;
-  const cuerpo = s.estado === 'preparando' ? (quedan > 1 ? `Sale en unos ${quedan} minutos.` : 'Ya casi sale.') : s.estado === 'listo' ? (s.canal === 'domicilio' ? 'Ya sale para tu casa.' : s.punto && s.punto !== 4 ? `Te lo llevamos a ${PUNTO[s.punto]}.` : 'Recógelo en la caja con tu número.') : s.estado === 'cancelado' ? `${s.motivo ?? 'Hoy no alcanzamos'}.` : s.estado === 'nuevo' && s.para && s.para > ya ? `Lo preparamos cuando abramos, ${cuando(s.para, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}.` : DICE[s.estado][1];
+  const cuerpo = s.estado === 'preparando' ? (quedan > 1 ? `Sale en unos ${quedan} minutos.` : 'Ya casi sale.') : s.estado === 'listo' ? (s.canal === 'domicilio' ? 'Ya sale para tu casa.' : s.punto && s.punto !== 4 ? `Te lo llevamos a ${PUNTO[s.punto]}.` : 'Recógelo en la caja con tu número.') : s.estado === 'cancelado' ? `${s.motivo ?? 'Hoy no alcanzamos'}.` : s.estado === 'nuevo' && s.para && s.para > ya ? `Lo preparamos cuando abramos, ${cuando(s.para, { dateStyle: 'short' }) === cuando(ya, { dateStyle: 'short' }) ? 'hoy' : `el ${cuando(s.para, { weekday: 'long' })}`} a las ${hora(s.para)}.` : DICE[s.estado][1];
   const av = s.estado === 'preparando' && s.min && s.desde ? Math.min(.96, Math.max(.05, (ya - s.desde) / (s.min * 60000))) : null;
   return (
     <main class={`seguir e-${s.estado}`}>
       {fiesta && <div class="fiesta" role="status"><Muerde on><b>{plata(s.total)}</b></Muerde><h1>¡Pago recibido!</h1></div>}
-      <div class="seg-a"><p class="seg-n">Pedido <b>W{s.numero}</b></p><h1 aria-live="polite">{DICE[s.estado][0]}</h1><p>{cuerpo}</p>{av !== null && <div class="tiempo" role="progressbar" aria-valuenow={Math.round(av * 100)}><i style={{ transform: `scaleX(${av})` }} /></div>}
+      <div class="seg-a"><p class="seg-n">Pedido <b>W{s.numero}</b></p><h1 aria-live="polite">{s.estado === 'nuevo' && !s.pagado ? 'Pedido recibido' : DICE[s.estado][0]}</h1><p>{cuerpo}</p>{av !== null && <div class="tiempo" role="progressbar" aria-valuenow={Math.round(av * 100)}><i style={{ transform: `scaleX(${av})` }} /></div>}
         <div class="seg-p">{plato && (s.estado === 'preparando' ? <Muerde on><Foto id={plato.foto} pronto /></Muerde> : <Foto id={plato.foto} pronto />)}</div></div>
       <div class="seg-b">
         {s.devol && <Devuelve s={s} poner={poner} />}
