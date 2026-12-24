@@ -48,7 +48,10 @@ export function entender(q: string, s: Saber): Orden | null {
   let m = k.match(
     /^(?:oye |parce |ya |uy )?(?:se (?:nos )?acab(?:o|aron|a)|no (?:hay|queda|tenemos) mas|no (?:hay|queda)) (?:el |la |los |las |mas )*(.+)$/,
   );
-  if (m && !/internet|luz|agua|gas|plata|efectivo|cambio|sencillo|ventas|pedidos/.test(m[1]))
+  if (
+    m &&
+    !/internet|luz|agua|gas|plata|efectivo|cambio|sencillo|ventas|pedidos|^(un |una |algun )?(ingrediente|plato|producto|algo|insumo)s?$/.test(m[1])
+  )
     return { n: 'proponer', a: { accion: 'se_acabo', que: m[1] }, seguro: true, t: () => 'Toca el botón y dejan de venderse por hoy.' };
   m = k.match(/^(?:ya (?:hay|llego|llegaron|tenemos|volvio)) (?:el |la |los |las |mas )*(.+)$/);
   if (m && !/pedido|cliente|domicili/.test(m[1]))

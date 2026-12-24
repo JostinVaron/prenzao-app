@@ -21,6 +21,6 @@ for t in ${@:-orden ayudante prepago siempre raros mudar carta cofre insumos rap
   case $t in ataque) servidor si ;; pagos) servidor no "--var WOMPI_PUB:pub_test_abc --var WOMPI_INT:test_integrity_x --var WOMPI_EVT:test_events_y" ;; *) servidor no ;; esac || { MAL=1; continue; }
   export TUMBAR='pkill -9 -f "[w]rangler.*8787"; pkill -9 workerd' URL_APP=http://localhost:4180/
   timeout 420 python3 "pruebas/$t.py" > "/tmp/prueba-$t.txt" 2>&1; r=$?; f=$(grep -c '^FALLA' "/tmp/prueba-$t.txt"); b=$(grep -c '^OK' "/tmp/prueba-$t.txt")
-  echo "$t: $b bien, $f fallas"; if [ "$r" != 0 ] || [ "$f" != 0 ] || [ "$b" = 0 ]; then MAL=1; grep '^FALLA' "/tmp/prueba-$t.txt" | head -8 | cut -c1-400; [ "$r" != 0 ] && tail -4 "/tmp/prueba-$t.txt" | cut -c1-300; fi
+  echo "$t: $b bien, $f fallas"; if [ "$r" != 0 ] || [ "$f" != 0 ] || [ "$b" = 0 ]; then MAL=1; grep -E '^FALLA|por enviar:|distintos:|     no:|^ {4,}\{' "/tmp/prueba-$t.txt" | head -24 | cut -c1-900; [ "$r" != 0 ] && tail -4 "/tmp/prueba-$t.txt" | cut -c1-300; fi
 done
 exit $MAL

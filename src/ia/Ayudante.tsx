@@ -265,14 +265,14 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
             ))}
           </div>
           <h2 className="sub">{a.titulo}</h2>
-          <dl className="dudas">
+          <div className="dudas">
             {a.l.map(([p, r]) => (
               <details key={p}>
                 <summary>{p}</summary>
                 <p>{r}</p>
               </details>
             ))}
-          </dl>
+          </div>
           {a.leccion && (
             <>
               <Boton tono="espresso" onClick={() => empezar(a.leccion!)}>

@@ -2299,6 +2299,12 @@ button.arriba:active {
 }
 /* La foto solo sale donde cabe entera con el logo encima de lo oscuro: el logo nunca tapa la comida.
    En mesa.webp la comida empieza al 38,7 % de arriba, o sea a 0,817 veces el ancho contando desde abajo. */
+@media (max-width: 380px) {
+  .cab h1 {
+    font-family: var(--cond);
+    font-size: 1.3125rem;
+  }
+}
 @container arte (min-height: 540px) and (max-aspect-ratio: 86 / 100) {
   .inicio .arte::before {
     content: '';

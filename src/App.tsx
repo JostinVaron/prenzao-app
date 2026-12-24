@@ -30,7 +30,7 @@ import { diaDe, hora } from './nucleo/formato';
 import { Arriba, Esperan } from './ui/arriba';
 import { ArteCaja, ArteCocina, ArteDomicilios, ArteNegocio } from './ui/arte';
 import { alConfirmar, enAndroid, montarGuardia, vigilarPagos } from './nucleo/cobros';
-import { Lista, useFaltan } from './pantallas/Lista';
+import { Lista, SiFalla, useFaltan } from './pantallas/Lista';
 import { Conectar } from './ui/conectar';
 import { VigiaInsumos } from './ui/vigiaInv';
 import { Vigia } from './ui/vigia';
@@ -319,6 +319,7 @@ function Puestos({
   const [terminar, setTerminar] = useState(false);
   const [donde, setDonde] = useState(false);
   const [revisa, setRevisa] = useState(false);
+  const [falla, setFalla] = useState(false);
   const falta = useFaltan();
   const hoyOs = useTabla('orders').filter(
     (o) => o.dayKey === diaDe(ahora, n.dayCutoffHour) && !o.deleted && o.status !== 'cancelado' && o.status !== 'nuevo',
@@ -431,6 +432,8 @@ function Puestos({
         )}
         <Enlace onClick={() => setAprender(true)}>Aprender a usarla</Enlace>
         <Enlace onClick={(e) => entrar('turnos', e)}>Pantalla del cliente</Enlace>
+        {!PRACTICA && mios.includes('negocio') && !falta && <Enlace onClick={() => setRevisa(true)}>Antes de abrir</Enlace>}
+        {!PRACTICA && <Enlace onClick={() => setFalla(true)}>Si algo falla</Enlace>}
         {PRACTICA && <span className="practica">Práctica</span>}
       </div>
       <TerminarTurno abierta={terminar} cerrar={() => setTerminar(false)} aCaja={() => aCaja(true)} />
@@ -457,6 +460,7 @@ function Puestos({
           entrar('negocio', e);
         }}
       />
+      <SiFalla abierta={falla} cerrar={() => setFalla(false)} />
       <Hoja abierta={donde} cerrar={() => setDonde(false)} titulo="¿En qué sede estás?" sub="Los pedidos y la caja de cada sede van aparte.">
         {n.sedes.map((s) => (
           <Renglon

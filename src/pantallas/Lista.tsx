@@ -1,3 +1,4 @@
+import { pedirPermiso } from '../acceso/Autorizar';
 // Antes de abrir: la app revisa sola lo que puede fallar un viernes por la noche y dice qué falta, en orden.
 import { FALLA } from '../ayuda/manual';
 import { daIgual } from '../nucleo/calma';
@@ -396,7 +397,7 @@ function LeerQR({ qr, poner }: { qr?: string; poner: (t?: string) => void }) {
   );
 }
 
-function SiFalla({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
+export function SiFalla({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
   const n = useNegocio();
   return (
     <Hoja abierta={abierta} cerrar={cerrar} titulo="Si algo falla" tono="naranja">
@@ -404,8 +405,8 @@ function SiFalla({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) 
         <Interruptor
           key={s.id}
           on={s.web !== false}
-          poner={(web) => {
-            if (!conMando()) return;
+          poner={async (web) => {
+            if (!conMando() || !(await pedirPermiso(web ? `Abrir la página de ${s.nombre}` : `Pausar la página de ${s.nombre}`))) return;
             void guardarSede(s.id, { web });
             avisar(web ? `${s.nombre} recibe pedidos` : `${s.nombre} en pausa. La página ya no recibe`);
           }}

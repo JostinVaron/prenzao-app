@@ -179,7 +179,12 @@ async function ventas(a: Args, s: Saber): Promise<Hecho> {
       };
   }
   const por = txt(a.por);
-  if (!por) return { d: cab, ver: barras };
+  if (!por)
+    return {
+      d: cab,
+      ver: barras,
+      h: `${d === h ? `${d === s.dia ? 'Hoy van' : `El ${conDia(d)} se vendieron`}` : `${nombreRango(d, h).replace(/^d/, 'D')} se vendieron`} ${dinero(total)} en ${plural(l.length, 'pedido', 'pedidos')}.${cab.includes('\n') ? ` ${cab.split('\n')[1]}` : ''}`,
+    };
   const m = new Map<string, { v: number; n: number }>(),
     pon = (k: string, v: number, n = 1) => {
       const x = m.get(k) ?? { v: 0, n: 0 };

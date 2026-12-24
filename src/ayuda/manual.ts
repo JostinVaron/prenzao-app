@@ -192,7 +192,7 @@ export const MANUAL: [string, string][] = [
   ],
   ['Horario de la sede', 'Negocio, Ajustes, Sedes: hora en que abre y cierra. Lo que pidan con la sede cerrada queda para cuando abra.'],
   [
-    'Cambiar precio, ingredientes, nombre, frase o foto de un plato',
+    'Cambiar un plato de la carta: precio, ingredientes, nombre o frase',
     'Negocio, La carta, la categoría y el plato. Al guardar, la caja, la cocina y la página cambian en ese momento. La app corrige tildes y propone frases. Solo se puede desde un equipo del dueño.',
   ],
   [
