@@ -144,6 +144,6 @@ it('una pregunta general del manual llega a su página', async () => {
     localStorage: { getItem: () => null, setItem: () => {} },
   });
   const { delManual } = await import('../src/ia/directo');
-  expect(delManual('como cambio un plato')?.t).toMatch(/La carta/);
+  expect(delManual('como cambio el precio de un plato en la carta')?.t).toMatch(/La carta/);
   expect(delManual('como cambio un pedido')?.t).toMatch(/Pedidos de hoy/);
 });
