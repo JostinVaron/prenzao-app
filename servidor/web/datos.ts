@@ -26,7 +26,7 @@ export const acabado = (m: Menu, x: PlatoWeb, sede: string) => x.ag?.[sede] === 
 export const valor = (m: Menu, l: Linea, sede: string) => { const de = (id: string) => m.platos.find((y) => y.id === id)?.precio[sede] ?? 0; return (de(l.id) + l.extras.reduce((a, e) => a + de(e), 0)) * l.qty; };
 
 async function pedirJson<T>(ruta: string, o?: RequestInit): Promise<T> {
-  const r = await fetch(ruta, { ...o, signal: AbortSignal.timeout(15000) });
+  const r = await fetch(ruta, { ...o, signal: AbortSignal.timeout(15000) }).catch(() => { throw new Error('No hay conexión. Intenta otra vez'); });
   const j = await r.json().catch(() => ({ error: 'No hay conexión. Intenta otra vez' }));
   if (!r.ok) throw Object.assign(new Error(j.error ?? 'Algo falló'), { status: r.status });
   return j as T;

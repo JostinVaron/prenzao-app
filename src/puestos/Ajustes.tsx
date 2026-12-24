@@ -116,7 +116,7 @@ export function Datos() {
   return (
     <div className="angosto">
       <Renglon t="Guardar un respaldo" sub="Una copia de todo, por si se pierden los equipos" onClick={() => void exportarRespaldo()} />
-      {!PRACTICA && <label className="reng" style={{ cursor: 'pointer' }}><span className="t"><span className="pr">Recuperar un respaldo</span><small>Suma lo que falte, sin borrar lo nuevo</small></span><input type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { await importarRespaldo(f); } catch (x) { avisar((x as Error).message, 'ojo'); } }} /></label>}
+      {!PRACTICA && <label className="reng" style={{ cursor: 'pointer' }}><span className="t"><span className="pr">Recuperar un respaldo</span><small>Suma lo que falte, sin borrar lo nuevo</small></span><input type="file" accept=".json,application/json" hidden onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) try { await importarRespaldo(f); } catch (x) { avisar(x instanceof SyntaxError ? 'Ese archivo no es un respaldo de Prenzao' : (x as Error).message, 'ojo'); } }} /></label>}
       <Renglon t="Ventas para Excel" onClick={() => void exportarVentas()} />
       <Renglon t="Gastos para Excel" onClick={() => void exportarGastos()} />
       <h2 className="sub">Aprender</h2>{(Object.keys(LECCIONES) as Leccion[]).map((k) => <Renglon key={k} t={LECCIONES[k].nombre} sub={hechas().includes(k) ? 'Ya la hiciste en este equipo' : LECCIONES[k].que} onClick={() => empezar(k)} />)}
