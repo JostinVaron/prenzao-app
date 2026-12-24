@@ -194,7 +194,7 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
       }
     >
       {l.map((v, i) => (
-        <div key={i} className="resp" ref={i === l.length - 1 ? fin : undefined}>
+        <div key={i} className={`resp ${i === l.length - 1 ? 'ult' : ''}`} ref={i === l.length - 1 ? fin : undefined}>
           <h2>{v.q}</h2>
           {!v.r ? (
             <div>
@@ -233,18 +233,18 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
               {v.r.ojo && <p className="ojo">{v.r.ojo}</p>}
             </div>
           )}
+          {i === l.length - 1 && !ocupado && (
+            <div className="otras">
+              {l.some((x) => x.r?.ia) && (
+                <small>Las cifras salen de la app; la explicación la escribe una IA y puede equivocarse. Con alergias o plata, confírmalo.</small>
+              )}
+              <button type="button" className="enlace" onClick={() => cambiar(() => [])}>
+                Empezar otra conversación
+              </button>
+            </div>
+          )}
         </div>
       ))}
-      {l.length > 0 && !ocupado && (
-        <div className="otras">
-          {l.some((x) => x.r?.ia) && (
-            <small>Las cifras salen de la app; la explicación la escribe una IA y puede equivocarse. Con alergias o plata, confírmalo.</small>
-          )}
-          <button type="button" className="enlace" onClick={() => cambiar(() => [])}>
-            Empezar otra conversación
-          </button>
-        </div>
-      )}
       {!l.length && (
         <>
           {hayAfan(enCocina, p.tarde.length) && mios.some((x) => x === 'cocina' || x === 'negocio' || x === 'caja') ? (

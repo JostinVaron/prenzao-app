@@ -4597,6 +4597,12 @@ body:has(.ensayo) .encima > * {
 .resp {
   padding-bottom: 1.75rem;
 }
+.resp:first-child {
+  scroll-margin-top: 1.25rem;
+}
+.resp.ult {
+  min-height: calc(100dvh - 13rem); /* la pregunta nueva sube al borde y la respuesta se ve entera */
+}
 .resp + .resp {
   border-top: 2px solid var(--linea);
   padding-top: 1.5rem;

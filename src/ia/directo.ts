@@ -149,6 +149,8 @@ export function entender(q: string, s: Saber): Orden | null {
                   : '';
     return {
       n: 'ventas',
+      // un total solo no hay que pensarlo; por hora, por plato o comparado, sí
+      seguro: !por && /^(cuanto|cuantos|como vamos|ventas|total)/.test(k) && !/mas que|menos que|contra|compar|por que|deber|falta|gan/.test(k),
       a: {
         periodo: periodoDe(k, por ? 'ultimos_30' : 'hoy'),
         por,
@@ -170,7 +172,7 @@ export async function sinPensar(q: string, s: Saber, v: Velo, soloSeguro: boolea
   if (!esDueno(s) && ['ventas', 'gastos', 'pronostico'].includes(o.n)) return { t: 'Las ventas solo las ven los dueños.', ver: [] }; // no hay nada que pensar
   if (soloSeguro && !o.seguro) return null;
   const h = await usar(o.n, o.a, s, v);
-  if (o.seguro && !h.ver && o.n !== 'equipo') {
+  if (o.seguro && !h.ver && !['equipo', 'ventas'].includes(o.n)) {
     if (soloSeguro) return null; // no salió como se esperaba: que lo piense la IA
   }
   const t = o.t && (h.ver || !['proponer', 'preparar_pedido'].includes(o.n)) ? o.t(h) : h.d.replace(/^1 pedido\.\n/, '');
