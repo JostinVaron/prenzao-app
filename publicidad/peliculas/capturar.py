@@ -6,16 +6,16 @@ SRV='http://localhost:8787'; APP='http://localhost:4180/'; T='t/'
 CAP={}; SOLO=sys.argv[1:]
 class Cap:
     def __init__(s,id,nombre,tono): s.id,s.nombre,s.tono,s.l=id,nombre,tono,[]; CAP[id]={'nombre':nombre,'tono':tono,'pasos':s.l}
-    async def ve(s,p,t,d='',loc=None,toca=True,espera=700,forma=None,hacer=None,mantiene=False):
+    async def ve(s,p,t,d='',loc=None,toca=True,espera=700,caja=None):
         """Foto de ahora, dónde se toca, y después el toque de verdad."""
         await p.evaluate('document.activeElement&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&document.activeElement.blur()'); await p.wait_for_timeout(450); box=None
         if loc is not None:
             l=p.locator(loc) if isinstance(loc,str) else loc; l=l.first
-            await l.wait_for(timeout=7000); await l.evaluate("e=>{const r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-10)e.scrollIntoView({block:'center'})}"); await p.wait_for_timeout(300); b=await l.bounding_box(); box=[b['x'],b['y'],b['width'],b['height']]
+            await l.wait_for(timeout=7000); await l.evaluate("e=>{const r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-10)e.scrollIntoView({block:'center'})}"); await p.wait_for_timeout(300); b=await l.bounding_box(); box=[b['x'],b['y'],b['width'],b['height']]; pt=[b['x']+b['width']/2,b['y']+b['height']/2]
+            if caja is not None: q=await caja.last.bounding_box(); box=[q['x'],q['y'],q['width'],q['height']]
         f=f'{s.id}_{len(s.l):02}.jpg'; await p.screenshot(path=T+f,type='jpeg',quality=92); v=p.viewport_size
-        s.l.append({'img':f,'t':t,'d':d,'box':box,'toca':bool(loc is not None and toca),'w':v['width'],'h':v['height']})
-        if hacer: await hacer()
-        elif loc is not None and toca: await l.tap()
+        s.l.append({'img':f,'t':t,'d':d,'box':box,'toca':bool(loc is not None and toca),'w':v['width'],'h':v['height'],**({'pt':pt} if loc is not None and caja is not None else {})})
+        if loc is not None and toca: await l.tap()
         await p.wait_for_timeout(espera)
 def B(p,t): return p.locator('.btn:not([disabled])',has_text=t).last
 def R(p,t): return p.locator('.reng, .tb, .piso, .gente button.crece',has_text=t).first
@@ -120,10 +120,10 @@ async def main():
         @cap
         async def entregar():
             await en(a,'Caja'); k=Cap('05_entregar','Entregar y pedidos de WhatsApp','naranja')
-            await k.ve(a,'Lo que está listo','Sale arriba, en «por entregar».',a.locator('.pend',has_text='entregar')); await k.ve(a,'Entrégalo','Toca cuando el cliente ya lo tenga en la mano.','.reng .btn')
+            await k.ve(a,'Lo que está listo','Sale arriba, en «por entregar».',a.locator('.pend',has_text='entregar')); await k.ve(a,'Entrégalo','Toca cuando el cliente ya lo tenga en la mano.',a.locator('.reng .btn').first,caja=a.locator('.reng',has=a.locator('.btn')))
             await en(a,'Caja')
             await k.ve(a,'¿Llegó por WhatsApp?','Copia el mensaje del cliente y abre el Menú.','[data-g=menu]'); await k.ve(a,'«Llegó por WhatsApp»','',R(a,'WhatsApp'))
-            await a.locator('textarea').fill('Hola, me regalas 2 prenzaos mexicanos sin cebolla y un combo, pago con 100 mil. Cra 26 # 48c-07 sur, soy Camila 3001234567'); await k.ve(a,'Pega y toca Leer','',B(a,'Leer pedido')); await k.ve(a,'Se arma solo','Platos, cambios, dirección y con cuánto paga. Compáralo antes de cobrar.','.tm-cuenta',toca=False)
+            await a.locator('textarea').fill('Hola, me regalas 2 prenzaos mexicanos sin cebolla y un combo, pago con 100 mil. Cra 26 # 48c-07 sur, soy Camila 3001234567'); await k.ve(a,'Pega el mensaje','Tal como lo escribió. No hay que arreglarlo.','textarea',toca=False); await k.ve(a,'Toca Leer','',B(a,'Leer pedido')); await k.ve(a,'Se arma solo','Platos, cambios, dirección y con cuánto paga. Compáralo antes de cobrar.','.tm-cuenta',toca=False)
             await a.locator('.enlace',has_text='Borrar todo').first.tap(); await a.wait_for_timeout(400); await a.locator('[data-g=menu]').tap(); await a.wait_for_timeout(500)
             await k.ve(a,'Cambiar o cancelar un pedido','Búscalo en «Pedidos de hoy».',R(a,'Pedidos de hoy')); await k.ve(a,'Por número, plato o cliente','','button.reng'); await k.ve(a,'Desde aquí se cambia o se cancela','Devolver plata pide el PIN de un encargado y queda escrito.',toca=False)
         @cap
@@ -189,7 +189,7 @@ async def main():
             await k.ve(a,'La carta','',R(a,'La carta')); await k.ve(a,'Escoge la categoría','',R(a,'Prenzaos')); await k.ve(a,'Y el plato','',a.locator('.reng, .pl, button',has_text='Mexicano').first)
             await k.ve(a,'Cambia lo que quieras','Precio, ingredientes, frase y alérgenos. Al guardar, la página cambia en ese momento.',toca=False)
             await a.evaluate("pz.ir({p:'negocio',v:'ventas'})"); await k.ve(a,'Ventas','A qué hora se vende, qué se vende y cómo pagaron.',a.locator('.ficha',has_text='7 días'))
-            await a.evaluate("pz.ir({p:'negocio',v:'equipo'})"); await k.ve(a,'El equipo','Dueño, encargado o equipo: cada quien ve solo lo suyo.',B(a,'Agregar persona'),toca=False)
+            await a.evaluate("pz.ir({p:'negocio',v:'equipo'})"); await k.ve(a,'El equipo','Dueño, encargado o equipo: cada quien ve solo lo suyo.',toca=False)
             await a.evaluate("pz.ir({p:'negocio',v:'pagina'})"); await k.ve(a,'Pausar la página','Apaga la sede y deja de recibir pedidos. Los pagos siguen su camino.',a.locator('.inter, [role=switch], label',has_text='Tunal').first,toca=False)
             await a.evaluate("pz.ir({p:'negocio',v:'registro'})"); await k.ve(a,'Quién hizo qué','Cancelaciones, descuentos, precios. No se puede borrar.',toca=False)
             await a.evaluate("pz.ir({p:'negocio',v:'equipos'})"); await k.ve(a,'Conectar o sacar un celular','Si se pierde uno, toca «Sacar»: se borra solo.',toca=False)
@@ -210,11 +210,11 @@ async def main():
             await a_casa(a); k=Cap('11_ayudante','Pregúntale a la app','ajo')
             await k.ve(a,'Está en todas las pantallas','','.pregunta')
             async def di(q,t,d):
-                await a.locator('.pide input').fill(q); await k.ve(a,t,d,B(a,'Enviar'),espera=1200)
+                await a.locator('.pide input').fill(q); await k.ve(a,t,d,B(a,'Enviar'),espera=1200,caja=a.locator('.pide'))
             await k.ve(a,'Te dice qué falta ahora','Y si se juntan pedidos, por dónde empezar.',toca=False)
             await di('estamos llenos','Con la cocina llena','Escríbelo como lo dirías.'); await k.ve(a,'El orden exacto','Qué plato primero y a cuántos pedidos les sirve.',toca=False)
             await di('2 mexicanos y 1 combo, me pagan con 100 mil','Hace cuentas',''); await k.ve(a,'Con los precios de hoy','Y las vueltas, billete por billete.',toca=False)
-            await di('se acabó la tocineta','También hace cosas',''); await k.ve(a,'Pero tú confirmas','Nada cambia hasta que toques el botón.','.fi-a .btn',toca=False)
+            await di('se acabó la tocineta','También hace cosas',''); await k.ve(a,'Pero tú confirmas','Nada cambia hasta que toques el botón.',a.locator('.fi-a .btn').last,toca=False,caja=a.locator('.fi-a'))
             await di('¿cuánto llevamos hoy?','Pregunta por tus ventas','Solo se las cuenta a los dueños.'); await k.ve(a,'Con tus datos de verdad','Funciona aunque se vaya el internet.',toca=False)
             await di('se quemó la mano una compañera','En una emergencia',''); await k.ve(a,'Qué hacer, ya','Y siempre, el 123.',toca=False)
         @cap
@@ -231,7 +231,7 @@ async def main():
             await a_casa(a); k=Cap('13_falla','Si algo falla','espresso')
             await k.ve(a,'Está al pie del inicio','En todos los equipos, para todos.',a.locator('.enlace',has_text='Si algo falla'))
             await k.ve(a,'Busca lo que pasa','Con su solución al lado. Funciona sin internet.',toca=False)
-            for t,x,d in (('Se fue el internet','Se fue el internet','Sigan vendiendo. Todo se guarda y se pone al día solo.'),('pagó y no aparece','Pagó y no aparece','Mira el banco. Nunca entregues por un pantallazo.'),('perd|rob','Se perdió un equipo','Sácalo desde otro: se borra solo.')):
+            for t,x,d in (('Se fue el internet','Se fue el internet','Sigan vendiendo. Todo se guarda y se pone al día solo.'),('pagó y no aparece','Pagó y no aparece','Mira el banco. Nunca entregues por un pantallazo.'),('Se perdió o se dañó','Se perdió un equipo','Sácalo desde otro: se borra solo.')):
                 l=a.locator('.dudas > div, .dudas > details',has_text=re.compile(t,re.I))
                 if not await l.count(): print('sin',t); continue
                 await k.ve(a,x,d,l.first,toca=False)

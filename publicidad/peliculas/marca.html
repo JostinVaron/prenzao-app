@@ -43,7 +43,7 @@ const E2=t=>{fondo('#2f251b');const f='03_Prenzao_PlanchaLisa_Prensado21cm_V2_16
   if(t>hit-.02){const w=1000,g=1+golpe(t,hit,26,8)*.10;con(()=>{x.translate(84,420);x.scale(1,1);prensa('SE PRENZA'.split(''),g,t-hit)})}
   txt('Imagen de referencia',84,1800,34,{c:C,t,a:.3,f:'PSans',alpha:.75})};
 /** «Se prenza.» aplastándose de verdad. */
-function prensa(_,g,t){const k=1-Math.exp(-t*9),sy=mx(1.5,.62,cl(k*1.0))+golpe(t,0,24,7)*.12;x.scale(1/Math.sqrt(sy)*.98,sy);x.font='156px Prenzao';x.fillStyle=D;x.textAlign='left';x.fillText('Se prenza.',0,0)}
+function prensa(_,g,t){const k=1-Math.exp(-t*9),sy=mx(1.5,.62,cl(k*1.0))+golpe(t,0,24,7)*.12;x.font='156px Prenzao';x.scale(Math.min(1/Math.sqrt(sy)*.98,920/x.measureText('Se prenza.').width),sy);x.fillStyle=D;x.textAlign='left';x.fillText('Se prenza.',0,0)}
 const E3=t=>{fondo('#2a2018');const f=t<1.6?'01_Prenzao_PolloTeriyaki_CheesePull_V1_3x2_2496x1664.jpg':'02_Prenzao_PolloTeriyaki_CheesePull_V3_3x2_2496x1664.jpg',z=mx(1.18,1.0,sal(q(t,0,1.2)))+t*.018,w=1920*z,h=1280*z;
   const pon=(f,a)=>{x.globalAlpha=a;im(f,560-w*.56,1180-h*.5,w,h);x.globalAlpha=1};pon('01_Prenzao_PolloTeriyaki_CheesePull_V1_3x2_2496x1664.jpg',1);pon('02_Prenzao_PolloTeriyaki_CheesePull_V3_3x2_2496x1664.jpg',io(q(t,2.2,3.6)));
   let g=x.createLinearGradient(0,0,0,760);g.addColorStop(0,'#2a2018');g.addColorStop(.62,'#2a2018');g.addColorStop(1,'rgba(42,32,24,0)');x.fillStyle=g;x.fillRect(0,0,W,760);g=x.createLinearGradient(0,1920,0,1500);g.addColorStop(0,'#2a2018');g.addColorStop(1,'rgba(42,32,24,0)');x.fillStyle=g;x.fillRect(0,1500,W,420);
