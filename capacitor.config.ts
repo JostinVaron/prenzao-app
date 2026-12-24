@@ -14,6 +14,7 @@ const config: CapacitorConfig = {
       backgroundColor: '#E65404',
       showSpinner: false,
     },
+    SystemBars: { insetsHandling: 'css' }, // la app pinta debajo de las barras y deja el espacio con sus propias medidas
     LocalNotifications: {
       smallIcon: 'ic_stat_prenzao',
       iconColor: '#E65404',

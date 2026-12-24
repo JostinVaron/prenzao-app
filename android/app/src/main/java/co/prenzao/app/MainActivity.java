@@ -2,6 +2,7 @@ package co.prenzao.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 
@@ -15,6 +16,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AvisosPlugin.class);
         registerPlugin(BovedaPlugin.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         handleShare(getIntent(), false);
     }
 

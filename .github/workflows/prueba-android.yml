@@ -3,7 +3,7 @@ name: Prueba en Android
 on:
   push:
     branches: ['v1-*', pruebas]
-    paths: ['android/**', 'src/nucleo/cobros.ts', 'src/nucleo/plata.ts', 'pruebas/android.mjs', '.github/workflows/prueba-android.yml']
+    paths: ['android/**', 'src/nucleo/cobros.ts', 'src/nucleo/plata.ts', 'src/nucleo/cofre.ts', 'package-lock.json', 'capacitor.config.ts', 'pruebas/android.mjs', '.github/workflows/prueba-android.yml']
   workflow_dispatch:
 jobs:
   prueba:
@@ -12,14 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - name: Hacer espacio en el disco (sin esto el simulador no prende)
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/powershell; df -h /
       - run: npm ci && VITE_PRUEBA=1 npx vite build && VITE_PRUEBA=1 npx cap sync android
       - name: Solo aquí se permite http, para hablar con el servidor de mentiras de la prueba
-        run: mkdir -p android/app/src/release && cp android/app/src/debug/AndroidManifest.xml android/app/src/release/
+        run: mkdir -p android/app/src/release && cp -r android/app/src/debug/. android/app/src/release/
       - run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon # la misma versión ofuscada que se instala
         working-directory: android
       - run: |

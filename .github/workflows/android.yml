@@ -31,7 +31,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - uses: actions/setup-java@v4
@@ -55,7 +55,7 @@ jobs:
         if: github.ref_name == 'pruebas'
         run: |
           sed -i 's#>Prenzao</string>#>Prenzao Pruebas</string>#' android/app/src/main/res/values/strings.xml
-          sed -i 's/#E65404/#30261D/' android/app/src/main/res/values/ic_launcher_background.xml
+          sed -i 's/#E65404/#241B13/' android/app/src/main/res/values/ic_launcher_background.xml
 
       - name: Sincronizar Capacitor
         run: npx cap sync android
