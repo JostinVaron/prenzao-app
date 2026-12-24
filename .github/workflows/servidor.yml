@@ -16,7 +16,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # nada llega a prenzao.com sin pasar todas las pruebas de punta a punta; en pruebas basta la norma
+  pruebas:
+    if: github.ref_name == 'v1-prenzao'
+    uses: ./.github/workflows/todo.yml
   publicar:
+    needs: pruebas
+    if: ${{ !cancelled() && (needs.pruebas.result == 'success' || needs.pruebas.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -31,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - name: Revisar los dos secretos
         run: |
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Falta el secreto CLOUDFLARE_API_TOKEN"; exit 1; }
@@ -43,6 +49,8 @@ jobs:
         working-directory: servidor
       - name: App del equipo en prenzao.com/app (iPhone y computador)
         run: npm ci && npm run typecheck && npx vitest run && npx vite build --outDir servidor/public/app --emptyOutDir
+      - name: Norma Prenzao
+        run: npx vite build >/dev/null && node pruebas/norma.mjs && npm audit --omit=dev --audit-level=high
       # El repositorio es privado: el instalador se baja de prenzao.com, no de GitHub
       - name: Instalador de Android
         env:

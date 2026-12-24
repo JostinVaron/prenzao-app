@@ -1,0 +1,21 @@
+name: Todas las pruebas
+# Usa la app y la página como lo haría una persona. Obligatorio antes de publicar en prenzao.com; en pruebas se corre a mano.
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  todo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        grupo: ['orden prepago siempre raros mudar', 'carta cofre insumos rapido pagos ataque', 'accesible tamanos']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && (cd servidor && npm ci) && pip install -q playwright && python3 -m playwright install --with-deps chromium
+      - run: bash pruebas/todo.sh ${{ matrix.grupo }}

@@ -44,7 +44,8 @@ async def main():
             await p.locator('.pide input').fill(q1); await p.keyboard.press('Enter'); await p.wait_for_function("!document.querySelector('.pensando')",timeout=8000); t=await p.locator('.resp').last.inner_text(); si=bool(re.search(r,t.split('\n',1)[1])) and 'IA con los datos' not in t; bien+=si
             if not si: print('     no:',q1,'→',t.split('\n',1)[1][:160].replace('\n',' / '))
         ok(bien==len(P),f'el ayudante contesta {bien} de {len(P)} preguntas con el dato correcto, sin internet ni IA')
-        await p.locator('.pide input').fill('dame una idea para vender mas los lunes'); await p.keyboard.press('Enter'); await p.wait_for_timeout(1500); ok('IA con los datos' in await p.locator('.resp').last.inner_text(),'lo que no es un dato se lo pasa a la IA, y lo dice')
+        await p.evaluate("(async()=>{const l=pz.mem.orders.todos().slice(-3);for(const o of l)await pz.guardar('orders',{...o,customer:{name:'Mariana Secreta',phone:'3109998877',address:'Calle Oculta 5'}})})()"); mando=[]; p.on('request',lambda r:'?ia' in r.url and mando.append(r.post_data or ''))
+        await p.locator('.pide input').fill('dame una idea para vender mas los lunes'); await p.keyboard.press('Enter'); await p.wait_for_timeout(1500); ok('IA con los datos' in await p.locator('.resp').last.inner_text(),'lo que no es un dato se lo pasa a la IA, y lo dice'); ok(len(mando)==1 and not re.search('Mariana|3109998877|Oculta',mando[0]),f'a la IA no le llega ni un nombre, celular ni dirección ({len(mando[0]) if mando else 0} letras revisadas)')
         # el equipo sin mando de ventas no ve la plata
         await p.evaluate("(async()=>{const id=pz.uid();await pz.guardar('people',{id,name:'Cocinero',rol:'equipo',puestos:['cocina'],tono:0,active:true,createdAt:1});await pz.ajustar({personId:id})})()"); await p.wait_for_timeout(600); await p.evaluate("pz.ir({p:'cocina'})"); await p.wait_for_timeout(500)
         if await p.locator('.cab-q').count():

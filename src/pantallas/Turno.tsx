@@ -9,6 +9,8 @@ import { useAhora, useHoy, usePedidos } from '../nucleo/hooks';
 import { abiertaDe, empezarJornada, enHoras, minutosDe, terminarJornada, useMiJornada } from '../nucleo/jornada';
 import { abrirCaja, turnoAbierto } from '../nucleo/pedidos';
 import { toque } from '../nucleo/plataforma';
+import { decir } from '../nucleo/inventario';
+import { useInventario } from '../nucleo/usoInv';
 import type { Jornada } from '../nucleo/tipos';
 import { SeAcabo } from '../puestos/Cocina';
 import { avisar, Boton, Campo, CampoPlata, Enlace, Fila, Hoja, Renglon } from '../ui/kit';
@@ -21,6 +23,11 @@ const Marco = ({ paso, de, children }: { paso?: number; de?: number; children: R
   <div className="inicio turno"><div className="arte"><Logo alto={210} /></div><div className="cont">{de! > 1 && <p className="paso" aria-label={`Paso ${paso} de ${de}`}>{Array.from({ length: de! }, (_, i) => <i key={i} className={i < paso! ? 'on' : ''} />)}</p>}{children}</div></div>
 );
 
+/** Lo que la app ya sabe que no alcanza, para no tener que ir a mirar la nevera. */
+function SegunInventario({ sede }: { sede: string }) {
+  const l = useInventario(sede).l.filter((e) => e.p.nivel === 'nada' || e.p.nivel === 'hoy');
+  return l.length ? <div className="ojo"><span>Según el inventario: {l.slice(0, 4).map((e) => `${e.i.nombre}, ${decir(e.i, e.p).toLowerCase()}`).join('. ')}.</span></div> : null;
+}
 export function EmpezarTurno({ listo, mirar }: { listo: () => void; mirar: () => void }) {
   const yo = useYo();
   const sede = useSede();
@@ -49,7 +56,7 @@ export function EmpezarTurno({ listo, mirar }: { listo: () => void; mirar: () =>
   );
   if (pasos[i] === 'falta') return (
     <Marco {...m}>
-      <h1>¿Hoy falta algún ingrediente?</h1><p>Lo que marques deja de venderse en la caja y en prenzao.com.</p>
+      <h1>¿Hoy falta algún ingrediente?</h1><p>Lo que marques deja de venderse en la caja y en prenzao.com.</p><SegunInventario sede={sede.id} />
       <Boton g ancho tono="naranja" onClick={() => { marcarRevisado(clave); toque.success(); seguir(); }}>Hay de todo</Boton>
       <Boton g ancho tono="suave" onClick={() => setFalta(true)}>Falta algo</Boton>
     </Marco>

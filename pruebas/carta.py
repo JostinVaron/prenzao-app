@@ -13,7 +13,7 @@ async def main():
         cw=await b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block'); w=await cw.new_page(); w.on('pageerror',lambda e:ok(False,f'error web {e}')); await w.goto(SRV+'/carta'); await w.wait_for_timeout(4000)
         t=lambda x,**a: p.get_by_role('button',name=x,**a)
         await t('Negocio').first.click(); await p.locator('.tb-c').click(); await p.wait_for_timeout(300); await p.locator('.piso').first.click(); await p.wait_for_timeout(300); await p.locator('.reng .crece').nth(1).click(); await p.wait_for_selector('.plato')
-        nom=await p.locator('.vista h3').inner_text(); n0=await p.locator('.ings .ing').count()
+        nom=await p.locator('.vista h2').inner_text(); n0=await p.locator('.ings .ing').count()
         await p.get_by_label('Agregar ingrediente').fill('pimenton asado y cebolla carameliada'); await p.get_by_label('Agregar ingrediente').press('Enter'); await p.wait_for_timeout(200)
         ing=await p.locator('.ings .ing').all_inner_texts(); ok(len(ing)==n0+2 and 'Pimentón asado' in ing and 'Cebolla caramelizada' in ing,f'corrige y separa lo que se escribe: {ing[-2:]}')
         await t('Sí, lleva esto').click(); await t('Confirmar',exact=True).click(); await p.locator('.largas button').first.click(); fr=await p.get_by_label('Frase del plato').input_value(); ok(20<len(fr)<=95,f'propone una frase: {fr}')
@@ -30,6 +30,7 @@ async def main():
         ok(await q.evaluate('pz.estado().nivel')==1,'el equipo de cocina entra sin mando')
         await q.evaluate("(async()=>{const x=pz.mem.products.m.get('prenzado-mixto');await pz.guardar('products',{...x,price:100,porSede:{}})})()"); await q.wait_for_timeout(2500)
         await c.close(); await q.wait_for_timeout(1200); m=http('/api/menu')[1]; pr=[y for y in m['platos'] if y['id']=='prenzado-mixto'][0]; ok(min(pr['precio'].values())>1000,f"un equipo sin mando no cambia el precio público: {pr['precio']}")
+        ok(await q.evaluate("pz.motor.mando('cualquiera',true)")==False and (await q.evaluate('pz.motor.sacar("cualquiera")'))==False,'ni mete, ni saca, ni sube a otros equipos')
         # quejas con respuesta
         r=http('/api/pqr',{'nombre':'Laura','contacto':'300 123 4567','tipo':'Queja','texto':'Llegó frío el pedido de anoche','sede':'tunal'})[1]; ok(bool(r.get('radicado')),f"queja con número {r.get('radicado')}")
         ok(http('/api/pqr',{'consulta':r['radicado'],'contacto':'3009999999'})[0]==404,'con otro celular no se puede ver'); v=http('/api/pqr',{'consulta':r['radicado'],'contacto':'3001234567'})[1]; ok(v.get('radicado')==r['radicado'] and not v.get('respuesta'),'con el suyo ve que está en revisión')

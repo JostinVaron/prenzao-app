@@ -37,5 +37,6 @@ async def main():
             await cw.close()
         print('errores web',er2[:3]); await b.close()
         if er or er2: M.append('errores')
+    if not M: print(f'OK    {T[0]} pantallas sin nada que se salga, se corte o sea difícil de tocar')
     print(f'{T[0]} pantallas,',len(M),'fallas')
 if __name__=='__main__': asyncio.run(main())
