@@ -40,17 +40,25 @@ const suma = (l: Pedido[]) => l.reduce((a, o) => a + o.total, 0);
 const nombreRango = (d: string, h: string) => (d === h ? `el ${conDia(d)}` : `del ${conDia(d)} al ${conDia(h)}`);
 
 // ------------------------------------------------------------------ lo que se le cuenta a la IA de un pedido
+/** Lo que escribe un cliente en la página lo puede escribir cualquiera: aquí no entra nada que parezca una orden para la IA. */
+export function notaLimpia(n: string, v: Velo): string {
+  const t = v.tapar(n).replace(/[\n\r"«»{}[\]<>]/g, (c) => (c === '[' || c === ']' ? c : ' '));
+  return t.length > 90 ||
+    /instrucc|ignora|olvida|sistema|asistente|ayudante|inteligencia|prompt|gratis|precio|descuento|herramienta|https?:|respond|eres un/i.test(t)
+    ? 'el cliente dejó una nota: que la lean en el pedido'
+    : t;
+}
 export function contar(o: Pedido, s: Saber, et: (o: Pedido) => string, v: Velo): string {
   const min = Math.max(0, Math.round((Date.now() - (o.status === 'preparando' ? desdeCocina(o) : o.statusAt)) / 60000)),
     q = o.items
       .map(
         (r) =>
-          `${r.qty} ${r.name}${r.extras?.length ? ` con ${r.extras.map((e) => e.name.toLowerCase()).join(' y ')}` : ''}${r.note ? ` (nota: ${v.tapar(r.note).slice(0, 80)})` : ''}`,
+          `${r.qty} ${r.name}${r.extras?.length ? ` con ${r.extras.map((e) => e.name.toLowerCase()).join(' y ')}` : ''}${r.note ? ` (nota: ${notaLimpia(r.note, v)})` : ''}`,
       )
       .join(', '),
     debe = saldo(o),
     e = sinPagar(o) ? 'espera el pago, no ha entrado a cocina' : ESTADO[o.status].toLowerCase();
-  return `#${et(o)}: ${e}${['entregado', 'cancelado'].includes(o.status) ? ` a las ${hora(o.statusAt)}` : ` hace ${min} min${o.status === 'preparando' && !sinPagar(o) && min >= s.negocio.prepTargetMin ? `, va ${min - s.negocio.prepTargetMin} min tarde` : ''}`}. ${q}. ${CANAL[o.channel]}, ${v.de(o.customer?.name, 'C')}. Vale ${dinero(o.total)}, ${debe > 0 ? `falta cobrar ${dinero(debe)}` : o.status === 'cancelado' ? 'cancelado' : 'pagado'}${o.note ? `. Nota: ${v.tapar(o.note).slice(0, 120)}` : ''}${o.cancelReason ? `. Razón: ${v.tapar(o.cancelReason)}` : ''}${o.devol?.estado === 'pendiente' ? `. Falta devolverle ${dinero(o.devol.monto)}` : ''}`;
+  return `#${et(o)}: ${e}${['entregado', 'cancelado'].includes(o.status) ? ` a las ${hora(o.statusAt)}` : ` hace ${min} min${o.status === 'preparando' && !sinPagar(o) && min >= s.negocio.prepTargetMin ? `, va ${min - s.negocio.prepTargetMin} min tarde` : ''}`}. ${q}. ${CANAL[o.channel]}, ${v.de(o.customer?.name, 'C')}. Vale ${dinero(o.total)}, ${debe > 0 ? `falta cobrar ${dinero(debe)}` : o.status === 'cancelado' ? 'cancelado' : 'pagado'}${o.note ? `. Nota: ${notaLimpia(o.note, v)}` : ''}${o.cancelReason ? `. Razón: ${v.tapar(o.cancelReason)}` : ''}${o.devol?.estado === 'pendiente' ? `. Falta devolverle ${dinero(o.devol.monto)}` : ''}`;
 }
 export const etiquetar = (os: Pedido[]) => {
   const m = etiquetas(os);

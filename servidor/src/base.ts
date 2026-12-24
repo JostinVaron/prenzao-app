@@ -26,8 +26,20 @@ export const mal = (m: string, status = 400) => json({ error: m }, status);
 export class Roto extends Error {}
 export async function cuerpo<T = Record<string, unknown>>(req: Request, max = 20_000): Promise<T> {
   if (Number(req.headers.get('content-length') ?? 0) > max) throw new Roto('Demasiado grande');
-  const t = await req.text();
-  if (t.length > max) throw new Roto('Demasiado grande');
+  // se lee por partes: quien miente sobre el tamaño no alcanza a llenar la memoria
+  let t = '';
+  if (req.body) {
+    const l = req.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) {
+      const { done, value } = await l.read();
+      if (done) break;
+      t += value;
+      if (t.length > max) {
+        await l.cancel();
+        throw new Roto('Demasiado grande');
+      }
+    }
+  }
   let v: unknown;
   try {
     v = JSON.parse(t || '{}');

@@ -262,12 +262,16 @@ function pasar(f: ReadableStreamDefaultReader<string>, primero: string, mod: str
     }
   };
   return new ReadableStream({
+    // `pull` no se vuelve a llamar si no se entregó nada: por eso sigue leyendo hasta tener algo que mostrar
     async pull(c) {
+      const antes = dicho;
       try {
-        const x = await Promise.race([f.read(), tarde(15_000)]);
-        if (!x.done) {
+        for (;;) {
+          const x = await Promise.race([f.read(), tarde(15_000)]);
+          if (x.done) break;
           resto += x.value;
-          return comer(c);
+          comer(c);
+          if (dicho > antes) return;
         }
       } catch {
         /* se cortó: se entrega lo que haya */
@@ -283,10 +287,26 @@ function pasar(f: ReadableStreamDefaultReader<string>, primero: string, mod: str
     cancel: () => void f.cancel().catch(yaCerro),
   });
 }
-/** Para las pruebas de punta a punta, sin gastar IA: «usa:ventas {...}» pide una herramienta y luego repite lo que le contestaron. */
-function deMentira(m: Turno[]): Pensado {
-  const u = m[m.length - 1];
-  if (u.role === 'tool') return { t: `Listo. ${u.content}`.slice(0, 1500), usa: [] };
-  const x = u.content.match(/usa:(\w+)\s*(\{.*\})?/);
-  return x ? { t: '', usa: [{ id: 'u1', n: x[1], a: JSON.parse(x[2] ?? '{}') }] } : { t: `Respuesta de prueba: ${u.content}`, usa: [] };
+/** Para las pruebas de punta a punta, sin gastar IA: «usa:ventas {...}» pide una herramienta y luego repite lo que le contestaron.
+ *  Sale en pedacitos, igual que la de verdad, para probar también eso. */
+function deMentira(m: Turno[]): ReadableStream<Uint8Array> {
+  const u = m[m.length - 1],
+    x = u.role === 'user' ? u.content.match(/usa:(\w+)\s*(\{.*\})?/) : null,
+    d = (o: object) => `data: ${JSON.stringify({ choices: [{ delta: o }] })}\n\n`,
+    a = x?.[2] ?? '{}',
+    t = u.role === 'tool' ? `Listo. ${u.content}`.slice(0, 1500) : `Respuesta de prueba: ${u.content}`,
+    l = x
+      ? [
+          d({ tool_calls: [{ index: 0, id: 'u1', function: { name: x[1], arguments: '' } }] }),
+          d({ tool_calls: [{ index: 0, function: { arguments: a.slice(0, 5) } }] }),
+          d({ tool_calls: [{ index: 0, function: { arguments: a.slice(5) } }] }),
+        ]
+      : (t.match(/[\s\S]{1,17}/g) ?? []).map((y) => d({ content: y }));
+  const s = new ReadableStream<string>({
+    start(c) {
+      for (const y of [...l, 'data: [DONE]\n\n']) for (const z of [y.slice(0, 9), y.slice(9)]) c.enqueue(z); // cortado a la mitad, como llega por la red
+      c.close();
+    },
+  });
+  return pasar(s.getReader(), '', '');
 }
