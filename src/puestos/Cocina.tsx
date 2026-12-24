@@ -8,7 +8,9 @@ import { useAhora, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
 import { anotarEnPedido, avanzar, CANAL, devolver, marcarVisto } from '../nucleo/pedidos';
 import { pantallaEncendida, toque } from '../nucleo/plataforma';
 import { sonar, useTimbreBloqueado } from '../nucleo/sonido';
+import { hayAfan } from '../nucleo/plancha';
 import { corto } from '../nucleo/redaccion';
+import { BotonAyuda } from '../ayuda/BotonAyuda';
 import type { Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { avisar, Boton, Campo, Fichas, Hoja, Pantalla, Renglon, useRuta, Vacio } from '../ui/kit';
 import { Pan } from '../ui/hecho';
@@ -358,6 +360,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
                 ))}
                 {mudo && <div className="ojo">Toca la pantalla para prender el timbre.</div>}
               </div>
+              {hayAfan(cocina.length, tarde) && <BotonAyuda tema="cocina" texto="Se juntaron. ¿Por dónde empiezo?" />}
               <div className="sig-pie">
                 <button type="button" data-g="acabo" onClick={() => ir({ v: 'acabo' })}>
                   Se acabó

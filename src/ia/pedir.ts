@@ -4,8 +4,24 @@ import { PRACTICA } from '../nucleo/datos';
 import { motor } from '../nucleo/sync/estado';
 import { llano } from '../nucleo/texto';
 
-const pedir = async (b: object) => (PRACTICA ? null : ((await (await motor()).sala<{ r: string }>('ia', b, 25_000))?.r ?? null));
-export const preguntar = (t: string, datos: string, ayuda: string) => pedir({ que: 'ayuda', t, datos, ayuda });
+export interface Turno {
+  role: 'user' | 'assistant' | 'tool';
+  content: string;
+  tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
+  tool_call_id?: string;
+}
+export interface Pensado {
+  t: string;
+  usa: { id: string; n: string; a: Record<string, unknown> }[];
+  mod?: string;
+}
+const pedir = async <T = string>(b: object, ms = 25_000) => (PRACTICA ? null : ((await (await motor()).sala<{ r: T }>('ia', b, ms))?.r ?? null));
+export const pensar = (ahora: string, m: Turno[]) => pedir<Pensado>({ que: 'charla', ahora, m, ...(MODELO ? { modelo: MODELO } : {}) }, 32_000);
+/** Solo sirve contra el servidor de pruebas: para comparar modelos con las mismas preguntas. */
+let MODELO = '';
+export const conModelo = (m: string) => {
+  MODELO = m;
+};
 
 const PROHIBIDO =
   /delicios|exquisit|\bric[oa]s?\b|el mejor|la mejor|[uú]nic|incre[ií]ble|experiencia|explosi[oó]n|fusi[oó]n|artesanal|caser|saludable|no es solo/i;

@@ -234,8 +234,9 @@ export class Sala extends DurableObject<Env> {
       const p = await cuerpo<Pregunta>(req, 48_000),
         sigue = p.que === 'charla' && p.m?.[p.m.length - 1]?.role === 'tool'; // la misma pregunta, después de consultar algo
       if (
-        frenar(this.sql, this.env, `ia${sigue ? '+' : ''}:${eq}`, sigue ? 240 : 60, 3600_000) ||
-        frenar(this.sql, this.env, sigue ? 'ia+' : 'ia', sigue ? 1600 : 400, 86400_000)
+        sigue
+          ? frenar(this.sql, this.env, `ia+:${eq}`, 240, 3600_000) || frenar(this.sql, this.env, 'ia+', 1600, 86400_000)
+          : frenar(this.sql, this.env, `ia:${eq}`, 60, 3600_000) || frenar(this.sql, this.env, 'ia', 400, 86400_000)
       )
         return mal('Por hoy se acabaron las preguntas a la IA', 429);
       const r = await pensar(this.env, p);

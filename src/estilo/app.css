@@ -4625,6 +4625,136 @@ body:has(.ensayo) .encima > * {
   background: var(--naranja);
   animation: prensa-p 0.7s ease-in-out infinite alternate;
 }
+.resp ol {
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: p;
+  max-width: 40rem;
+}
+.resp div > ol > li {
+  counter-increment: p;
+  position: relative;
+  padding: 0.375rem 0 0.375rem 2.25rem;
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+.resp div > ol > li::before {
+  content: counter(p);
+  position: absolute;
+  left: 0;
+  font: 400 1.375rem/1.25 var(--bold);
+  color: var(--naranja);
+}
+.otras {
+  padding-bottom: 1rem;
+}
+.otras small {
+  display: block;
+  color: var(--tenue);
+  font-size: 1.0625rem;
+  max-width: 40rem;
+}
+.fi {
+  background: var(--sup);
+  border-radius: 1.25rem;
+  padding: 1rem 1.125rem;
+  margin: 0.25rem 0 1rem;
+  max-width: 40rem;
+}
+.fi h3 {
+  font: 700 1.0625rem/1.2 var(--sans);
+  color: var(--tenue);
+  margin: 0 0 0.625rem;
+}
+.fi .fi-p {
+  font-size: 1.1875rem;
+  line-height: 1.35;
+  margin: 0.75rem 0 0;
+}
+.fi-b > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.125rem 1rem;
+  padding: 0.3125rem 0;
+  font-size: 1.125rem;
+}
+.fi-b b {
+  font-variant-numeric: tabular-nums;
+}
+.fi-b i {
+  grid-column: 1/-1;
+  height: 0.625rem;
+  border-radius: 99px;
+  background: var(--naranja);
+}
+.fi-l ol {
+  max-width: none;
+  margin: 0;
+}
+.fi-l li,
+.resp .fi-l ol > li {
+  counter-increment: p;
+  position: relative;
+  list-style: none;
+  padding: 0.5rem 0 0.5rem 2.5rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 1rem;
+  font-size: 1.25rem;
+  line-height: 1.25;
+}
+.afan .fi-l ol {
+  counter-reset: p;
+  padding: 0;
+}
+.fi-l li::before {
+  content: counter(p);
+  position: absolute;
+  left: 0;
+  font: 400 1.5rem/1.05 var(--bold);
+  color: var(--naranja);
+}
+.fi-l li + li {
+  border-top: 1px solid var(--linea);
+}
+.fi-l li span {
+  font-weight: 700;
+  color: var(--tenue);
+}
+.fi-l li small {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.fi-a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.fi-a .t {
+  flex: 1 1 14rem;
+}
+.fi-a .t b {
+  display: block;
+  font: 700 1.25rem/1.25 var(--sans);
+}
+.fi-a .t small {
+  margin: 0.25rem 0 0;
+}
+.fi-a em {
+  font: 700 1.1875rem/1.25 var(--sans);
+  color: var(--verde);
+}
+.afan > h2 {
+  font-size: 2.25rem;
+  line-height: 1;
+  margin: 0 0 0.5rem;
+}
+.afan > p {
+  font-size: 1.3125rem;
+  line-height: 1.35;
+}
 @keyframes prensa-p {
   to {
     transform: scaleY(0.35) scaleX(1.25);

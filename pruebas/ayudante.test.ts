@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { calcular, sinRespaldo, soloCuenta } from '../src/ia/calculo';
+import { hayAfan, planear } from '../src/nucleo/plancha';
+import type { Pedido, Producto } from '../src/nucleo/tipos';
+
+describe('calculadora', () => {
+  const T: [string, number][] = [
+    ['15% de 80 mil', 12000],
+    ['80.000 - 15%', 68000],
+    ['45000*(1-15%)', 38250],
+    ['18.900 x 3 + 4.500', 61200],
+    ['¿Cuánto es 3 por 18.900?', 56700],
+    ['la mitad de 90 mil', 45000],
+    ['promedio(12000,18000)', 15000],
+    ['redondear(1234/7,50)', 200],
+    ['2,5 * 4', 10],
+    ['1.5*2', 3],
+    ['1,2 millones entre 30', 40000],
+    ['-5+2^3', 3],
+    ['100000 menos 57.300', 42700],
+    ['techo(10/3)', 4],
+    ['1 - 20%', 0.8],
+    ['(2+3)*4%', 0.2],
+  ];
+  it.each(T)('%s', (q, r) => expect(calcular(q)).toBeCloseTo(r, 6));
+  it.each(['5/0', '2+', 'alert(1)', '(2', '2 2', 'process', '9^9^9^9'])('rechaza %s', (q) => expect(() => calcular(q)).toThrow());
+  it('solo es cuenta si no hay nada más', () => {
+    expect(soloCuenta('¿cuánto es 12 x 3.500?')).toBe(42000);
+    expect(soloCuenta('2 mexicanos y 1 coca')).toBeNull();
+    expect(soloCuenta('pedido 12')).toBeNull();
+    expect(soloCuenta('hola')).toBeNull();
+  });
+});
+describe('cifras inventadas', () => {
+  const f = 'Total $1.234.500 en 41 pedidos. Promedio $30.110. Mexicano 18900';
+  it('deja pasar lo consultado', () => expect(sinRespaldo('Van $1.234.500, unos 1,2 millones, a $30.110 cada uno (#112, 6:30).', f)).toEqual([]));
+  it('señala lo que nadie dijo', () => expect(sinRespaldo('Subieron 18% y ganaste $400.000', f)).toEqual(['18%', '$400.000']));
+});
+describe('orden de la cocina', () => {
+  const ya = 1_800_000_000_000,
+    prod = new Map(['mex', 'mix', 'coca'].map((id) => [id, { id, category: id === 'coca' ? 'bebidas' : 'prenzados' } as Producto] as const)),
+    ped = (n: number, min: number, l: [string, number, string?][], x: Partial<Pedido> = {}) =>
+      ({
+        id: `o${n}`,
+        number: n,
+        createdAt: ya - min * 60000,
+        status: 'preparando',
+        items: l.map(([p, qty, note], i) => ({ id: `r${i}`, productId: p, name: p, price: 1, qty, note })),
+        log: [],
+        ...x,
+      }) as unknown as Pedido;
+  it('junta lo igual sin dejar atrás al más viejo, y no manda bebidas a la plancha', () => {
+    const p = planear(
+      [
+        ped(1, 14, [
+          ['mex', 1],
+          ['coca', 1],
+        ]),
+        ped(2, 9, [['mix', 1]]),
+        ped(3, 5, [['mex', 2, 'Sin cebolla']]),
+      ],
+      [],
+      {
+        ahora: ya,
+        meta: 12,
+        productos: prod,
+      },
+    );
+    expect(p.tandas.map((t) => [t.plato, t.n, t.de.map((d) => d.o.number)])).toEqual([
+      ['mex', 3, [1, 3]],
+      ['mix', 1, [2]],
+    ]);
+    expect(p.tandas[0].de[1].nota).toBe('Sin cebolla');
+    expect(p.tarde).toEqual([{ o: expect.objectContaining({ number: 1 }), min: 2 }]);
+    expect(p.pronto.map((o) => o.number)).toEqual([2]);
+    expect(p.espera).toBeUndefined(); // sin salidas de hoy no se inventa un tiempo
+  });
+  it('lo ya hecho no se repite y lo lejano espera su turno', () => {
+    const l = [1, 2, 3, 4, 5, 6].map((n) => ped(n, 7 - n, [['mex', 1]]));
+    const p = planear(l, [], { ahora: ya, meta: 12, productos: prod, hechos: { 'o1/r0/mex': { e: 'hecho' } } });
+    expect(p.tandas[0].de.map((d) => d.o.number)).toEqual([2, 3, 4, 5]);
+    expect(p.platos).toBe(5);
+  });
+  it('el tiempo de espera sale del ritmo de hoy', () => {
+    const hoy = [40, 30, 20, 10].map((m, i) => ped(90 + i, m + 8, [['mex', 1]], { log: [{ status: 'listo', at: ya - m * 60000 }] as Pedido['log'] }));
+    const p = planear([ped(1, 1, [['mex', 1]])], hoy, { ahora: ya, meta: 12, productos: prod });
+    expect([p.mediana, p.cada, p.espera]).toEqual([8, 10, 20]);
+  });
+  it('ofrece ayuda cuando toca', () => expect([hayAfan(4, 0), hayAfan(5, 0), hayAfan(2, 2)]).toEqual([false, true, true]));
+});

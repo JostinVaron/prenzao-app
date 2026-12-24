@@ -1,10 +1,10 @@
-// El «?» de toda la app. Primero dice qué falta ahora; si le preguntan, contesta con los datos de este equipo, sin internet.
-// Solo cuando no sabe le pasa la pregunta a la IA, y lo dice.
+// El «?» de toda la app. Dice qué falta ahora, conversa, hace cuentas con los datos de verdad y ayuda cuando se juntan los pedidos.
+// Sin internet sigue contestando lo que se puede sacar de este celular.
 import { reportar } from '../nucleo/fallas';
 import { useEffect, useRef, useState } from 'react';
 import { empezar } from '../ayuda/lecciones';
 import { AYUDA, LECCIONES, type Tema } from '../ayuda/textos';
-import { puestosDe, useCarta, useNegocio, usePersonas, useSede, useTabla, useYo } from '../nucleo/datos';
+import { PRACTICA, puestosDe, useCarta, useNegocio, usePersonas, useSede, useTabla, useYo } from '../nucleo/datos';
 import { useHoy } from '../nucleo/hooks';
 import { abiertaDe } from '../nucleo/jornada';
 import { turnoAbierto } from '../nucleo/pedidos';
@@ -12,9 +12,13 @@ import { toque } from '../nucleo/plataforma';
 import { useInventario } from '../nucleo/usoInv';
 import { Boton, Fila, Hoja } from '../ui/kit';
 import { irA } from '../ui/nav';
-import { preguntar } from './pedir';
+import { alInstante, conversar, cuentaLocal, primero, type Dicho } from './charla';
 import { usePendientes } from './pendientes';
-import { buscarAyuda, responder, resumen, type Falta, type Respuesta, type Saber } from './saber';
+import { buscarAyuda, responder, type Falta, type Respuesta, type Saber } from './saber';
+import { esDueno, plan, planDe, type Tarjeta } from './usar';
+import { Velo } from './velo';
+import { hayAfan } from '../nucleo/plancha';
+import { dinero, plural, primerNombre } from '../nucleo/formato';
 
 function useSaber(tema: Tema): Saber {
   const yo = useYo(),
@@ -47,56 +51,104 @@ function useSaber(tema: Tema): Saber {
   };
 }
 const EJEMPLOS: Record<string, string[]> = {
-  negocio: ['¿Cuánto llevamos hoy?', '¿Qué se está acabando?', '¿Qué es lo que más se vende?', '¿Quién está en turno?'],
-  cocina: ['¿Qué se está acabando?', '¿Cuánto se demoran hoy?', '¿Qué lleva el prenzao mexicano?'],
-  caja: ['¿Cuánto debe haber en la caja?', '¿Qué hay sin cerdo?', '¿Cómo cobro la mitad y la mitad?'],
-  domicilios: ['¿Qué hago si no me abren?', '¿A qué hora cerramos?'],
+  negocio: [
+    '¿Cómo vamos hoy contra ayer?',
+    '¿Qué es lo que más se vende y a qué horas?',
+    '¿Cuánto espero vender el sábado?',
+    'Escribe un estado de WhatsApp para vender hoy',
+  ],
+  cocina: ['¿Por dónde empiezo?', 'Se acabó la tocineta', '¿Qué lleva el prenzao mexicano?', '¿Cuánto se demora un pedido nuevo?'],
+  caja: [
+    '2 mexicanos y 1 combo, me pagan con 100 mil',
+    '¿Cuánto debe haber en la caja?',
+    '¿Qué hay sin cerdo por menos de 20 mil?',
+    'Un cliente dice que ya pagó y no aparece',
+  ],
+  domicilios: ['No me abren la puerta, ¿qué hago?', '¿Qué pedidos faltan por llevar?', '¿Cuánta plata tengo que cobrar?'],
 };
 interface Vuelta {
   q: string;
-  r?: Respuesta;
+  de?: string; // lo que está haciendo mientras contesta
+  r?: Dicho & Pick<Respuesta, 'filas' | 'va'>;
+}
+// la conversación sigue ahí si cierran y vuelven a abrir; al cambiar de persona empieza otra
+let viva: { yo?: string; at: number; l: Vuelta[]; v: Velo } = { at: 0, l: [], v: new Velo() };
+const HOLA = /^\W*(hola+|buen(as|os)?( (tardes|noches|d[ií]as?))?|holi|hey|qu[eé] m[aá]s|quiubo|qu[eé] hubo)( (pues|parce|ayudante|prenzao))?\W*$/i;
+
+function saludo(s: Saber): Dicho {
+  const h = new Date().getHours(),
+    p = planDe(s),
+    enC = new Set(p.tandas.flatMap((t) => t.de.map((x) => x.o.id))).size,
+    hoy = s.os.filter((o) => o.dayKey === s.dia && !o.deleted && !['cancelado', 'nuevo'].includes(o.status)),
+    f = s.faltan[0];
+  return {
+    t: [
+      `${h < 5 || h >= 19 ? 'Buenas noches' : h < 12 ? 'Buenos días' : 'Buenas tardes'}${s.yo ? `, ${primerNombre(s.yo.name)}` : ''}.`,
+      enC ? `Hay ${plural(enC, 'pedido', 'pedidos')} en la cocina. ${primero(s)}` : 'La cocina está al día.',
+      esDueno(s) && hoy.length ? `Hoy van ${dinero(hoy.reduce((a, o) => a + o.total, 0))} en ${plural(hoy.length, 'pedido', 'pedidos')}.` : '',
+      f ? `Lo primero por resolver: ${f.t.charAt(0).toLowerCase()}${f.t.slice(1)}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    ver: [],
+  };
 }
 
 export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
   const s = useSaber(tema),
     a = AYUDA[tema],
     mios = puestosDe(s.yo);
+  if (viva.yo !== s.yo?.id || Date.now() - viva.at > 3600_000) viva = { yo: s.yo?.id, at: Date.now(), l: [], v: new Velo() };
   const [t, setT] = useState(''),
-    [l, setL] = useState<Vuelta[]>([]),
+    [l, setL] = useState<Vuelta[]>(viva.l),
     [mas, setMas] = useState(false);
-  const fin = useRef<HTMLDivElement>(null);
+  const fin = useRef<HTMLDivElement>(null),
+    primera = useRef(true);
+  const ocupado = l.some((x) => !x.r);
   useEffect(() => {
-    if (l.length) fin.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (l.length) fin.current?.scrollIntoView({ behavior: primera.current ? 'auto' : 'smooth', block: 'start' });
+    primera.current = false;
   }, [l.length]);
   const ej = EJEMPLOS[tema] ?? EJEMPLOS[mios.includes('negocio') ? 'negocio' : mios[0]] ?? [];
-  const pregunta = async (q: string) => {
-    if (!q.trim()) return;
+  const p = planDe(s),
+    enCocina = new Set(p.tandas.flatMap((x) => x.de.map((y) => y.o.id))).size;
+  const cambiar = (f: (x: Vuelta[]) => Vuelta[]) =>
+    setL((x) => {
+      viva.l = f(x).slice(-30);
+      viva.at = Date.now();
+      return viva.l;
+    });
+  const pregunta = async (cruda: string) => {
+    const q = cruda.trim();
+    if (!q || ocupado) return;
     toque.tap();
     setT('');
     (document.activeElement as HTMLElement)?.blur();
-    setL((x) => [...x, { q }]);
-    const poner = (r: Respuesta) => setL((x) => x.map((y, i) => (i === x.length - 1 ? { ...y, r } : y)));
-    const r = await responder(q, s).catch((e) => {
+    const antes = l.flatMap((x) => (x.r ? [{ q: x.q, t: x.r.t }] : []));
+    cambiar((x) => [...x, { q }]);
+    const ultima = (c: Partial<Vuelta>) => cambiar((x) => x.map((y, i) => (i === x.length - 1 ? { ...y, ...c } : y)));
+    for (const x of [...s.enTurno.map((y) => y.p.name), s.yo?.name]) viva.v.de(x, 'P');
+    for (const o of s.os) if (o.dayKey === s.dia && o.customer?.name) viva.v.de(o.customer.name, 'C');
+    const ya = HOLA.test(q) ? saludo(s) : alInstante(q, s);
+    if (ya) return ultima({ r: ya });
+    const r = await conversar(q, antes, s, viva.v, (de) => ultima({ de })).catch((e) => {
       reportar(e, 'ayudante');
       return null;
     });
-    if (r) return poner(r);
-    const parecidas = buscarAyuda(q).slice(0, 3);
-    const ia = await preguntar(q, resumen(s), parecidas.map((x) => `${x.p} ${x.r}`).join('\n')).catch(() => null);
-    poner(
-      ia
-        ? { t: ia, ia: true }
-        : parecidas.length
-          ? {
-              t: 'No tengo esa respuesta exacta. Esto es lo más parecido:',
-              filas: parecidas.slice(0, 2).map((x) => [x.p.replace(/^[^:]+: /, ''), x.r]),
-            }
-          : {
-              t: navigator.onLine
-                ? 'No sé responder eso. Pregúntalo de otra forma, o a un dueño.'
-                : 'Sin internet solo respondo sobre pedidos, ventas, carta, inventario y cómo se usa la app.',
-            },
-    );
+    if (r) return ultima({ r });
+    // sin internet, sin cupo o en práctica: lo que se puede contestar con este celular
+    const local = await responder(q, s).catch(() => null);
+    if (local) return ultima({ r: { ver: [], ...local } });
+    const c = cuentaLocal(q, s);
+    if (c) return ultima({ r: c });
+    const parecidas = buscarAyuda(q).slice(0, 2);
+    ultima({
+      r: {
+        ver: [],
+        t: `${PRACTICA ? 'En la práctica no uso internet, así que contesto lo básico.' : navigator.onLine ? 'Ahora mismo no pude pensar esa respuesta: se acabó el cupo de hoy o el servidor no contestó.' : 'No hay internet.'}${parecidas.length ? ' Esto del manual te puede servir:' : ' Puedo decirte ventas, pedidos, carta, inventario, cuentas y cómo se usa la app.'}`,
+        filas: parecidas.map((x) => [x.p.replace(/^[^:]+: /, ''), x.r]),
+      },
+    });
   };
   return (
     <Hoja
@@ -115,13 +167,14 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
             className="entrada"
             enterKeyHint="send"
             autoComplete="off"
+            maxLength={600}
             aria-label="Escribe tu pregunta"
-            placeholder="Pregunta lo que sea"
+            placeholder="Pregunta, pide o dicta un pedido"
             value={t}
             onChange={(e) => setT(e.target.value)}
           />
-          <Boton tono="naranja" type="submit" disabled={!t.trim()}>
-            Preguntar
+          <Boton tono="naranja" type="submit" disabled={!t.trim() || ocupado}>
+            Enviar
           </Boton>
         </form>
       }
@@ -131,11 +184,14 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
           <h2>{v.q}</h2>
           {!v.r ? (
             <p className="pensando" role="status">
-              Buscando la respuesta
+              {v.de ?? 'Pensando'}
             </p>
           ) : (
             <div role="status">
-              <p>{v.r.t}</p>
+              <Texto t={v.r.t} />
+              {v.r.ver.map((x, k) => (
+                <Ficha key={k} x={x} />
+              ))}
               {v.r.filas?.map(([x, y]) =>
                 y.length > 40 ? (
                   <div key={x} className="larga">
@@ -157,15 +213,32 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
                     ))}
                 </div>
               )}
-              {v.r.ia && <small>Esto lo escribió una IA con los datos de hoy y puede equivocarse. Si es de plata o de alergias, confírmalo.</small>}
+              {v.r.ojo && <p className="ojo">{v.r.ojo}</p>}
             </div>
           )}
         </div>
       ))}
+      {l.length > 0 && !ocupado && (
+        <div className="otras">
+          <small>Las cifras salen de la app; la explicación la escribe una IA y puede equivocarse. Con alergias o plata, confírmalo.</small>
+          <button type="button" className="enlace" onClick={() => cambiar(() => [])}>
+            Empezar otra conversación
+          </button>
+        </div>
+      )}
       {!l.length && (
         <>
-          <Ahora l={s.faltan} todas={mas} ver={() => setMas(true)} />
-          <div className="ing-i" style={{ marginTop: '1.5rem' }}>
+          {hayAfan(enCocina, p.tarde.length) && mios.some((x) => x === 'cocina' || x === 'negocio' || x === 'caja') ? (
+            <section className="afan">
+              <h2 className="pr">Se juntaron {enCocina}</h2>
+              <p>{primero(s)}</p>
+              <Ficha x={plan(s).ver!} />
+            </section>
+          ) : (
+            <Ahora l={s.faltan} todas={mas} ver={() => setMas(true)} />
+          )}
+          <h2 className="sub">Prueba con esto</h2>
+          <div className="ing-i largas">
             {ej.map((q) => (
               <button type="button" key={q} onClick={() => void pregunta(q)}>
                 {q}
@@ -194,6 +267,108 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
         </>
       )}
     </Hoja>
+  );
+}
+/** Párrafos y listas, nada más: así se lee de lejos. */
+function Texto({ t }: { t: string }) {
+  const b: { li: boolean; l: string[] }[] = [];
+  for (const x of t.split(/\n+/).map((y) => y.trim())) {
+    if (!x) continue;
+    const m = x.match(/^(?:[-•*]|\d{1,2}[.)])\s+(.*)$/),
+      u = b[b.length - 1];
+    if (m) u?.li ? u.l.push(m[1]) : b.push({ li: true, l: [m[1]] });
+    else b.push({ li: false, l: [x] });
+  }
+  return (
+    <>
+      {b.map((x, i) =>
+        x.li ? (
+          <ol key={i}>
+            {x.l.map((y, k) => (
+              <li key={k}>{y}</li>
+            ))}
+          </ol>
+        ) : (
+          <p key={i}>{x.l[0]}</p>
+        ),
+      )}
+    </>
+  );
+}
+function Ficha({ x }: { x: Tarjeta }) {
+  const [hecho, setHecho] = useState<string | null>(null),
+    [va, setVa] = useState(false);
+  if (x.k === 'barras') {
+    const m = Math.max(...x.l.map((y) => y[1]), 1);
+    return (
+      <div className="fi fi-b">
+        <h3>{x.t}</h3>
+        {x.l.map(([a, v, t]) => (
+          <div key={a}>
+            <span>{a}</span>
+            <b>{t}</b>
+            <i style={{ width: `${Math.max(1.5, (v / m) * 100)}%` }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  if (x.k === 'cuenta')
+    return (
+      <div className="fi">
+        {x.l.map(([a, b], i) => (
+          <Fila key={i} a={a} b={b} />
+        ))}
+        <Fila total a={x.total[0]} b={x.total[1]} />
+        {x.pie && <p className="fi-p">{x.pie}</p>}
+      </div>
+    );
+  if (x.k === 'plan')
+    return (
+      <div className="fi fi-l">
+        <ol>
+          {x.pasos.slice(0, 12).map((y, i) => (
+            <li key={i}>
+              <b>{y.t}</b>
+              <span>{y.de}</span>
+              {y.nota && <small>{y.nota}</small>}
+            </li>
+          ))}
+        </ol>
+        {x.pie && <p className="fi-p">{x.pie}</p>}
+      </div>
+    );
+  return (
+    <div className={`fi fi-a ${hecho ? 'ya' : ''}`}>
+      <span className="t">
+        <b>{x.t}</b>
+        {x.sub && <small>{x.sub}</small>}
+      </span>
+      {hecho ? (
+        <em>{hecho}</em>
+      ) : (
+        <Boton
+          tono="naranja"
+          disabled={va}
+          onClick={async () => {
+            setVa(true);
+            try {
+              const r = await x.fn();
+              if (r) {
+                setHecho(r);
+                toque.success();
+              }
+            } catch (e) {
+              reportar(e, 'ayudante');
+              setHecho('No se pudo. Hazlo desde su pantalla');
+            }
+            setVa(false);
+          }}
+        >
+          {x.b}
+        </Boton>
+      )}
+    </div>
   );
 }
 

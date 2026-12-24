@@ -1,8 +1,9 @@
 // Lo que el ayudante sabe sin internet y sin IA: sale de los datos de este celular, así que es exacto.
+import { FALLA, MANUAL } from '../ayuda/manual';
 import { AYUDA, LECCIONES } from '../ayuda/textos';
 import { agotadoEn, ingredientesDe, precioEn } from '../nucleo/carta';
 import { cuentaCaja, masVendidos } from '../nucleo/cuentas';
-import { historia, puedeAutorizar } from '../nucleo/datos';
+import { historia, rolDe } from '../nucleo/datos';
 import { dinero, hora, moverDia, plural, primerNombre } from '../nucleo/formato';
 import { cantidad, decir, enPaquetes } from '../nucleo/inventario';
 import { alergenos, bajar, distancia, texto } from '../nucleo/redaccion';
@@ -54,7 +55,7 @@ const parece = (a: string, b: string) =>
   a === b || (a.length > 4 && b.length > 4 && (a.startsWith(b.slice(0, -1)) || b.startsWith(a.slice(0, -1)) || distancia(a, b, 1) <= 1));
 
 /** El plato o insumo del que hablan. Gana el que más palabras comparte; con empate, el nombre más corto. */
-function cual<T>(q: string, l: T[], n: (x: T) => string, comunes: string[] = []): T | undefined {
+export function cual<T>(q: string, l: T[], n: (x: T) => string, comunes: string[] = []): T | undefined {
   const w = palabras(q);
   let m: T | undefined,
     k = 0,
@@ -78,7 +79,7 @@ export async function responder(pregunta: string, s: Saber): Promise<Respuesta |
       .replace(/[¿?¡!.,]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim(),
-    plata = puedeAutorizar(s.yo);
+    plata = rolDe(s.yo) === 'dueno';
   const plato = cual(
       q,
       s.carta.filter((p) => p.active),
@@ -145,7 +146,7 @@ export async function responder(pregunta: string, s: Saber): Promise<Respuesta |
         x = men ? [...l].reverse() : l;
       return { t: `${men ? 'Lo que menos' : 'Lo que más'} se ha vendido en 14 días:`, filas: x.slice(0, 5).map((y) => [y.nombre, String(y.n)]) };
     }
-    if (!plata) return { t: 'Las ventas las ven los dueños y encargados. Pregúntale a quien esté a cargo.' };
+    if (!plata) return { t: 'Las ventas solo las ven los dueños.' };
     const [d, h, n] = hay(q, 'ayer')
       ? [moverDia(s.dia, -1), moverDia(s.dia, -1), 'Ayer']
       : hay(q, 'semana', 'siete dias', '7 dias')
@@ -299,6 +300,8 @@ export function buscarAyuda(t: string, tema?: string): { p: string; r: string; n
   const l = Object.entries(AYUDA).flatMap(([k, a]) => a.l.map(([p, r]) => ({ p: `${a.titulo}: ${p}`, r, mia: k === tema ? 0.02 : 0 })));
   for (const x of Object.values(LECCIONES))
     l.push({ mia: 0, p: `Lección ${x.nombre}`, r: x.pasos.map((y) => [y.t, y.d].filter(Boolean).join('. ')).join('. ') });
+  for (const [p, r] of MANUAL) l.push({ mia: 0.01, p, r });
+  for (const [p, r] of FALLA) l.push({ mia: 0, p: `Si algo falla: ${p}`, r: r.join(' ') });
   return l
     .map((x) => {
       const a = palabras(x.p),
@@ -307,30 +310,4 @@ export function buscarAyuda(t: string, tema?: string): { p: string; r: string; n
     })
     .filter((x) => x.n > 0.1)
     .sort((a, b) => b.n - a.n);
-}
-/** El resumen que ve la IA. Sin nombres de clientes, celulares ni direcciones. */
-export function resumen(s: Saber): string {
-  const hoy = vivos(s.os.filter((o) => o.dayKey === s.dia)),
-    mia = hoy.filter((o) => o.sede === s.sede.id),
-    l: string[] = [
-      `Sede: ${s.sede.nombre}. Fecha: ${s.dia}. Hora: ${hora(Date.now())}. Quien pregunta es ${{ dueno: 'dueño', encargado: 'encargado', equipo: 'del equipo' }[s.yo?.rol ?? (s.yo?.owner ? 'dueno' : 'equipo')]}.`,
-      ...s.negocio.sedes.map((x) => `${x.nombre}: abre ${x.abre}, cierra ${x.cierra}, ${x.direccion ?? ''}.`),
-      `Pedidos hoy en esta sede: ${mia.length}. En cocina: ${mia.filter((o) => o.status === 'preparando').length}. Listos: ${mia.filter((o) => o.status === 'listo').length}. En camino: ${mia.filter((o) => o.status === 'enviado').length}.`,
-    ];
-  if (puedeAutorizar(s.yo)) l.push(`Ventas de hoy: ${dinero(suma(hoy))}.`);
-  l.push(`Por resolver: ${s.faltan.map((f) => `${f.t}${f.d ? ` (${f.d})` : ''}`).join('; ') || 'nada'}.`);
-  if (s.inv.l.length)
-    l.push(
-      `Inventario: ${s.inv.l.map((e) => `${e.i.nombre} ${e.p.hay == null ? 'sin contar' : cantidad(e.p.hay, e.i.unidad)}, ${decir(e.i, e.p)}`).join('; ')}.`,
-    );
-  l.push(
-    'Carta:',
-    ...s.carta
-      .filter((p) => p.active)
-      .map(
-        (p) =>
-          `${p.name}: ${precioEn(p, s.sede.id) ? dinero(precioEn(p, s.sede.id)) : 'sin precio'}. ${p.porConfirmar ? 'Ingredientes sin confirmar.' : ingredientesDe(p).join(', ')}`,
-      ),
-  );
-  return l.join('\n').slice(0, 5900);
 }
