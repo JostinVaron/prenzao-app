@@ -39,7 +39,7 @@ export function Pagar({ s, sede, poner, cambiar }: { s: Seguimiento; sede?: Sede
     } catch {
       const i = document.createElement('textarea');
       i.value = v;
-      document.body.append(i);
+      document.body.appendChild(i);
       i.select();
       try {
         document.execCommand('copy');

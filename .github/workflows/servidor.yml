@@ -45,7 +45,7 @@ jobs:
       - run: npm ci
         working-directory: servidor
       - name: Página del cliente
-        run: npx vite build
+        run: npm run typecheck && npx vite build
         working-directory: servidor
       - name: App del equipo en prenzao.com/app (iPhone y computador)
         run: npm ci && npm run typecheck && npx vitest run && npx vite build --outDir servidor/public/app --emptyOutDir

@@ -82,7 +82,7 @@ async function pedirJson<T>(ruta: string, o?: RequestInit): Promise<T> {
   const r = await fetch(ruta, { ...o, signal: AbortSignal.timeout(15000) }).catch(() => {
     throw new Error('No hay conexión. Intenta otra vez');
   });
-  const j = await r.json().catch(() => ({ error: 'No hay conexión. Intenta otra vez' }));
+  const j = (await r.json().catch(() => ({ error: 'No hay conexión. Intenta otra vez' }))) as { error?: string };
   if (!r.ok) throw Object.assign(new Error(j.error ?? 'Algo falló'), { status: r.status });
   return j as T;
 }

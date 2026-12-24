@@ -1,5 +1,5 @@
 import type { Env } from './base';
-import type { Sala } from './index';
+import type { Sala } from './sala';
 
 /** Sala donde esperan los pedidos mientras el negocio conecta la app. Nadie puede entrar a leerla desde afuera. */
 export const ESPERA = 'espera';

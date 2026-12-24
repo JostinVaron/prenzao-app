@@ -1,6 +1,6 @@
 // Lo que comparten todas las partes del servidor.
 import type { Puerta } from './puerta';
-import type { Sala } from './index';
+import type { Sala } from './sala';
 
 export interface Env {
   SALA: DurableObjectNamespace<Sala>;

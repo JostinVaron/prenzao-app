@@ -104,7 +104,7 @@ ok(
   'solo https, solo certificados públicos',
 );
 ok(!/webContentsDebuggingEnabled: true/.test(lee('capacitor.config.ts')), 'nadie mira la app por dentro');
-const srv = lee('servidor/src/index.ts');
+const srv = ['sala', 'api', 'index'].map((x) => lee(`servidor/src/${x}.ts`)).join('\n');
 {
   const f = srv + lee('servidor/src/puerta.ts');
   for (const [k, q] of [
