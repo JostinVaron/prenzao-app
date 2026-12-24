@@ -2,7 +2,7 @@
 import { agotadoEn, precioEn, visibleEn } from '../nucleo/carta';
 import { sinPagar } from '../nucleo/cuentas';
 import { historia, puestosDe, rolDe } from '../nucleo/datos';
-import { dinero, hora, plural } from '../nucleo/formato';
+import { dinero, hora, moverDia, plural } from '../nucleo/formato';
 import { horasDe } from './horario';
 import { cifra, sinRespaldo, soloCuenta } from './calculo';
 import { pensar, type Turno } from './pedir';
@@ -48,6 +48,9 @@ export async function ahora(s: Saber, v: Velo): Promise<string> {
       .filter((x) => x.id !== s.sede.id)
       .map((x) => `Otra sede: ${x.nombre}. ${horasDe(x)}`)
       .join(' ')}`,
+    `CALENDARIO: ${Array.from({ length: 15 }, (_, i) => moverDia(s.dia, -i))
+      .map((d, i) => `${semana(d).slice(0, 3)} ${d.slice(5)}${i ? '' : ' es hoy'}`)
+      .join(', ')}. Mañana es ${semana(moverDia(s.dia, 1))}.`,
     `Te escribe ${v.de(s.yo?.name, 'P')} (así se escribe su nombre, tal cual, con los corchetes), ${{ dueno: 'dueño: ve todo', encargado: 'encargado: autoriza descuentos y devoluciones, no ve las ventas', equipo: 'del equipo: no ve ventas ni cambia la carta' }[rol]}. Trabaja en: ${puestosDe(s.yo).join(', ')}. Está en la pantalla: ${s.tema ?? 'inicio'}.`,
     s.negocio.oficial ? '' : 'Modo Ensayo: prenzao.com muestra la carta y no recibe pedidos.',
     `Abiertos ahora: ${abiertos.length}. En cocina ${abiertos.filter((o) => o.status === 'preparando' && !sinPagar(o)).length}, tarde ${p.tarde.length}, listos ${abiertos.filter((o) => o.status === 'listo').length}, en camino ${abiertos.filter((o) => o.status === 'enviado').length}. Meta de cocina: ${s.negocio.prepTargetMin} min.${p.espera ? ` Un pedido nuevo saldría en unos ${p.espera} min.` : ''}`,

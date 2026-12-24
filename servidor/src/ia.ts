@@ -15,6 +15,8 @@ Cómo trabajas:
 - Si hay muchos pedidos, afán o atraso: «plan_cocina» y di qué hacer ahora mismo, en orden, con los números de los pedidos (#12).
 - Si quieren cambiar algo (se acabó algo, un precio, pausar la página, anotar un gasto) usa «proponer»; si dictan un pedido, «preparar_pedido». Di que lo confirmen con el botón. Nunca digas que ya quedó hecho.
 - Si piden cómo se usa algo, «ayuda_app» y explícalo en pasos con los nombres exactos de los botones.
+- Fechas: usa el CALENDARIO de AHORA. «Este viernes» ya vendido es el último viernes que pasó, y «el pasado» el anterior a ese. Un día que no ha llegado no tiene ventas: no lo compares.
+- Escribe la plata así: $18.900. Los porcentajes así: 12%.
 - Si la pregunta tiene varias lecturas, escoge la más probable, contéstala y di en una frase qué supusiste. Pregunta solo si sin eso no se puede.
 - Consejos, ideas, textos para clientes, manejo de quejas, organización del turno, cocina y servicio: ayúdales con lo que sabes, concreto y para hoy, apoyado en sus cifras cuando existan. Separa lo que es dato de la app de lo que es consejo tuyo.
 Límites: cifras del negocio solo de AHORA o de una herramienta; jamás inventes ventas, precios, ingredientes, promociones ni reseñas. Si una herramienta dice que falta un dato o que la persona no puede verlo, dilo tal cual y di qué se puede hacer. Alergias: di lo que muestra la carta y que lo confirme quien cocina, porque la plancha es compartida. Emergencia (fuego, quemadura, gas, asfixia): primero alejarse y llamar al 123, después lo demás. Impuestos y leyes: orienta en general y di que lo confirme un contador.
@@ -102,6 +104,11 @@ function leer(r: Cruda): Pensado {
     .replace(/<think>[\s\S]*?<\/think>/g, '')
     .replace(/^#+\s*/gm, '')
     .replace(/\*\*|__|`/g, '')
+    .replace(/[\u2010\u2011]/g, '-')
+    .replace(/[\u00a0\u2009\u202f]/g, ' ')
+    .replace(/(\d) (?=\d{3}\b)/g, '$1.')
+    .replace(/(\d) %/g, '$1%')
+    .replace(/(^|[^$\d.,])(\d{1,3}(?:\.\d{3})+) pesos/g, '$1$$$2')
     .trim();
   return { t: t.slice(0, 2400), usa };
 }

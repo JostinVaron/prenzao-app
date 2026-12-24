@@ -61,6 +61,12 @@ function rango(a: Args, s: Saber): [string, string] {
   if (moverDia(d, 400) < h) d = moverDia(h, -400);
   return [d, h];
 }
+/** El último día ya cerrado que cayó en ese día de la semana. */
+export const ultimo = (q: string, hoy: string) => {
+  let d = moverDia(hoy, -1);
+  while (semana(d) !== q) d = moverDia(d, -1);
+  return d;
+};
 const nombreRango = (d: string, h: string) => (d === h ? `el ${conDia(d)}` : `del ${conDia(d)} al ${conDia(h)}`);
 
 // ------------------------------------------------------------------ lo que se le cuenta a la IA de un pedido
@@ -131,8 +137,13 @@ La persona ya ve este orden en pantalla: no lo repitas completo, di qué hacer p
 
 async function ventas(a: Args, s: Saber): Promise<Hecho> {
   if (!esDueno(s)) return { d: 'Las ventas solo las ven los dueños. Esta persona no puede verlas.' };
-  const [d, h] = rango(a, s),
-    todas = await historia('orders', d, h),
+  const [d, h0] = rango(a, s),
+    h = h0 > s.dia ? s.dia : h0;
+  if (d > s.dia)
+    return {
+      d: `El ${conDia(d)} no ha llegado todavía. El último ${semana(d)} que ya pasó fue ${ultimo(semana(d), s.dia)}, y el anterior ${moverDia(ultimo(semana(d), s.dia), -7)}. Consulta esos.`,
+    };
+  const todas = await historia('orders', d, h),
     sd = txt(a.sede),
     sede = sd === 'esta' ? s.sede.id : ['trailer', 'tunal'].includes(sd) ? sd : '';
   let l = vivos(todas).filter((o) => !sede || o.sede === sede);
@@ -192,10 +203,10 @@ async function ventas(a: Args, s: Saber): Promise<Hecho> {
                   : (s.negocio.sedes.find((x) => x.id === o.sede)?.nombre ?? o.sede),
         vale(o),
       );
-  const unidad = que === 'unidades',
+  const unidad = que === 'unidades' && a.orden !== 'plata',
     tiempo = ['dia', 'hora'].includes(por),
     HOR = (k: string) => (parseInt(k) % 12) + (k.endsWith('pm') ? 12 : 0) + (k.endsWith('am') && parseInt(k) % 12 < 5 ? 24 : 0);
-  if (unidad && a.menos === true)
+  if (que === 'unidades' && a.menos === true)
     for (const p of s.carta) if (visibleEn(p, s.sede.id) && !m.has(p.name) && p.category !== 'combos-y-adicionales') m.set(p.name, { v: 0, n: 0 });
   const f = [...m].sort((x, y) =>
     por === 'hora' ? HOR(x[0]) - HOR(y[0]) : tiempo ? 0 : unidad ? y[1].n - x[1].n || y[1].v - x[1].v : y[1].v - x[1].v,

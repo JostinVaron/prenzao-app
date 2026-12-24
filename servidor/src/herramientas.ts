@@ -27,6 +27,7 @@ export const HERRAMIENTAS = [
       por: uno(['dia', 'dia_semana', 'hora', 'plato', 'categoria', 'canal', 'pago', 'sede', 'origen'], 'Cómo separar'),
       plato: t('string', 'Solo este plato'),
       sede: uno(['esta', 'todas', 'trailer', 'tunal'], 'Sin esto, todas'),
+      orden: uno(['plata', 'unidades'], 'Por plato o categoría: qué manda'),
       menos: t('boolean', 'true para empezar por lo que menos se vende'),
     },
     ['desde', 'hasta'],
