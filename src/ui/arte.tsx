@@ -1,5 +1,5 @@
 // Lo que muestra cada puesto en la entrada: su propio trabajo de hoy, dibujado con el logo y la «I» de la letra. Nada de adorno.
-import { Logo } from '../marca/Logo';
+import GOTA from '../marca/gota.json';
 import { useEtiquetas } from '../nucleo/hooks';
 import { dinero } from '../nucleo/formato';
 import type { Pedido } from '../nucleo/tipos';
@@ -12,8 +12,13 @@ export function ArteCaja({ o }: { o?: Pedido }) {
 }
 /** Cocina: la prensa. Con más pedidos, el número va más aplastado. */
 export const ArteCocina = ({ n }: { n: number }) => <span className="arte a-pre" aria-hidden="true"><Pan />{n > 0 && <b style={{ fontVariationSettings: `'PRNS' ${Math.min(70, 10 + n * 8)}` }}>{n}</b>}<Pan aba /></span>;
-/** Domicilios: la bolsa con el logo. */
-export const ArteDomicilios = ({ n }: { n: number }) => <span className="arte a-bol" aria-hidden="true">{Array.from({ length: Math.max(1, Math.min(3, n)) }, (_, i) => <span key={i} className={`bol ${n ? '' : 'nada'}`}><Logo alto={30} /></span>)}</span>;
+/** Domicilios: el camino y la gota de la letra puesta de cabeza, que es un punto en el mapa. */
+export const ArteDomicilios = ({ n }: { n: number }) => (
+  <span className="arte a-ruta" aria-hidden="true"><svg viewBox="0 0 170 104" preserveAspectRatio="xMaxYMax meet">
+    <path className="cam" d="M12 88C46 96 40 48 74 54S96 92 130 88" /><circle className="sale" cx="12" cy="88" r="7" />
+    <g className={`pin-m ${n ? 'hay' : ''}`}><path transform="translate(130 88) rotate(180) scale(.36)" d={GOTA.d} style={{ translate: '23px 0' }} />{n ? <text x="130" y="38" textAnchor="middle">{n}</text> : <circle cx="130" cy="27" r="8.5" />}</g>
+  </svg></span>
+);
 /** Negocio: la venta de hoy por horas, una «I» por hora. */
 export function ArteNegocio({ os }: { os: Pedido[] }) {
   const v = Array.from({ length: 24 }, () => 0);

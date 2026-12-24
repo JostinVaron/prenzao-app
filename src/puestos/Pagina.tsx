@@ -34,9 +34,8 @@ export function Pagina({ revisar, editar }: { revisar: () => void; editar: (s: S
   return (
     <div className="dos">
       <div>
-        {e === 'libre' && <><div className="ojo">Aún no está conectada a este negocio.</div><Campo t="Código de activación" ayuda="Se usa una sola vez."><input className="entrada" autoCapitalize="characters" autoComplete="off" value={c} onChange={(x) => setC(x.target.value)} /></Campo><Boton g tono="naranja" disabled={c.replace(/\W/g, '').length < 12 || va} onClick={async () => { setVa(true); await mirar(c); setVa(false); }}>Conectar prenzao.com</Boton><div style={{ height: '1.5rem' }} /></>}
+        {(e === 'libre' || e === 'ocupada') && <><div className="ojo">{e === 'libre' ? 'Aún no está conectada a este negocio.' : 'Hoy los pedidos llegan a una instalación anterior de la app. Con tu código pasan a este equipo.'}</div><Campo t="Código de activación" ayuda="Es solo del dueño. No lo compartas."><input className="entrada" autoCapitalize="characters" autoComplete="off" value={c} onChange={(x) => setC(x.target.value)} /></Campo><Boton g tono="naranja" disabled={c.replace(/\W/g, '').length < 12 || va} onClick={async () => { setVa(true); await mirar(c); setVa(false); }}>Conectar prenzao.com</Boton><div style={{ height: '1.5rem' }} /></>}
         {e === 'mia' && <p className="apunte">Conectada. Lo que cambies en la carta sale en prenzao.com al instante.</p>}
-        {e === 'ocupada' && <div className="ojo">prenzao.com está conectada a otro negocio. Revisa que este equipo sea del mismo negocio.</div>}
         {e === 'red' && <div className="ojo">No hay internet en este momento.</div>}
         {n.sedes.map((s) => <Interruptor key={s.id} on={s.web !== false} poner={(web) => { void guardarSede(s.id, { web }); avisar(web ? `${s.nombre} recibe pedidos` : `${s.nombre} en pausa`); }} sub={s.abre ? `De ${h12(s.abre)} a ${h12(s.cierra!)}. Fuera de esa hora quedan para cuando abran` : 'Sin horario'}>Recibir pedidos en {s.nombre}</Interruptor>)}
       </div>

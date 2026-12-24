@@ -30,7 +30,7 @@ function useLista(): Cosa[] {
   const sinHora = abren.filter((s) => !s.abre || !s.cierra), sinLlave = abren.filter((s) => !s.llave?.valor), sinDom = abren.filter((s) => s.canales.includes('domicilio') && !s.domicilio);
   const nom = (l: Sede[]) => l.map((s) => s.nombre).join(' y ');
   return [
-    { k: 'pagina', t: 'prenzao.com llega a esta app', sub: pag === 'mia' ? 'Conectada' : pag === 'libre' ? 'Falta el código de activación' : 'Revisando. Necesita internet', ok: pag === 'mia' || !pag },
+    { k: 'pagina', t: 'prenzao.com llega a esta app', sub: pag === 'mia' ? 'Conectada' : pag === 'libre' ? 'Falta el código de activación' : pag === 'ocupada' ? 'Está en una instalación anterior. Tráela con tu código' : 'Revisando. Necesita internet', ok: pag === 'mia' || !pag },
     { k: 'hora', t: 'Horario de cada sede', sub: sinHora.length ? `Falta en ${nom(sinHora)}` : abren.map((s) => `${s.nombre} ${s.abre} a ${s.cierra}`).join(', ') || 'Ninguna sede recibe pedidos', ok: !sinHora.length && !!abren.length },
     ...(enAndroid && g ? [
       { k: 'avisos', t: 'Permiso para avisar', sub: g.avisos ? 'Puede sonar y mostrar pedidos' : 'Sin esto no suena ningún pedido', ok: g.avisos },

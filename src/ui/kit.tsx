@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import GOTA from '../marca/gota.json';
 import { Logo } from '../marca/Logo';
 import { Signo } from '../marca/Signo';
 import { dinero, primerNombre } from '../nucleo/formato';
@@ -170,7 +171,7 @@ export function Pin({ titulo, sub, revisar, listo, cancelar, espera, volverT = '
   return (
     <div className="pin">
       <h3>{titulo}</h3><p aria-live="polite">{falta ? `Demasiados intentos. Espera ${falta > 90 ? `${Math.ceil(falta / 60)} min` : `${falta} s`}.` : mal ? 'Ese PIN no es. Intenta otra vez.' : sub}</p>
-      <div className={`pin-puntos ${mal ? 'mal' : ''}`} aria-label={`${p.length} de 4`}>{[0, 1, 2, 3].map((i) => <i key={i} className={p.length > i ? 'on' : ''} />)}</div>
+      <div className={`pin-puntos ${mal ? 'mal' : ''}`} aria-label={`${p.length} de 4`}>{[0, 1, 2, 3].map((i) => <svg key={i} viewBox="0 0 128 235" className={p.length > i ? 'on' : ''}><path d={GOTA.d} /><path className="ll" d={GOTA.d} /></svg>)}</div>
       <div className="teclado">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button type="button" key={d} onClick={() => void poner(d)}>{d}</button>)}
         {cancelar ? <button type="button" className="txt" onClick={cancelar}>{volverT}</button> : <span />}

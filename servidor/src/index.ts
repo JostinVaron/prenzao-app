@@ -160,8 +160,8 @@ export class Sala extends DurableObject<Env> {
     const l = this.sql.exec("SELECT w.id,w.at,w.v,r.c FROM web w JOIN reg r ON r.d='w/'||w.id ORDER BY w.at").toArray() as { id: string; at: number; v: string; c: string }[];
     return { l, num: this.sql.exec("SELECT k,v FROM kv WHERE k LIKE 'num:%'").toArray() as { k: string; v: string }[] };
   }
-  recibir(x: { l: { id: string; at: number; v: string; c: string }[]; num: { k: string; v: string }[] }) {
-    for (const p of x.l) { if (this.ver(p.id)) continue; this.sql.exec('INSERT INTO web(id,at,v) VALUES(?,?,?)', p.id, p.at, p.v); this.escribir(`w/${p.id}`, p.c); }
+  recibir(x: { l: { id: string; at: number; v: string; c: string }[]; num: { k: string; v: string }[] }, mudanza = false) {
+    for (const p of x.l) { if (this.ver(p.id)) continue; const s = JSON.parse(p.v) as Seguimiento; this.sql.exec('INSERT INTO web(id,at,v) VALUES(?,?,?)', p.id, p.at, p.v); if (!mudanza || (s.estado === 'nuevo' && p.at > Date.now() - 86400_000)) this.escribir(`w/${p.id}`, p.c); }
     for (const n of x.num) if (!this.leer(n.k)) this.anotar(n.k, n.v);
   }
   soltar() { this.sql.exec('DELETE FROM web'); this.sql.exec("DELETE FROM reg WHERE d LIKE 'w/%'"); for (const w of this.ctx.getWebSockets()) try { w.close(4001, 'otra sala'); } catch { /* ya cerrada */ } }
@@ -258,10 +258,11 @@ export class Puerta extends DurableObject<Env> {
   async ver() { return (await this.ctx.storage.get<string>("sala")) ?? null; }
   async abrir(sala: string, codigo: string) {
     const ya = await this.ver();
-    if (ya) return ya === sala ? 'ok' : 'ocupada';
-    if ((await sha(codigo.toUpperCase().replace(/[^A-Z0-9]/g, ''))) !== this.env.ACTIVACION) { await new Promise((r) => setTimeout(r, 1500)); return 'codigo'; }
+    if (ya === sala) return { r: 'ok' };
+    if ((await sha(codigo.toUpperCase().replace(/[^A-Z0-9]/g, ''))) !== this.env.ACTIVACION) { await new Promise((r) => setTimeout(r, 1500)); return { r: 'codigo' }; }
+    // quien tiene el código es el dueño: si la página estaba en una instalación anterior, se pasa a esta
     await this.ctx.storage.put('sala', sala);
-    return 'ok';
+    return { r: 'ok', antes: ya ?? undefined };
   }
   /** Peticiones, quejas y reclamos: el cliente se lleva número y fecha, y el negocio las lee en la app. */
   async radicar(x: Record<string, string>, ip: string) {
@@ -313,10 +314,10 @@ export default {
         if (b.pqr) return json({ l: (await p.ver()) === b.sala ? await p.peticiones() : [] });
         if (b.nueva) { if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido'); await p.pasar(b.sala, b.nueva); abierta = null; return json({ ok: true }); }
         if (b.codigo === undefined) { const s = await p.ver(); return json({ estado: !s ? 'libre' : s === b.sala ? 'mia' : 'ocupada', esperan: s ? undefined : (await env.SALA.getByName(ESPERA).entregar()).l.length }); }
-        const r = await p.abrir(b.sala, b.codigo);
+        const { r, antes } = await p.abrir(b.sala, b.codigo);
         abierta = null;
-        if (r === 'ok') { const e = env.SALA.getByName(ESPERA), x = await e.entregar(); if (x.l.length) { await env.SALA.getByName(b.sala).recibir(x); await e.soltar(); } }
-        return r === 'ok' ? json({ estado: 'mia' }) : mal(r === 'codigo' ? 'Ese código no es' : 'La página ya está conectada a otro negocio', 403);
+        if (r === 'ok') { const e = env.SALA.getByName(ESPERA), x = await e.entregar(); if (x.l.length) { await env.SALA.getByName(b.sala).recibir(x); await e.soltar(); } if (antes) await env.SALA.getByName(b.sala).recibir(await env.SALA.getByName(antes).entregar(), true); }
+        return r === 'ok' ? json({ estado: 'mia' }) : mal('Ese código no es', 403);
       }
       if (u.pathname === '/api/pqr' && req.method === 'POST') {
         const b = JSON.parse((await req.text()).slice(0, 6000)) as Record<string, unknown>, t = (k: string, n: number) => String(b[k] ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
