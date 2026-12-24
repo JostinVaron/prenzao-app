@@ -3,7 +3,7 @@ name: Servidor de pedidos (Cloudflare)
 # Publica la carpeta servidor/ sin usar la app de Cloudflare en GitHub.
 on:
   push:
-    branches: ['v1-prenzao']
+    branches: ['v1-prenzao', 'pruebas'] # pruebas publica en pruebas.prenzao.com; v1-prenzao, en prenzao.com
     paths: ['servidor/**', 'src/**', 'public/**', 'package.json', 'vite.config.ts', '.github/workflows/servidor.yml']
   workflow_dispatch:
   workflow_call: # lo llama la compilación de Android para dejar el APK nuevo en prenzao.com/app
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: servidor
+  group: servidor-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      VITE_AMBIENTE: ${{ github.ref_name == 'pruebas' && 'pruebas' || '' }}
+      APK: ${{ github.ref_name == 'pruebas' && 'PrenzaoPruebas' || 'Prenzao' }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       WOMPI_PUB: ${{ secrets.WOMPI_PUB }}
@@ -47,17 +49,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          R=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=5" --jq '[.[] | select(.draft|not) | {t: .tag_name, a: [.assets[] | select(.name|endswith(".apk"))][0].url} | select(.a != null)][0]')
+          R=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq "[.[] | select(.draft|not) | {t: .tag_name, a: [.assets[] | select(.name|startswith(\"$APK-\")) | select(.name|endswith(\".apk\"))][0].url} | select(.a != null)][0]")
+          [ -n "$R" ] && [ "$R" != null ] || { echo "Aún no hay instalador de $APK"; exit 0; }
           U=$(echo "$R" | jq -r .a); T=$(echo "$R" | jq -r .t)
-          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$U" -o servidor/public/app/Prenzao.apk
-          unzip -tq servidor/public/app/Prenzao.apk
-          node -e "const t='$T';require('fs').writeFileSync('servidor/public/app/version.json',JSON.stringify({v:t.replace(/^v/,''),n:Number(t.split('build.')[1]||0)}))"
-          ls -la servidor/public/app/Prenzao.apk; cat servidor/public/app/version.json
-      - run: npx wrangler deploy
+          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$U" -o "servidor/public/app/$APK.apk"
+          unzip -tq "servidor/public/app/$APK.apk"
+          node -e "const t='$T';require('fs').writeFileSync('servidor/public/app/version.json',JSON.stringify({v:t.replace(/^(pruebas-)?v/,''),n:Number(t.split('build.')[1]||0)}))"
+          ls -la "servidor/public/app/$APK.apk"; cat servidor/public/app/version.json
+      - name: Publicar en prenzao.com
+        if: github.ref_name != 'pruebas'
+        run: npx wrangler deploy
+        working-directory: servidor
+      - name: Publicar en pruebas.prenzao.com
+        if: github.ref_name == 'pruebas'
+        run: npx wrangler deploy --env pruebas --domain pruebas.prenzao.com || { echo "::warning::El permiso no deja crear pruebas.prenzao.com; queda en workers.dev"; npx wrangler deploy --env pruebas; }
         working-directory: servidor
       # Pagos en línea: se encienden solos el día que existan estos tres secretos
       - name: Llaves de Wompi
-        if: ${{ env.WOMPI_PUB != '' && env.WOMPI_INT != '' && env.WOMPI_EVT != '' }}
+        if: ${{ github.ref_name != 'pruebas' && env.WOMPI_PUB != '' && env.WOMPI_INT != '' && env.WOMPI_EVT != '' }}
         working-directory: servidor
         env:
           WOMPI_PUB: ${{ secrets.WOMPI_PUB }}

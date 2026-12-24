@@ -32,7 +32,7 @@ export function Armar({ m, sede, plato, linea, cerrar, listo }: { m: Menu; sede:
     <div class="velo" onClick={(e) => e.target === e.currentTarget && cerrar()}>
       <div class={`arm ${fase} `} role="dialog" aria-modal="true" aria-label={plato.nombre} ref={caja} tabIndex={-1}>
         <button type="button" class="cierra" aria-label="Cerrar" onClick={cerrar}>×</button>
-        <div class="arm-s"><div class="arm-f"><div class="arm-r"><Foto id={plato.foto} pronto alt={plato.nombre} /></div>{dePrensa && <><Pan /><Pan aba /></>}<i class="humo" /><i class="humo b" /></div>
+        <div class="arm-s"><div class="arm-f"><div class="arm-r"><Foto id={plato.foto} pronto grande alt={plato.nombre} /></div>{dePrensa && <><Pan /><Pan aba /></>}<i class="humo" /><i class="humo b" /></div>
           {combo && <div class="arm-c"><Foto id={COMBO} pronto /></div>}</div>
         <div class="arm-o">
           <h2>{plato.nombre}</h2><p class="pre">{plata(plato.precio[sede])}</p>

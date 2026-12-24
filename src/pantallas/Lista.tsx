@@ -3,22 +3,24 @@ import { useEffect, useState } from 'react';
 import { precioEn } from '../nucleo/carta';
 import { Avisos, enAndroid, Guardia, type EstadoAvisos, type EstadoGuardia } from '../nucleo/cobros';
 import { guardarSede, PRACTICA, useCarta, useNegocio, useSede, useTabla } from '../nucleo/datos';
-import { plural } from '../nucleo/formato';
+import { dinero, plural } from '../nucleo/formato';
 import { turnoAbierto } from '../nucleo/pedidos';
 import { toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import { motor, useSincro } from '../nucleo/sync/estado';
 import type { Sede } from '../nucleo/tipos';
+import { APK, SITIO } from '../nucleo/ambiente';
+import { Reparto } from '../ui/reparto';
 import { leerQR, qrValido } from '../nucleo/qr';
-import { avisar, Boton, Campo, CampoPlata, Enlace, Hoja, Interruptor, Renglon } from '../ui/kit';
+import { avisar, Boton, Campo, Enlace, Hoja, Interruptor, Renglon } from '../ui/kit';
 
 interface Cosa { k: string; t: string; sub: string; ok: boolean; luego?: boolean }
 let g: EstadoGuardia | null = null, b: EstadoAvisos | null = null, pag = '', nueva = '';
-const APK = 'https://prenzao.com/app/Prenzao.apk', mia = Number(__VERSION__.split('build.')[1] ?? 0);
+const mia = Number(__VERSION__.split('build.')[1] ?? 0);
 const oyen = new Set<() => void>();
 const mirar = async () => {
   if (PRACTICA) return;
-  if (enAndroid && mia) void fetch('https://prenzao.com/app/version.json', { cache: 'no-store' }).then((r) => r.json()).then((x: { v: string; n: number }) => { nueva = x.n > mia ? x.v : ''; oyen.forEach((f) => f()); }).catch(() => {});
+  if (enAndroid && mia) void fetch(`${SITIO}/app/version.json`, { cache: 'no-store' }).then((r) => r.json()).then((x: { v: string; n: number }) => { nueva = x.n > mia ? x.v : ''; oyen.forEach((f) => f()); }).catch(() => {});
   if (enAndroid) { g = await Guardia.estado().catch(() => null); b = await Avisos.estado().catch(() => null); }
   const e = await motor().then((m) => m.pagina()).catch(() => ({}) as { estado?: string });
   if (e.estado) pag = e.estado;
@@ -30,7 +32,7 @@ function useLista(): Cosa[] {
   useEffect(() => { const f = () => sube((x) => x + 1); oyen.add(f); void mirar(); const v = () => { if (!document.hidden) void mirar(); }; document.addEventListener('visibilitychange', v); return () => { oyen.delete(f); document.removeEventListener('visibilitychange', v); }; }, [st.conexion]);
   const abren = n.sedes.filter((s) => s.web !== false);
   const sinPrecio = carta.filter((p) => p.active && !precioEn(p, sede.id)), sinRev = carta.filter((p) => p.active && p.porConfirmar).length;
-  const sinHora = abren.filter((s) => !s.abre || !s.cierra), sinLlave = abren.filter((s) => !s.llave?.valor), sinDom = abren.filter((s) => s.canales.includes('domicilio') && !s.domicilio);
+  const sinHora = abren.filter((s) => !s.abre || !s.cierra), sinLlave = abren.filter((s) => !s.llave?.valor);
   const nom = (l: Sede[]) => l.map((s) => s.nombre).join(' y ');
   return [
     ...(nueva ? [{ k: 'nueva', t: 'Hay una versión nueva', sub: 'Tócala, descárgala e instálala encima. No borra nada', ok: false, luego: true }] : []),
@@ -41,11 +43,11 @@ function useLista(): Cosa[] {
       { k: 'guardia', t: 'Suena con la app cerrada', sub: g.corriendo ? 'Está pendiente de los pedidos' : 'Cierra y abre la app para encenderlo', ok: g.corriendo },
       { k: 'bateria', t: 'Que el celular no la duerma', sub: g.bateria ? 'La batería no la apaga' : 'Samsung apaga las apps para ahorrar', ok: g.bateria },
     ] : []),
-    { k: 'llave', t: 'Llave Bre-B para cobrar', sub: sinLlave.length ? `Falta en ${nom(sinLlave)}. Sin ella la página no recibe pedidos` : 'La página ya la muestra', ok: !sinLlave.length },
+    { k: 'llave', t: 'Llave Bre-B para cobrar', sub: sinLlave.length ? `Falta en ${nom(sinLlave)}. Sin ella en la página solo se paga en efectivo` : 'La página ya la muestra', ok: !sinLlave.length },
     { k: 'caja', t: 'Caja abierta', sub: turnoAbierto(turnos, sede.id) ? 'Abierta' : 'Se abre desde Caja, con la base', ok: !!turnoAbierto(turnos, sede.id) },
     { k: 'sonido', t: 'Probar el timbre', sub: 'Escúchalo desde donde vas a estar', ok: true, luego: true },
     ...(enAndroid && b ? [{ k: 'banco', t: 'Los pagos por llave se confirman solos', sub: b.bancos.length && b.permiso ? `Lee los avisos de ${b.bancos.map((x) => x.app).join(' y ')}` : 'Se activa en el celular donde llega el aviso del banco', ok: !!b.bancos.length && b.permiso, luego: true }] : []),
-    { k: 'domicilio', t: 'Valor del domicilio', sub: sinDom.length ? `No se cobra en ${nom(sinDom)}` : 'Fijo', ok: true, luego: true },
+    { k: 'domicilio', t: 'Domicilios', sub: abren.map((s) => `${s.nombre}: ${s.domicilio ? `sin costo hasta ${s.gratisMin ?? 10} min a pie, después ${dinero(s.domicilio)}` : 'sin costo'}`).join('. '), ok: true, luego: true },
     { k: 'precio', t: 'Precios', sub: sinPrecio.length ? `${plural(sinPrecio.length, 'producto', 'productos')} sin precio no se venden: ${sinPrecio.slice(0, 3).map((p) => p.short).join(', ')}` : 'Completos', ok: !sinPrecio.length, luego: true },
     { k: 'rev', t: 'Ingredientes', sub: sinRev ? `${plural(sinRev, 'plato', 'platos')} por aprobar. La página no los muestra` : 'Aprobados', ok: !sinRev, luego: true },
   ];
@@ -79,16 +81,16 @@ export function Lista({ abierta, cerrar, negocio }: { abierta: boolean; cerrar: 
 
 function Datos({ k, cerrar }: { k: string | null; cerrar: () => void }) {
   const n = useNegocio();
-  const [v, setV] = useState<Record<string, { llave: string; nombre: string; dom: number; qr?: string }>>({});
-  useEffect(() => { if (k) setV(Object.fromEntries(n.sedes.map((s) => [s.id, { llave: s.llave?.valor ?? '', nombre: s.llave?.nombre ?? '', dom: s.domicilio, qr: s.llave?.qr }]))); }, [k]);
+  const [v, setV] = useState<Record<string, { llave: string; nombre: string; s: Sede; qr?: string }>>({});
+  useEffect(() => { if (k) setV(Object.fromEntries(n.sedes.map((s) => [s.id, { llave: s.llave?.valor ?? '', nombre: s.llave?.nombre ?? '', s, qr: s.llave?.qr }]))); }, [k]);
   const pon = (id: string, x: object) => setV({ ...v, [id]: { ...v[id], ...x } });
   const guardar = async () => {
-    for (const s of n.sedes) { const x = v[s.id]; if (x) await guardarSede(s.id, k === 'llave' ? { llave: x.llave.trim() ? { ...s.llave, valor: x.llave.trim(), nombre: x.nombre.trim() || undefined, qr: x.qr } : undefined } : { domicilio: x.dom }); }
+    for (const s of n.sedes) { const x = v[s.id]; if (x) await guardarSede(s.id, k === 'llave' ? { llave: x.llave.trim() ? { ...s.llave, valor: x.llave.trim(), nombre: x.nombre.trim() || undefined, qr: x.qr } : undefined } : { domicilio: x.s.domicilio, gratisMin: x.s.gratisMin, maxMin: x.s.maxMin, lat: x.s.lat, lng: x.s.lng }); }
     toque.success(); avisar('Guardado. Ya sale en prenzao.com'); cerrar();
   };
   return (
-    <Hoja abierta={k === 'llave' || k === 'domicilio'} cerrar={cerrar} titulo={k === 'llave' ? 'Llave Bre-B' : 'Valor del domicilio'} sub={k === 'llave' ? 'Es la llave que das para que te transfieran. El cliente ve el nombre para saber que es la correcta.' : 'Lo que paga el cliente por el envío. En cero no se le cobra nada.'} pie={<Boton g onClick={() => void guardar()}>Guardar</Boton>}>
-      {n.sedes.map((s) => v[s.id] && <div key={s.id}><h2 className="sub">{s.nombre}</h2>{k === 'llave' ? <><Campo t="La llave"><input className="entrada" autoComplete="off" autoCapitalize="none" value={v[s.id].llave} onChange={(e) => pon(s.id, { llave: e.target.value })} /></Campo><Campo t="A nombre de quién está"><input className="entrada" autoComplete="off" value={v[s.id].nombre} onChange={(e) => pon(s.id, { nombre: e.target.value })} /></Campo>{!!v[s.id].llave && !LLAVE.test(v[s.id].llave.trim()) && <div className="ojo">Revisa la llave. Puede ser tu celular, tu correo, tu cédula o una que empieza por @.</div>}{!!v[s.id].llave && !v[s.id].nombre.trim() && <div className="ojo">Falta el nombre. Con él, el cliente sabe que le paga a la persona correcta.</div>}<LeerQR qr={v[s.id].qr} poner={(qr) => pon(s.id, { qr })} />{n.sedes.length > 1 && !!v[s.id].llave && n.sedes.some((x) => v[x.id]?.llave !== v[s.id].llave) && <Enlace onClick={() => setV(Object.fromEntries(n.sedes.map((x) => [x.id, { ...v[x.id], llave: v[s.id].llave, nombre: v[s.id].nombre, qr: v[s.id].qr }])))}>Usar esta misma en todas las sedes</Enlace>}</> : <Campo t="Valor"><CampoPlata v={v[s.id].dom} poner={(dom) => pon(s.id, { dom })} /></Campo>}</div>)}
+    <Hoja abierta={k === 'llave' || k === 'domicilio'} cerrar={cerrar} titulo={k === 'llave' ? 'Llave Bre-B' : 'Domicilios'} sub={k === 'llave' ? 'Es la llave que das para que te transfieran. El cliente ve el nombre para saber que es la correcta.' : 'La página mide la distancia y le dice al cliente cuánto vale antes de pedir.'} pie={<Boton g onClick={() => void guardar()}>Guardar</Boton>}>
+      {n.sedes.map((s) => v[s.id] && <div key={s.id}><h2 className="sub">{s.nombre}</h2>{k === 'llave' ? <><Campo t="La llave"><input className="entrada" autoComplete="off" autoCapitalize="none" value={v[s.id].llave} onChange={(e) => pon(s.id, { llave: e.target.value })} /></Campo><Campo t="A nombre de quién está"><input className="entrada" autoComplete="off" value={v[s.id].nombre} onChange={(e) => pon(s.id, { nombre: e.target.value })} /></Campo>{!!v[s.id].llave && !LLAVE.test(v[s.id].llave.trim()) && <div className="ojo">Revisa la llave. Puede ser tu celular, tu correo, tu cédula o una que empieza por @.</div>}{!!v[s.id].llave && !v[s.id].nombre.trim() && <div className="ojo">Falta el nombre. Con él, el cliente sabe que le paga a la persona correcta.</div>}<LeerQR qr={v[s.id].qr} poner={(qr) => pon(s.id, { qr })} />{n.sedes.length > 1 && !!v[s.id].llave && n.sedes.some((x) => v[x.id]?.llave !== v[s.id].llave) && <Enlace onClick={() => setV(Object.fromEntries(n.sedes.map((x) => [x.id, { ...v[x.id], llave: v[s.id].llave, nombre: v[s.id].nombre, qr: v[s.id].qr }])))}>Usar esta misma en todas las sedes</Enlace>}</> : <Reparto d={v[s.id].s} poner={(c) => pon(s.id, { s: { ...v[s.id].s, ...c } })} />}</div>)}
     </Hoja>
   );
 }

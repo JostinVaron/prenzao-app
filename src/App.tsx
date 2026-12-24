@@ -31,6 +31,7 @@ import { alConfirmar, enAndroid, montarGuardia, vigilarPagos } from './nucleo/co
 import { Lista, useFaltan } from './pantallas/Lista';
 import { Conectar } from './ui/conectar';
 import { Vigia } from './ui/vigia';
+import { PRUEBAS } from './nucleo/ambiente';
 
 // lo que no hace falta para vender se carga después: el primer arranque pesa menos
 const Negocio = lazy(() => import('./puestos/Negocio').then((m) => ({ default: m.Negocio })));
@@ -50,9 +51,15 @@ export default function App() {
   useEffect(() => { alConfirmar((t) => avisar(t)); return vigilarPagos(); }, []);
   // con la app cerrada, este teléfono sigue pendiente de prenzao.com
   useEffect(() => { if (enAndroid && a.onboarded) void motor().then((m) => { const t = m.timbre(); return montarGuardia(!!t && a.guardia !== false, t?.url, t?.clave); }); }, [vinc, a.onboarded, a.guardia, hs]);
-  return <>{!a.onboarded ? <Inicio /> : !a.sede ? <DondeEsta /> : !dentro || !a.personId ? <div className="todo"><Esperan /><div className="cuerpo"><Entrar /></div></div> : <Jornada />}<Autorizaciones /><Avisos />{PRACTICA && <Suspense><Guia /></Suspense>}</>;
+  return <div className="marco"><Ensayo /><div className="marco-c">{!a.onboarded ? <Inicio /> : !a.sede ? <DondeEsta /> : !dentro || !a.personId ? <div className="todo"><Esperan /><div className="cuerpo"><Entrar /></div></div> : <Jornada />}</div><Autorizaciones /><Avisos />{PRACTICA && <Suspense><Guia /></Suspense>}</div>;
 }
 
+/** Siempre se sabe si lo que se hace cuenta de verdad. Cuando el negocio arranca oficialmente, la franja se va. */
+function Ensayo() {
+  const n = useNegocio(), a = useAjustes();
+  if (PRACTICA || (!PRUEBAS && (n.oficial || !a.onboarded))) return null;
+  return <div className={`ensayo ${PRUEBAS ? 'pru' : ''}`} role="status"><b>{PRUEBAS ? 'App de pruebas' : 'Ensayo'}</b><span>{PRUEBAS ? 'Nada de aquí llega al negocio' : 'Todavía no vendemos de verdad'}</span></div>;
+}
 const TONO: Record<Puesto, Tono> = { caja: 'naranja', cocina: 'espresso', domicilios: 'dorado', negocio: 'ajo', turnos: 'naranja' };
 const BARRA: Record<Tono, string> = { naranja: '#E65404', espresso: '#30261D', dorado: '#E1A526', ajo: '#EFDBB4', verde: '#006939' };
 

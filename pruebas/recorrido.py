@@ -58,7 +58,7 @@ async def main():
         await pin(a, '2580'); await pin(a, '2580'); rec = await a.locator('.codigo').inner_text(); await btn(a, 'Ya lo anoté'); await turno(a, 0); ok(True, 'primer equipo listo, con dueño y PIN')
         h = (await tabla(a, 'people'))[0]; ok(h['pinHash'].startswith('v2$') and '2580' not in json.dumps(h) and rec not in json.dumps(h), 'ni el PIN ni el código quedan escritos')
         await puesto(a, 'Negocio'); await reng(a, 'El equipo'); await btn(a, 'Agregar persona'); await a.locator('[aria-modal] .entrada').first.fill('Cajera prueba'); await btn(a, 'Guardar'); await a.wait_for_timeout(300); await casa(a)
-        await puesto(a, 'Caja'); n1 = await pedido(a, [('Prenzados', 0)]); n2 = await pedido(a, [('Hamburguesas', 0), ('Prenzados', 2)], False); ok((n1, n2) == ('1', '2'), 'dos pedidos, uno pago y otro por cobrar')
+        await puesto(a, 'Caja'); n1 = await pedido(a, [('Prenzaos', 0)]); n2 = await pedido(a, [('Hamburguesas', 0), ('Prenzaos', 2)], False); ok((n1, n2) == ('1', '2'), 'dos pedidos, uno pago y otro por cobrar')
         codigo = await a.evaluate(LLAVE)
         B, q = await equipo(360, 740)
         await reng(q, 'Conectar con otro equipo'); await q.locator('.entrada').fill(codigo); await btn(q, 'Conectar'); await q.locator('.btn:not([disabled])', has_text='Seguir').tap(timeout=25000)
@@ -74,11 +74,11 @@ async def main():
         await btn(q, 'Listo el 1'); await a.locator('.pend', has_text='entregar').wait_for(); ok(True, 'lo listo aparece en la caja')
         await q.locator('.aviso button', has_text='Deshacer').tap(); await a.locator('.pend', has_text='entregar').wait_for(state='detached'); ok(True, 'deshacer viaja al otro equipo')
         # dejar en espera y retomar
-        await cat(a, 'Prenzados', 1); await a.locator('.enlace', has_text='espera').tap(); ok(await a.locator('.cta-r').count() == 0, 'queda en espera y la caja libre'); await a.locator('.pend', has_text='espera').tap(); await a.locator('.reng').first.tap(); ok(await a.locator('.cta-r').count() == 1, 'y se retoma igual'); await a.locator('.enlace', has_text='Borrar todo').tap()
+        await cat(a, 'Prenzaos', 1); await a.locator('.enlace', has_text='espera').tap(); ok(await a.locator('.cta-r').count() == 0, 'queda en espera y la caja libre'); await a.locator('.pend', has_text='espera').tap(); await a.locator('.reng').first.tap(); ok(await a.locator('.cta-r').count() == 1, 'y se retoma igual'); await a.locator('.enlace', has_text='Borrar todo').tap()
         # sin internet los dos: cambios cruzados sobre el mismo pedido
         await A.set_offline(True); await B.set_offline(True)
         await a.locator('[data-g=menu]').tap(); await reng(a, 'Pedidos de hoy'); await a.locator('button.reng', has_text='Hamburguesa').first.tap(); await reng(a, 'Cambiar el pedido'); await cat(a, 'Patacones', 0); await btn(a, 'Guardar'); await a.wait_for_selector('.cta-nada')
-        await q.locator('.vistas button', has_text='Todos').tap(); await btn(q, 'Listo el 2'); await q.locator('.vistas button', has_text='Uno').tap(); await casa(q); await puesto(q, 'Caja'); m4 = await pedido(q, [('Prenzados', 3)]); k4 = await pedido(a, [('Prenzados', 4)]); ok(m4 == k4 == '4', 'sin señal los dos siguen vendiendo')
+        await q.locator('.vistas button', has_text='Todos').tap(); await btn(q, 'Listo el 2'); await q.locator('.vistas button', has_text='Uno').tap(); await casa(q); await puesto(q, 'Caja'); m4 = await pedido(q, [('Prenzaos', 3)]); k4 = await pedido(a, [('Prenzaos', 4)]); ok(m4 == k4 == '4', 'sin señal los dos siguen vendiendo')
         await A.set_offline(False); await B.set_offline(False)
         for i in range(45):
             await a.wait_for_timeout(700); x, y = await tabla(a, 'orders'), await tabla(q, 'orders')
@@ -88,7 +88,7 @@ async def main():
         await casa(a); await puesto(a, 'Cocina'); nums = {await a.locator('.reloj .num').inner_text(), *(await a.locator('.siguen .num').all_inner_texts())}; ok('4B' in nums, f'los dos números 4 se distinguen: {sorted(nums)}')
         # WhatsApp escrito por una persona
         await casa(a); await puesto(a, 'Caja'); await a.locator('[data-g=menu]').tap(); await reng(a, 'WhatsApp'); await a.locator('textarea').fill('Hola buenas noches 😋 me regala 2 prenzados mexicanos y una salchipapa de la casa sin huevo, con 100 mil. cra 26 # 48c-07 sur, soy Camila 3001234567 urgente'); await btn(a, 'Leer pedido')
-        t = await a.locator('.cta').inner_text(); ok('Prenzado Mexicano' in t and 'Salchipapa De la Casa' in t and 'huevo' in t.lower(), 'lee el mensaje de WhatsApp'); ok('cra 26 # 48c-07 sur' in t.lower(), 'saca la dirección')
+        t = await a.locator('.cta').inner_text(); ok('Prenzao Mexicano' in t and 'Salchipapa De la Casa' in t and 'huevo' in t.lower(), 'lee el mensaje de WhatsApp'); ok('cra 26 # 48c-07 sur' in t.lower(), 'saca la dirección')
         await a.locator('[data-g=cobrar]').tap(); ok((await a.locator('.billete[aria-pressed=true]').inner_text()).startswith('$100.000'), 'y el billete con que paga'); await a.locator('.ficha', has_text='Aún no paga').tap(); await btn(a, 'Dejarlo esperando'); await a.wait_for_selector('.hecho')
         n = await a.locator('.sand .num').inner_text(); await btn(a, 'Otro pedido'); await a.locator('[data-g=menu]').tap(); await reng(a, 'Pedidos de hoy'); await a.locator('button.reng', has_text='Salchipapa').first.tap(); await reng(a, 'Cocinar sin cobrar'); await a.wait_for_timeout(300); await casa(a); await puesto(a, 'Cocina'); ok(await a.locator('.reloj .num').inner_text() == n, 'el que tiene afán sale de primero'); await btn(a, f'Listo el {n}')
         # domicilio completo desde el otro equipo
@@ -118,7 +118,7 @@ async def main():
         await casa(q); await q.locator('.soy button').first.tap(); await reng(q, 'Tunal'); await q.wait_for_timeout(300); await puesto(q, 'Cocina'); ok(await q.locator('.reloj').count() == 0, 'Tunal no ve los pedidos de Express')
         # llave nueva
         await puesto(a, 'Negocio'); await reng(a, 'Ajustes'); await reng(a, 'Equipos conectados'); await a.locator('.enlace', has_text='Se perdió').tap(); await btn(a, 'Cambiar la llave'); await a.wait_for_selector('.qr img'); ok(await a.evaluate(LLAVE) != codigo, 'llave nueva: el equipo perdido queda por fuera')
-        await a.keyboard.press('Escape'); await a.wait_for_timeout(300); await casa(a); antes = len(await tabla(q, 'orders')); await puesto(a, 'Caja'); await pedido(a, [('Prenzados', 1)]); await a.wait_for_timeout(2500); ok(len(await tabla(q, 'orders')) == antes, 'y ya no recibe pedidos nuevos')
+        await a.keyboard.press('Escape'); await a.wait_for_timeout(300); await casa(a); antes = len(await tabla(q, 'orders')); await puesto(a, 'Caja'); await pedido(a, [('Prenzaos', 1)]); await a.wait_for_timeout(2500); ok(len(await tabla(q, 'orders')) == antes, 'y ya no recibe pedidos nuevos')
         # abrir sin internet
         await a.evaluate('navigator.serviceWorker.ready.then(()=>1)'); await a.wait_for_timeout(1500); await A.set_offline(True); await a.reload(); await a.wait_for_selector('.pin'); await pin(a, '4682'); await a.wait_for_selector('.tomar'); ok(await a.evaluate("document.fonts.load('20px Prenzao').then(l=>l.length>0)"), 'abre sin internet, en el puesto donde estaba y con nuestra letra')
         await b.close()

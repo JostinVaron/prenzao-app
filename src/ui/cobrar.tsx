@@ -49,7 +49,7 @@ export function Cobrar({ tono, total, sugerido, contraentrega: alRecibir, despue
           {m === EF && (otro ? <><Grupo t="¿Cuánto te da?"><Precio llana v={dio} /></Grupo><Teclado v={dio} poner={setDio} /></> : (
             <Grupo t={contraentrega ? '¿Con qué billete? Si no sabes, sigue' : '¿Con cuánto paga?'}><div className="billetes" data-g="billete">
               <button type="button" className="billete" onClick={() => { toque.tap(); efectivo(total); }}>Exacto</button>
-              {billetesProbables(total).slice(0, 4).map((b) => <button type="button" key={b} className="billete" aria-pressed={dio === b} onClick={() => { toque.tap(); efectivo(b); }}>{dinero(b)}<small>{contraentrega ? 'Lleva' : 'Devuelve'} {dinero(b - total)}</small></button>)}
+              {(dio && !billetesProbables(total).slice(0, 4).includes(dio) ? [...billetesProbables(total).slice(0, 3), dio].sort((x, y) => x - y) : billetesProbables(total).slice(0, 4)).map((b) => <button type="button" key={b} className="billete" aria-pressed={dio === b} onClick={() => { toque.tap(); efectivo(b); }}>{dinero(b)}<small>{contraentrega ? 'Lleva' : 'Devuelve'} {dinero(b - total)}</small></button>)}
               <button type="button" className="billete" onClick={() => { toque.tap(); setDio(0); setOtro(true); }}>Otro</button>
             </div></Grupo>
           ))}

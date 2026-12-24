@@ -152,8 +152,8 @@ export function abrirWhatsApp(phone: string | undefined, text: string) {
   window.open(`https://wa.me/${digits}?text=${encodeURIComponent(text)}`, '_blank');
 }
 
-export function abrirMapa(address: string) {
-  const q = encodeURIComponent(`${address}, Bogotá, Colombia`);
+export function abrirMapa(address: string, p?: { lat: number; lng: number }) {
+  const q = p ? `${p.lat},${p.lng}` : encodeURIComponent(`${address}, Bogotá, Colombia`);
   window.open(`https://www.google.com/maps/search/?api=1&query=${q}`, '_blank');
 }
 

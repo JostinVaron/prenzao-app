@@ -96,12 +96,20 @@ npm run build      # tipos + pruebas + build
 
 El *modo liviano* quita las animaciones y se activa solo con poca memoria o procesador (se cambia en *Ajustes, Este equipo*). Lo que no hace falta para vender se carga después.
 
-## Dominio
+## Dos entornos
 
-Con `app.prenzao.com` apuntando a GitHub Pages, los enlaces para clientes usan ese dominio solos. Para compilar el APK con él: `VITE_WEB=https://app.prenzao.com/`.
+| | Pruebas | Oficial |
+|---|---|---|
+| Rama | `pruebas` | `v1-prenzao` |
+| Página | pruebas.prenzao.com | prenzao.com |
+| Servidor y base de datos | `prenzao-pruebas` | `prenzao-pedidos` |
+| App | «Prenzao Pruebas», ícono oscuro | «Prenzao» |
+
+No comparten nada. Todo cambio va primero a `pruebas`; se pasa a `v1-prenzao` solo cuando Jostin lo aprueba.
+En la app oficial, mientras no se prenda *Negocio, Ajustes, Ya vendemos de verdad*, la página muestra la carta pero no recibe pedidos (Ensayo).
 
 ## Publicar
 
-- `push` a `main`: actualiza la web, y si el mensaje dice `[release]` publica el APK oficial.
-- `push` a una rama `v1-*`: publica un APK **de prueba**.
+- `push` a `pruebas` o a `v1-prenzao`: compila el APK de ese entorno, publica su servidor y su página.
 - El APK se firma con el secreto `PRENZAO_SIGNING`. Sin esa misma firma Android no deja actualizar encima.
+- Fotos nuevas de platos: ponlas en `servidor/web/fuente/fotos` y corre `python3 servidor/herramientas/fotos.py`.

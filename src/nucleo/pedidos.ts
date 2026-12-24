@@ -30,7 +30,7 @@ export interface Borrador {
 
 const limpiarCliente = (c?: Pedido['customer']): Pedido['customer'] => {
   if (!c) return undefined;
-  const r = { name: c.name?.trim() || undefined, phone: soloDigitos(c.phone ?? '') || undefined, address: c.address?.trim() || undefined, urgent: c.urgent || undefined };
+  const r = { name: c.name?.trim() || undefined, phone: soloDigitos(c.phone ?? '') || undefined, address: c.address?.trim() || undefined, urgent: c.urgent || undefined, lugar: c.lugar, distancia: c.distancia };
   return Object.values(r).some(Boolean) ? r : undefined;
 };
 const vaACocina = (rs: Renglon[]) => rs.some((r) => CATEGORIAS.find((c) => c.id === mem.products.m.get(r.productId)?.category)?.cocina ?? true);

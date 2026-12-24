@@ -28,13 +28,6 @@ export function hora(ts: number): string {
 export const horaCorta = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`;
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-export function nombreDia(dia: string, hoy: string): string {
-  if (dia === hoy) return 'Hoy';
-  if (dia === moverDia(hoy, -1)) return 'Ayer';
-  const [y, m, d] = dia.split('-').map(Number);
-  return `${DIAS[new Date(y, m - 1, d).getDay()]} ${d} ${MESES[m - 1]}`;
-}
 export const diaCorto = (dia: string) => {
   const [y, m, d] = dia.split('-').map(Number);
   return `${DIAS[new Date(y, m - 1, d).getDay()].slice(0, 3)} ${d}`;

@@ -2,9 +2,20 @@
   "name": "prenzao-pedidos",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"], "not_found_handling": "single-page-application" },
+  // las páginas pasan por el servidor para salir con la carta de ahora ya puesta; fotos, letra y código salen directo
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/", "/carta", "/1", "/2", "/3", "/4", "/5", "/6"], "not_found_handling": "none" },
   "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }, { "name": "PUERTA", "class_name": "Puerta" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala", "Puerta"] }],
-  "vars": { "ACTIVACION": "15b1e5cf6f39865823b78dd520e4294609483c590a0fbfa4c26b3e53dd89decf" }, // huella del código de activación; el código no se guarda aquí
-  "observability": { "enabled": true }
+  "vars": { "AMBIENTE": "oficial", "ACTIVACION": "15b1e5cf6f39865823b78dd520e4294609483c590a0fbfa4c26b3e53dd89decf" }, // huella del código de activación; el código no se guarda aquí
+  "observability": { "enabled": true },
+  // Pruebas: otro servidor, otra base de datos y otra dirección. Nada de lo que pase allá toca a prenzao.com
+  "env": {
+    "pruebas": {
+      "name": "prenzao-pruebas",
+      "workers_dev": true,
+      "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "Sala" }, { "name": "PUERTA", "class_name": "Puerta" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala", "Puerta"] }],
+      "vars": { "AMBIENTE": "pruebas", "ACTIVACION": "d706fa5e6f6717761c9ef5e9bb3ac635e7101cbf4f41b07319b523c2c8b6307c" }
+    }
+  }
 }

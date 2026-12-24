@@ -10,7 +10,7 @@ export interface Datos { nombre: string; celular: string; direccion: string }
 export const EXTRAS = 'combos-y-adicionales', COMBO = 'combo-papas-y-gaseosa';
 export const PUNTO: Record<number, string> = { 1: 'Mesa 1', 2: 'Mesa 2', 3: 'Mesa 3', 4: 'Caja', 5: 'Barra 1', 6: 'Barra 2' };
 /** Los QR impresos llevan estas direcciones: /1 a /6. Todos están en Tunal. */
-export const punto = (() => { const m = location.pathname.match(/^\/([1-6])\/?$/); return m ? Number(m[1]) : 0; })();
+export const punto = typeof location === 'undefined' ? 0 : (() => { const m = location.pathname.match(/^\/([1-6])\/?$/); return m ? Number(m[1]) : 0; })();
 
 export const plata = (n: number) => `$${Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '.')}`;
 /** En minúscula, menos las siglas. */
@@ -41,12 +41,12 @@ const proxima = (abre: string) => { const t = Date.now(), d = new Date(t - 5 * 3
 /** La carta de siempre, mientras llega la del servidor. */
 const base = (): Menu => ({ ...(BASE as unknown as MenuWeb), dia: new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10), sedes: BASE.sedes.map((s) => ({ ...(s as unknown as SedeWeb), abierto: true, porque: '' as const, para: aHora(s.abre, s.cierra) ? undefined : proxima(s.abre) })) });
 /** La carta se refresca sola: si algo se acaba o la sede cierra, se ve sin recargar. */
-export function useMenu() {
-  const [m, setM] = useState<Menu>(() => { const g = memoria.leer<{ at: number; m: Menu } | null>('pz.menu5', null); return g && Date.now() - g.at < 600_000 ? g.m : base(); });
+export function useMenu(puesto?: Menu, vieja = true) {
+  const [m, setM] = useState<Menu>(() => { if (puesto) return puesto; const g = memoria.leer<{ at: number; m: Menu } | null>('pz.menu6', null); return g && Date.now() - g.at < 600_000 ? g.m : base(); });
   useEffect(() => {
     let vivo = true;
-    const traer = () => pedirJson<Menu>('/api/menu').then((x) => { if (!vivo) return; setM(x); memoria.poner('pz.menu5', { at: Date.now(), m: x }); }).catch(() => { /* sin señal: sigue la última que se vio */ });
-    void traer();
+    const traer = () => pedirJson<Menu>('/api/menu').then((x) => { if (!vivo) return; setM(x); memoria.poner('pz.menu6', { at: Date.now(), m: x }); }).catch(() => { /* sin señal: sigue la última que se vio */ });
+    if (!puesto || vieja) void traer();
     const t = setInterval(() => { if (!document.hidden) void traer(); }, 30000);
     const v = () => { if (!document.hidden) void traer(); };
     document.addEventListener('visibilitychange', v);

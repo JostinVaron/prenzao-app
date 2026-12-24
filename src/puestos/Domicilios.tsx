@@ -75,10 +75,10 @@ export function Domicilios({ puestos }: { puestos: () => void }) {
       pie={<><div className="cuenta-pie"><span>{debe > 0 ? 'Cobra' : 'Ya está pago'}</span>{debe > 0 && <Precio v={debe} />}</div><Boton g data-g="llegue" onClick={() => (debe > 0 ? ir({ v: 'cobrar', id: o.id }) : void avanzarConDeshacer(o, et(o), 'entregado'))}>{debe > 0 ? 'Ya llegué' : 'Entregado'}</Boton></>}>
       <div className="dos">
         <div>
-          <p className="dir">{limpiar(o.customer?.address ?? 'Sin dirección')}</p>
+          <p className="dir">{limpiar(o.customer?.address ?? 'Sin dirección')}</p>{o.customer?.distancia && <p className="apunte">{o.customer.distancia}</p>}
           <p className="grande">{deQuien(o)}{o.customer?.phone ? `, ${celular(o.customer.phone)}` : ''}</p>
           <div className="acc3" data-g="acciones">
-            {o.customer?.address && <Boton tono="espresso" onClick={() => abrirMapa(o.customer!.address!)}>Ver mapa</Boton>}
+            {o.customer?.address && <Boton tono="espresso" onClick={() => abrirMapa(o.customer!.address!, o.customer!.lugar)}>Ver mapa</Boton>}
             {o.customer?.phone && <Boton tono="espresso" onClick={() => llamar(o.customer!.phone!)}>Llamar</Boton>}
             <Boton tono="verde" onClick={() => setEscribir(true)}>Escribirle</Boton>
           </div>

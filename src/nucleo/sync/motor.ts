@@ -5,16 +5,13 @@
 //  · Lo que llega se aplica en orden y se recuerda hasta dónde: al volver, solo se trae lo que falta.
 //  · El contenido viaja cifrado; el servidor no puede leerlo.
 import { db, mem, mutar, onCambioLocal, recibirLote, verAjustes } from '../datos';
+import { SERVIDORES as DE_SIEMPRE } from '../ambiente';
 import { menuPublico, pedidoDeWeb, estadoParaWeb, type CrudoWeb } from '../web';
 import { TABLAS, type NombreTabla, type Pedido, type Sinc } from '../tipos';
 import { b64url, deriveKeys, fromB64url, makePairCode, opaqueId, open, randomSecret, seal, type BizKeys } from './cifrado';
 import { ponerEsperan, publicar, type Esperando } from './estado';
 
-const SERVIDORES: string[] = (() => {
-  try { const o = localStorage.getItem('prenzao.servidor'); if (o) return [o]; } catch { /* sin almacenamiento */ }
-  // la segunda dirección es el mismo servidor: sirve si el dominio falla
-  return import.meta.env.VITE_SERVIDOR ? [import.meta.env.VITE_SERVIDOR] : ['https://prenzao.com', 'https://prenzao-pedidos.varonjostin.workers.dev'];
-})();
+const SERVIDORES: string[] = import.meta.env.VITE_PRUEBA ? [localStorage.getItem('prenzao.servidor') ?? 'http://localhost:8787'] : import.meta.env.VITE_SERVIDOR ? [import.meta.env.VITE_SERVIDOR] : DE_SIEMPRE;
 interface Config { secret?: string; name?: string; seq?: number; epoca?: string; todo?: 1 }
 type Fila = [d: string, seq: number, c: string];
 type Vuelo = { key: string; at: number; d: string; c: string; seq?: number; t0: number };

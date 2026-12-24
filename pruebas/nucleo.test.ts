@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { envio } from '../src/nucleo/cerca';
 import { billetesProbables, cuentaCaja, estadoPago, etiquetas, saldo, totalDe } from '../src/nucleo/cuentas';
 import { canon, fusionar } from '../src/nucleo/fusion';
-import { CARTA, ingredientesDe, llano, visibleEn } from '../src/nucleo/carta';
+import { CARTA, ingredientesDe, llano, prenzaos, visibleEn } from '../src/nucleo/carta';
 import { codigoCorrecto, codigoNuevo, hashCodigo, hashPin, pinCorrecto, puedeAutorizar, puestosDe, rolDe } from '../src/nucleo/datos';
 import { normalizar } from '../src/nucleo/migrar';
 import { encodeLinkOrder, leerWhatsApp } from '../src/nucleo/lector';
@@ -171,4 +172,23 @@ describe('quién entra y qué puede', () => {
 describe('ingredientes', () => {
   it('separa por comas y por «y», sin adjetivos', () => expect(ingredientesDe({ description: 'Jugoso pollo desmechado, piña en trozos, queso mozzarella y salsa de ajo.' })).toEqual(['Pollo desmechado', 'Piña en trozos', 'Queso mozzarella', 'Salsa de ajo']));
   it('buscar no depende de tildes', () => expect(llano('Champiñón')).toBe('champinon'));
+});
+
+describe('domicilio por cercanía', () => {
+  const s = { domicilio: 2000, gratisMin: 10, lat: 4.5806, lng: -74.13202 };
+  it('cerca va sin costo, lejos se cobra, y muy lejos no se lleva', () => {
+    expect(envio(s, { lugar: { lat: 4.5835, lng: -74.1335 } })).toMatchObject({ valor: 0, min: 7 });
+    expect(envio(s, { lugar: { lat: 4.6, lng: -74.12 } }).valor).toBe(2000);
+    expect(envio({ ...s, maxMin: 15 }, { lugar: { lat: 4.6, lng: -74.12 } }).lejos).toBe(true);
+  });
+  it('sin ubicación se le cree al cliente, y si la sede no cobra nunca se cobra', () => {
+    expect([envio(s, { cerca: true }).valor, envio(s, {}).valor, envio({ ...s, domicilio: 0 }, {}).valor, envio({ ...s, gratisMin: 0 }, { cerca: true }).valor]).toEqual([0, 2000, 0, 2000]);
+  });
+  it('nunca cobra más de lo que puso la sede, venga lo que venga', () => {
+    for (let i = 0; i < 5000; i++) { const r = envio(s, { lugar: { lat: (Math.random() - .5) * 200, lng: (Math.random() - .5) * 400 }, cerca: Math.random() > .5 }); expect(r.valor === 0 || r.valor === 2000).toBe(true); }
+    expect(envio(s, { lugar: { lat: 'x', lng: null } }).valor).toBe(2000);
+  });
+});
+describe('se llaman prenzaos', () => {
+  it('corrige los nombres guardados y no toca lo demás', () => { expect([prenzaos('Prenzado Mixto'), prenzaos('Los prenzados'), prenzaos('Pan prensado')]).toEqual(['Prenzao Mixto', 'Los prenzaos', 'Pan prensado']); expect(CARTA.some((p) => /prenzad/i.test(p.name))).toBe(false); });
 });

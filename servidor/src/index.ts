@@ -4,11 +4,13 @@
 //  2. Página de pedidos: menú, pedidos de clientes y seguimiento.
 import { DurableObject } from 'cloudflare:workers';
 import BASE from '../web/base.json';
+import { envio, esLugar } from '../../src/nucleo/cerca';
 import { entro } from '../../src/nucleo/plata';
 import { qrConValor } from '../../src/nucleo/qr';
+import { dibuja } from '../web/servir';
 import type { EstadoWeb, MenuWeb, PedidoNuevo, Seguimiento } from './tipos';
 
-interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; WOMPI_PUB?: string; WOMPI_INT?: string; WOMPI_EVT?: string; ACTIVACION: string; SIN_LIMITE?: string }
+interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; WOMPI_PUB?: string; WOMPI_INT?: string; WOMPI_EVT?: string; ACTIVACION: string; AMBIENTE?: string; SIN_LIMITE?: string }
 const enc = new TextEncoder();
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const CORS = { 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'access-control-max-age': '86400' };
@@ -55,7 +57,9 @@ export class Sala extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS reg_seq ON reg(seq);
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS web(id TEXT PRIMARY KEY, at INTEGER NOT NULL, v TEXT NOT NULL) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS espera(id TEXT PRIMARY KEY, at INTEGER NOT NULL, valor INTEGER NOT NULL, ip TEXT NOT NULL, c TEXT NOT NULL) WITHOUT ROWID;`);
+      CREATE TABLE IF NOT EXISTS espera(id TEXT PRIMARY KEY, at INTEGER NOT NULL, valor INTEGER NOT NULL, ip TEXT NOT NULL, c TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS contado(id TEXT PRIMARY KEY, at INTEGER NOT NULL, ip TEXT NOT NULL, cel TEXT NOT NULL) WITHOUT ROWID;`);
+    void ctx.blockConcurrencyWhile(async () => { if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3600_000); });
     this.seq = (this.sql.exec('SELECT MAX(seq) m FROM reg').one().m as number) ?? 0;
     this.epoca = this.leer('epoca') ?? '';
     const pu = this.leer('pulsos');
@@ -166,10 +170,22 @@ export class Sala extends DurableObject<Env> {
   }
 
   // ------------------------------------------------------------------ página de pedidos
+  private modo() { return this.env.AMBIENTE === 'pruebas' ? ('pruebas' as const) : this.menu?.oficial ? ('oficial' as const) : ('ensayo' as const); }
   /** Un pedido siempre entra: lo único que lo impide es que el dueño ponga la sede en pausa. */
+  private hojas = new Map<string, { k: string; h: string }>();
+  /** La página ya dibujada con la carta de ahora. Se dibuja una vez y se repite hasta que algo cambie. */
+  hoja(ruta: string, pasarela: boolean): { menu: string; html: string } {
+    const m = { ...this.verMenu(), pasarela }, menu = JSON.stringify(m);
+    if (!ruta) return { menu, html: '' };
+    let x = this.hojas.get(ruta);
+    if (x?.k !== menu) { let h = ''; try { h = dibuja(ruta, m as never); } catch (e) { console.error('dibujar', ruta, e); } x = { k: menu, h }; if (this.hojas.size > 12) this.hojas.clear(); this.hojas.set(ruta, x); }
+    return { menu, html: x!.h };
+  }
   verMenu() {
     if (!this.menu) return null;
-    return { ...this.menu, dia: diaDe(this.menu.corte), sedes: this.menu.sedes.map((s) => { const h = enHorario(s.abre, s.cierra); return { ...s, abierto: s.web, porque: !s.web ? 'pausa' : '', para: s.web && !h ? abreA(s.abre!) : undefined }; }) };
+    const modo = this.modo();
+    // la llave y el nombre del titular no se publican: solo los ve quien ya hizo un pedido
+    return { ...this.menu, oficial: undefined, modo, dia: diaDe(this.menu.corte), sedes: this.menu.sedes.map((s) => { const h = enHorario(s.abre, s.cierra); return { ...s, llave: undefined, bre: !!s.llave?.valor, abierto: s.web, porque: !s.web ? 'pausa' : '', para: s.web && !h ? abreA(s.abre!) : undefined }; }) };
   }
   /** Al conectar la app por primera vez, lo que estaba esperando pasa completo a su sala. */
   entregar() {
@@ -188,7 +204,7 @@ export class Sala extends DurableObject<Env> {
   /** Para el timbre del equipo con la app cerrada: solo lo que ya hay que atender. */
   private porAceptar() {
     const ya = Date.now(), n = (id: string) => this.menu?.sedes.find((s) => s.id === id)?.nombre ?? '', C: Record<string, string> = { aqui: 'para comer aquí', llevar: 'para llevar', domicilio: 'domicilio' };
-    return (this.sql.exec('SELECT v FROM web WHERE at>? ORDER BY at', ya - 86400_000).toArray().map((x) => JSON.parse(x.v as string)) as Seguimiento[]).filter((s) => (s.estado === 'nuevo' && (!s.para || s.para - ya < 600_000)) || (s.pagado && !s.visto && s.estado === 'preparando')).map((s) => ({ t: `${n(s.sede)}, ${C[s.canal] ?? ''}, $${s.total.toLocaleString('es-CO')}${s.pagado ? ', pagado' : ''}` }));
+    return (this.sql.exec('SELECT v FROM web WHERE at>? ORDER BY at', ya - 86400_000).toArray().map((x) => JSON.parse(x.v as string)) as Seguimiento[]).filter((s) => (s.estado === 'nuevo' && !(s.canal === 'aqui' && !s.pagado) && (!s.para || s.para - ya < 600_000)) || (s.pagado && !s.visto && s.estado === 'preparando')).map((s) => ({ t: `${n(s.sede)}, ${C[s.canal] ?? ''}, $${s.total.toLocaleString('es-CO')}${s.pagado ? ', pagado' : ''}` }));
   }
   // ------------------------------------------------------------------ primero se paga, después se cocina
   private leerEspera(id: string) { return this.sql.exec('SELECT id,at,valor,ip,c FROM espera WHERE id=?', id).toArray()[0] as { id: string; at: number; valor: number; ip: string; c: string } | undefined; }
@@ -237,8 +253,14 @@ export class Sala extends DurableObject<Env> {
       if (s.estado === 'vencido' && fin + TARDE_MS <= ya) { this.sql.exec('DELETE FROM espera WHERE id=?', s.id); continue; } // los datos de quien no pagó no se guardan
       prox = Math.min(prox, s.estado === 'porpagar' ? fin : fin + TARDE_MS);
     }
-    this.avisarEspera();
-    if (prox < Infinity) await this.ctx.storage.setAlarm(prox + 500);
+    this.avisarEspera(); this.limpiar();
+    await this.ctx.storage.setAlarm(Math.min(prox, ya + 6 * 3600_000) + 500);
+  }
+  /** Los datos del cliente no se quedan para siempre: la app ya tiene el pedido cifrado, aquí sobra. */
+  private limpiar() {
+    const ya = Date.now(), dia = 86400_000;
+    this.sql.exec('DELETE FROM contado WHERE at<?', ya - 4 * 3600_000);
+    for (const w of this.sql.exec('SELECT id,at FROM web WHERE at<?', ya - 7 * dia).toArray()) { this.sql.exec("DELETE FROM reg WHERE d IN (?,?)", `w/${w.id}`, `g/${w.id}/dev`); if ((w.at as number) < ya - 400 * dia) this.sql.exec('DELETE FROM web WHERE id=?', w.id as string); }
   }
   /** Lo que el equipo ve de quienes están pagando: aún no son pedidos. */
   esperan() {
@@ -264,11 +286,16 @@ export class Sala extends DurableObject<Env> {
       const r = l.filter((e) => { const s = this.ver(e.id)!; return e.valor + (s.ajuste ?? 0) === v; });
       x = r.filter((e) => { const s = this.ver(e.id)!, n = llanoS(s.quien || (JSON.parse(e.c) as { nombre: string }).nombre).split(/\s+/)[0]; return n.length > 2 && t.includes(` ${n} `); });
     }
+    // el mismo pago avisado dos veces (la app del banco y su mensaje) no se le ofrece a nadie más
+    const huella = `${v}|${llanoS(texto).replace(/[^a-z]/g, '').slice(0, 60)}`;
+    if (!x.length && this.vistos.get(huella) && Date.now() - this.vistos.get(huella)! < 10 * 60_000) return { usado: true };
     if (x.length !== 1) return { usado: false };
+    this.vistos.set(huella, Date.now());
     this.anotar(k, x[0].id);
     this.confirmar(x[0].id, { id: `av-${id}`, monto: v, cuenta: 'Llave Bre-B', at });
     return { usado: true, pedido: x[0].id };
   }
+  private vistos = new Map<string, number>();
   /** Una persona miró su banco y dijo sí o no. */
   resolver(x: { id: string; si: boolean; by?: string }) {
     const e = this.leerEspera(String(x.id)), s = this.ver(String(x.id));
@@ -286,7 +313,7 @@ export class Sala extends DurableObject<Env> {
     const min = (m?.prep ?? 10) + 5 + Math.min(20, cola * 3) + (s.canal === 'domicilio' ? 20 : 0);
     this.escribir(`w/${id}`, JSON.stringify({ ...JSON.parse(e.c), pagadoAt: ya, min: espera ? undefined : min, pagos: [p] }));
     this.sql.exec('DELETE FROM espera WHERE id=?', id);
-    this.guardarWeb({ ...s, pagado: true, pagadoAt: ya, min: espera ? undefined : min, desde: ya, vence: undefined, aviso: undefined, noVemos: undefined, estado: !espera && this.atiende(s.sede) ? 'preparando' : 'nuevo' });
+    this.guardarWeb({ ...s, pagado: true, pagadoAt: ya, min: espera ? undefined : min, desde: ya, vence: undefined, aviso: undefined, quien: undefined, noVemos: undefined, estado: !espera && this.atiende(s.sede) ? 'preparando' : 'nuevo' });
     this.avisarEspera();
     return true;
   }
@@ -338,6 +365,7 @@ export class Sala extends DurableObject<Env> {
     const m = this.menu;
     if (!m) return { error: 'Aún no recibimos pedidos por aquí', status: 503 };
     if (!/^[A-Za-z0-9-]{16,40}$/.test(p.idem ?? '')) return { error: 'Pedido inválido' };
+    if (this.modo() === 'ensayo') return { error: 'Todavía no abrimos los pedidos en línea. Muy pronto', status: 409 };
     const ya = this.ver(p.idem);
     if (ya) return this.verCliente(p.idem)!; // el mismo envío repetido no crea dos pedidos
     const s = m.sedes.find((x) => x.id === p.sede);
@@ -352,11 +380,15 @@ export class Sala extends DurableObject<Env> {
     if (!s.canales.includes(p.canal)) return { error: 'Esa forma de entrega no está disponible' };
     if (p.canal !== 'aqui' && !/^3\d{9}$/.test(celular)) return { error: 'Revisa tu celular: son 10 números' };
     if (p.canal === 'domicilio' && direccion.length < 8) return { error: 'Falta la dirección completa' };
-    if (!s.llave?.valor && !this.env.WOMPI_PUB) return { error: `En ${s.nombre} todavía no podemos recibir pagos por la página. Llámanos y te atendemos`, status: 409 };
-    if (!['llave', 'pasarela'].includes(p.pago)) return { error: 'La página se actualizó. Recárgala para seguir', status: 409 };
+    const efectivo = p.pago === 'efectivo', deja = { aqui: s.pagos?.caja, llevar: s.pagos?.recoger, domicilio: s.pagos?.entrega }[p.canal] !== false;
+    if (efectivo && !deja) return { error: 'En esta sede no se recibe efectivo así. Elige otra forma de pago', status: 409 };
+    if (!efectivo && !s.llave?.valor && !this.env.WOMPI_PUB) return { error: `En ${s.nombre} todavía no podemos recibir pagos por la página. Llámanos y te atendemos`, status: 409 };
+    if (!['llave', 'pasarela', 'efectivo'].includes(p.pago)) return { error: 'La página se actualizó. Recárgala para seguir', status: 409 };
     if ((p.pago === 'llave' && !s.llave?.valor) || (p.pago === 'pasarela' && !this.env.WOMPI_PUB)) return { error: 'Elige cómo pagas' };
     const abiertos = (this.sql.exec('SELECT id,ip,c FROM espera').toArray() as { id: string; ip: string; c: string }[]).filter((e) => this.ver(e.id)?.estado === 'porpagar');
     if (this.env.SIN_LIMITE !== '1' && (abiertos.filter((e) => e.ip === ip).length >= 8 || (celular && abiertos.filter((e) => (JSON.parse(e.c) as { celular?: string }).celular === celular).length >= 2))) return { error: 'Ya tienes pedidos sin pagar. Paga o espera a que se venzan', status: 429 };
+    // en efectivo nadie ha pagado todavía: uno a la vez por celular, y la sede lo confirma antes de cocinar
+    if (efectivo && p.canal !== 'aqui' && this.env.SIN_LIMITE !== '1') { const l = (this.sql.exec('SELECT id,ip,cel FROM contado WHERE at>?', Date.now() - 4 * 3600_000).toArray() as { id: string; ip: string; cel: string }[]).filter((c) => this.ver(c.id)?.estado === 'nuevo'); if (l.some((c) => c.cel === celular) || l.filter((c) => c.ip === ip).length >= 4) return { error: 'Ya tienes un pedido en efectivo por confirmar. Espera a que la sede te responda', status: 429 }; }
     if (abiertos.length >= 300) return { error: 'Hay muchos pedidos en este momento. Intenta en unos minutos', status: 429 };
     if (!Array.isArray(p.items) || !p.items.length || p.items.length > 30) return { error: 'Tu pedido está vacío' };
     const dia = diaDe(m.corte, para);
@@ -376,26 +408,33 @@ export class Sala extends DurableObject<Env> {
     const valor = (r: any) => (r.price + (r.extras ?? []).reduce((a: number, e: any) => a + e.price, 0)) * r.qty;
     const subtotal = items.reduce((a, r) => a + valor(r), 0);
     if (p.canal === 'domicilio' && s.minimo && subtotal < s.minimo) return { error: `El domicilio es desde $${s.minimo.toLocaleString('es-CO')}` };
-    const domicilio = p.canal === 'domicilio' ? Math.max(0, s.domicilio || 0) : 0; // en cero no se cobra: el total queda cerrado antes de pagar
+    const va = p.canal === 'domicilio' ? envio(s, p) : { valor: 0 }, domicilio = va.valor;
+    if ('lejos' in va && va.lejos) return { error: `Por ahora ${s.nombre} no alcanza a llegar hasta allá. Puedes pasar por él`, status: 409 };
     const k = `num:${s.id}`;
     const [d0, n0] = (this.leer(k) ?? '|0').split('|');
     const numero = d0 === dia ? Number(n0) + 1 : 1;
     this.anotar(k, `${dia}|${numero}`);
     const at = Date.now(), punto = p.canal === 'aqui' && p.punto && p.punto >= 1 && p.punto <= 6 ? p.punto : undefined;
     // cada pedido por pagar tiene un valor que nadie más tiene: así el aviso del banco dice solo de quién es. Siempre es unos pesos menos, nunca más.
+    // Se quita lo mínimo: el primer peso libre. Un precio cerrado ($17.000) se confunde con cualquier transferencia; $16.999 no.
+    // Tampoco se repite el valor de lo que se pagó hace poco: el banco a veces avisa dos veces de la misma plata.
     let ajuste = 0;
     if (p.pago === 'llave') {
-      const usados = new Set(this.sql.exec('SELECT valor FROM espera').toArray().map((e) => e.valor as number)), bruto = subtotal + domicilio, ini = crypto.getRandomValues(new Uint8Array(1))[0] % 97;
-      for (let q = 0; q < 297 && !ajuste; q++) { const d = q < 97 ? 1 + ((ini + q) % 97) : q + 1; if (!usados.has(bruto - d)) ajuste = d; }
+      const usados = new Set(this.sql.exec('SELECT valor FROM espera').toArray().map((e) => e.valor as number)), bruto = subtotal + domicilio;
+      for (const x of this.sql.exec('SELECT v FROM web WHERE at>?', Date.now() - 6 * 3600_000).toArray()) { const w = JSON.parse(x.v as string) as Seguimiento; if (w.pagadoAt && w.pagadoAt > Date.now() - TARDE_MS) usados.add(w.total); }
+      for (let d = 1; d <= 297 && !ajuste; d++) if (!usados.has(bruto - d) && (bruto - d) % 50 !== 0) ajuste = d;
       if (!ajuste) return { error: 'Hay muchos pedidos en este momento. Intenta en unos minutos', status: 429 };
     }
-    const total = subtotal + domicilio - ajuste, vence = this.atiende(s.id) ? at + PAGAR_MS : undefined;
+    const total = subtotal + domicilio - ajuste, vence = !efectivo && this.atiende(s.id) ? at + PAGAR_MS : undefined, lugar = p.canal === 'domicilio' && esLugar(p.lugar) ? { lat: Math.round(p.lugar.lat * 1e5) / 1e5, lng: Math.round(p.lugar.lng * 1e5) / 1e5 } : undefined;
     const seg: Seguimiento = {
-      id: p.idem, numero, sede: s.id, canal: p.canal, punto, estado: 'porpagar', at, subtotal, domicilio, ajuste: ajuste || undefined, total, pago: p.pago, para, vence,
+      id: p.idem, numero, sede: s.id, canal: p.canal, punto, estado: efectivo ? 'nuevo' : 'porpagar', at, subtotal, domicilio, ajuste: ajuste || undefined, total, pago: p.pago, para, vence,
       items: items.map((r) => ({ nombre: r.name, qty: r.qty, valor: valor(r), detalle: [r.note, ...(r.extras ?? []).map((e: any) => `con ${e.name.toLowerCase()}`)].filter(Boolean).join(', ') || undefined })),
     };
     this.sql.exec('INSERT INTO web(id,at,v) VALUES(?,?,?)', p.idem, at, JSON.stringify(seg));
-    this.sql.exec('INSERT INTO espera(id,at,valor,ip,c) VALUES(?,?,?,?,?)', p.idem, at, total, ip, JSON.stringify({ id: p.idem, sede: s.id, numero, dia, at, para, canal: p.canal, punto, items, subtotal, domicilio, ajuste: ajuste || undefined, nombre, celular: celular || undefined, direccion: direccion || undefined, nota: t(p.nota, 140) || undefined, pago: p.pago }));
+    const billete = efectivo && Number(p.billete) >= total && Number(p.billete) <= 500_000 ? Math.round(Number(p.billete)) : undefined;
+    const crudo = JSON.stringify({ id: p.idem, sede: s.id, numero, dia, at, para, canal: p.canal, punto, items, subtotal, domicilio, ajuste: ajuste || undefined, nombre, celular: celular || undefined, direccion: direccion || undefined, nota: t(p.nota, 140) || undefined, pago: p.pago, billete, lugar, aPie: 'min' in va ? va.min : undefined, cerca: p.canal === 'domicilio' && !lugar && p.cerca ? true : undefined });
+    if (efectivo) { this.sql.exec('INSERT INTO contado(id,at,ip,cel) VALUES(?,?,?,?)', p.idem, at, ip, celular); this.escribir(`w/${p.idem}`, crudo); return this.verCliente(p.idem)!; }
+    this.sql.exec('INSERT INTO espera(id,at,valor,ip,c) VALUES(?,?,?,?,?)', p.idem, at, total, ip, crudo);
     void this.despertar(vence ?? at + 3600_000);
     this.avisarEspera();
     return this.verCliente(p.idem)!;
@@ -408,7 +447,7 @@ export class Sala extends DurableObject<Env> {
     const s = this.ver(p.id);
     if (!s) return;
     if (['porpagar', 'vencido'].includes(s.estado)) return; // sin pago no hay pedido que mover
-    this.guardarWeb({ ...s, estado: p.estado, domicilio: p.domicilio ?? s.domicilio, total: p.total, min: p.min ?? s.min, pagado: p.pagado || s.pagado, visto: p.visto || s.visto || ['listo', 'enviado', 'entregado'].includes(p.estado), motivo: p.motivo?.slice(0, 80), devol: p.devol ? { ...p.devol, llave: s.devol?.llave ?? p.devol.llave } : s.devol, listoAt: p.estado === 'listo' ? s.listoAt ?? Date.now() : s.listoAt, finAt: ['entregado', 'cancelado'].includes(p.estado) ? s.finAt ?? Date.now() : undefined });
+    this.guardarWeb({ ...s, estado: p.estado, domicilio: p.domicilio ?? s.domicilio, total: p.total, min: p.min ?? s.min, desde: p.estado === 'preparando' ? s.desde ?? Date.now() : s.desde, pagado: p.pagado || s.pagado, visto: p.visto || s.visto || ['listo', 'enviado', 'entregado'].includes(p.estado), motivo: p.motivo?.slice(0, 80), devol: p.devol ? { ...p.devol, llave: s.devol?.llave ?? p.devol.llave } : s.devol, listoAt: p.estado === 'listo' ? s.listoAt ?? Date.now() : s.listoAt, finAt: ['entregado', 'cancelado'].includes(p.estado) ? s.finAt ?? Date.now() : undefined });
   }
 }
 
@@ -461,12 +500,30 @@ async function anotarTx(env: Env, t: Tx) {
   if (t.status !== 'APPROVED' || t.currency !== 'COP' || !/^[A-Za-z0-9-]{16,40}$/.test(id)) return false;
   return (await salaPublica(env)).cobro(id, String(t.id).slice(0, 60), Math.round(t.amount_in_cents / 100), { PSE: 'PSE', NEQUI: 'Nequi', CARD: 'Tarjeta' }[t.payment_method_type ?? ''] ?? 'Pago en línea');
 }
+const DIBUJA = /^\/(carta|ayuda|terminos|datos)?$/, MESA = /^\/[1-6]\/?$/, SOLA = /^\/(pedido(\/[1-4])?|(seguir|recibo)\/[A-Za-z0-9-]{16,40})\/?$/;
+let cascara = '';
+/** Toda página sale completa del servidor. Si algo falla, sale la de siempre y el celular la termina. */
+async function pagina(req: Request, env: Env, u: URL): Promise<Response> {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405 });
+  const r = u.pathname.length > 1 ? u.pathname.replace(/\/$/, '') : '/', va = DIBUJA.test(r) ? r : MESA.test(r) ? '/carta' : '';
+  const base = await env.ASSETS.fetch(new Request(new URL('/', u), { headers: { accept: 'text/html' } }));
+  cascara ||= await base.clone().text();
+  const h = new Headers(base.headers);
+  h.set('content-type', 'text/html; charset=utf-8'); h.set('cache-control', 'no-cache'); h.delete('etag'); h.delete('content-length');
+  if (env.AMBIENTE !== 'oficial') h.set('x-robots-tag', 'noindex, nofollow');
+  let t = cascara;
+  try {
+    const x = await (await salaPublica(env)).hoja(va, !!wompi(env));
+    t = t.replace('<!--raiz-->', () => x.html).replace('<!--menu-->', () => `<script type="application/json" id="menu" data-at="${Date.now()}">${x.menu.replace(/</g, '\\u003c')}</script>`);
+  } catch (e) { console.error('pagina', e); }
+  return new Response(t, { status: va || SOLA.test(r) ? 200 : 404, headers: h });
+}
 const SALA = /^\/api\/sala\/([a-f0-9]{32})$/;
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const u = new URL(req.url);
-    if (!u.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!u.pathname.startsWith('/api/')) return pagina(req, env, u);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     try {
       const m = u.pathname.match(SALA);

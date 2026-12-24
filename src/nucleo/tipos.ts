@@ -26,6 +26,10 @@ export interface Sede {
   abre?: string; // «13:00»
   cierra?: string;
   web?: boolean; // recibe pedidos por prenzao.com
+  gratisMin?: number; // hasta cuántos minutos a pie el domicilio va sin costo
+  maxMin?: number; // más lejos de esto no se lleva
+  lat?: number; lng?: number; // dónde queda la sede, para medir la distancia
+  pagos?: { recoger?: boolean; entrega?: boolean; caja?: boolean }; // efectivo desde la página
   minimo?: number; // desde cuánto se lleva a domicilio
   llave?: { valor: string; banco?: string; nombre?: string; qr?: string };
 }
@@ -107,7 +111,7 @@ export interface Pedido extends Sinc {
   deliveryFee: number;
   descuento?: number;
   total: number;
-  customer?: { name?: string; phone?: string; address?: string; urgent?: boolean };
+  customer?: { name?: string; phone?: string; address?: string; urgent?: boolean; lugar?: { lat: number; lng: number }; distancia?: string };
   note?: string;
   cambios?: number; // cuántas veces se editó después de mandarlo a cocina
   // --- estado (solo avanza; para devolverlo sube _s)
@@ -226,6 +230,7 @@ export interface Negocio extends Sinc {
   deliveryMinutes: number;
   dayCutoffHour: number;
   prepTargetMin: number;
+  oficial?: number; // desde cuándo se vende de verdad. Sin esto, la app y la página dicen «Ensayo»
   pagaPrimero?: boolean; // false = se puede cocinar sin haber cobrado
 }
 

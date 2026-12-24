@@ -12,7 +12,9 @@ import { motor, useSincro } from '../nucleo/sync/estado';
 import type { Gasto, Pedido, Persona, Producto, Sede } from '../nucleo/tipos';
 import { Letra, PagarPersona } from '../ui/dinero';
 import { Foto } from '../ui/foto';
+import { pedirPermiso } from '../acceso/Autorizar';
 import { cerrarSesion } from '../acceso/sesion';
+import { Efectivo, Reparto } from '../ui/reparto';
 import { ROL } from '../acceso/Entrar';
 import { EditarPersona, personaNueva } from './Personas';
 import { empezar, hechas } from '../ayuda/lecciones';
@@ -62,6 +64,7 @@ export function Negocio({ puestos }: { puestos: () => void }) {
         <div><Renglon t="Cuentas para recibir" sub={n.transferAccounts.join(', ')} onClick={() => ir({ v: 'cuentas' })} />
           <Renglon t="Tiempos" sub={`Un pedido debe salir en ${n.prepTargetMin} min`} onClick={() => ir({ v: 'tiempos' })} />
           <Renglon t="Copias y archivos" sub="Respaldo, Excel y práctica" onClick={() => ir({ v: 'datos' })} />
+          <Interruptor on={!!n.oficial} poner={async (si) => { if (!(await pedirPermiso(si ? 'Arrancar oficialmente: prenzao.com empieza a recibir pedidos y pagos' : 'Volver a modo ensayo: prenzao.com deja de recibir pedidos'))) return; void guardarNegocio({ oficial: si ? Date.now() : undefined }); void anotar('seguridad', si ? 'Arrancó oficialmente' : 'Volvió a modo ensayo'); }} sub={n.oficial ? `Oficial desde el ${new Date(n.oficial).toLocaleDateString('es-CO', { day: 'numeric', month: 'long' })}` : 'En ensayo, prenzao.com muestra la carta pero no recibe pedidos'}>Ya vendemos de verdad</Interruptor>
           <p className="apunte" style={{ marginTop: '1.5rem' }}>Versión {__VERSION__}</p></div>
       </div></Pantalla>
     );
@@ -256,7 +259,7 @@ function Equipos() {
 function Sedes() {
   const n = useNegocio();
   const [s, setS] = useState<Sede | null>(null);
-  return <>{n.sedes.map((x) => <Renglon key={x.id} t={x.nombre} sub={`${x.meta ? `Meta ${dinero(x.meta)}` : 'Sin meta'}. Base ${dinero(x.base)}. Domicilio ${dinero(x.domicilio)}`} onClick={() => setS(x)} />)}<EditarSede s={s} cerrar={() => setS(null)} /></>;
+  return <>{n.sedes.map((x) => <Renglon key={x.id} t={x.nombre} sub={`${x.meta ? `Meta ${dinero(x.meta)}` : 'Sin meta'}. Base ${dinero(x.base)}. Domicilio ${x.domicilio ? dinero(x.domicilio) : 'sin costo'}`} onClick={() => setS(x)} />)}<EditarSede s={s} cerrar={() => setS(null)} /></>;
 }
 function Tiempos() {
   const n = useNegocio();
@@ -367,9 +370,10 @@ function EditarSede({ s, cerrar }: { s: Sede | null; cerrar: () => void }) {
       <Campo t="WhatsApp de esta sede" ayuda="El cliente puede escribir a este número."><input className="entrada" inputMode="tel" value={d.whatsapp ?? ''} onChange={(e) => poner({ whatsapp: e.target.value })} /></Campo>
       <Campo t="Dirección" ayuda="Sale en el mensaje al cliente que recoge."><input className="entrada" value={d.direccion ?? ''} onChange={(e) => poner({ direccion: e.target.value })} /></Campo>
       <div className="pareja"><Campo t="Abre"><input className="entrada" type="time" value={d.abre ?? ''} onChange={(e) => poner({ abre: e.target.value || undefined })} /></Campo><Campo t="Cierra"><input className="entrada" type="time" value={d.cierra ?? ''} onChange={(e) => poner({ cierra: e.target.value || undefined })} /></Campo></div>
-      <Campo t="Valor del domicilio" ayuda="En cero no se cobra. El cliente paga el total antes de que cocines, así que tiene que quedar cerrado."><CampoPlata v={d.domicilio} poner={(domicilio) => poner({ domicilio })} /></Campo>
+      <h2 className="sub">Domicilios</h2><Reparto d={d} poner={poner} />
       <Campo t="Domicilio desde" ayuda="Pedido mínimo para llevarlo. En cero, sin mínimo."><CampoPlata v={d.minimo ?? 0} poner={(v) => poner({ minimo: v || undefined })} /></Campo>
-      <Campo t="Llave Bre-B" ayuda="Sin llave la página no recibe pedidos: primero se paga y después se cocina."><input className="entrada" autoComplete="off" value={d.llave?.valor ?? ''} onChange={(e) => poner({ llave: { ...d.llave, valor: e.target.value.trim() } })} /></Campo>
+      <h2 className="sub">Pagos en la página</h2><Efectivo d={d} poner={poner} />
+      <Campo t="Llave Bre-B" ayuda="El cliente solo la ve cuando ya hizo un pedido."><input className="entrada" autoComplete="off" value={d.llave?.valor ?? ''} onChange={(e) => poner({ llave: { ...d.llave, valor: e.target.value.trim() } })} /></Campo>
       {d.llave?.valor && <Campo t="¿A nombre de quién?" ayuda="El cliente lo compara antes de enviar la plata."><input className="entrada" value={d.llave.nombre ?? ''} onChange={(e) => poner({ llave: { ...d.llave!, nombre: e.target.value } })} /></Campo>}
       <Campo t="Meta de venta al día" ayuda="En cero no se muestra."><CampoPlata v={d.meta} poner={(meta) => poner({ meta })} /></Campo>
       <Campo t="Base de la caja"><CampoPlata v={d.base} poner={(base) => poner({ base })} /></Campo>

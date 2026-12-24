@@ -5,6 +5,8 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "co.prenzao.app"
+        // la app de pruebas se instala al lado de la oficial y nunca comparte sus datos
+        if (System.getenv("PRENZAO_AMBIENTE") == "pruebas") { applicationIdSuffix ".pruebas" }
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv("PRENZAO_VERSION_CODE") ?: "1").toInteger())

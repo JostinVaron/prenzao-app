@@ -29,7 +29,7 @@ async def main():
         s=json.load(urllib.request.urlopen(SRV+'/api/pedido/'+z['id'])); ok(s['estado']=='preparando','el cliente del pedido viejo sigue viendo el suyo')
         await q.reload(); await q.wait_for_selector('.teclado'); await pin(); await q.wait_for_timeout(500)
         if await q.locator('.enlace',has_text='Solo vengo').count(): await q.locator('.enlace',has_text='Solo vengo').tap()
-        await q.evaluate("pz.crearPedido({channel:'domicilio',items:[{id:'a',productId:'prenzado-mixto',name:'Prenzado Mixto',price:16500,qty:1}],deliveryFee:3000,customer:{name:'Ana',address:'Cra 1'}}).then(o=>pz.avanzar(o.id))"); await q.wait_for_timeout(700); await q.screenshot(path='/tmp/m4.png')
+        await q.evaluate("pz.crearPedido({channel:'domicilio',items:[{id:'a',productId:'prenzado-mixto',name:'Prenzao Mixto',price:16500,qty:1}],deliveryFee:3000,customer:{name:'Ana',address:'Cra 1'}}).then(o=>pz.avanzar(o.id))"); await q.wait_for_timeout(700); await q.screenshot(path='/tmp/m4.png')
         await q.locator('.capa',has_text='Caja').tap(); await q.wait_for_selector('.tm-p'); await q.wait_for_timeout(500); await q.locator('.tm-p > button').nth(0).tap(); await q.locator('.bu-f.sin').first.tap(); await q.wait_for_timeout(400); await q.screenshot(path='/tmp/m5.png'); await q.locator('[data-g=cobrar]').tap(); await q.wait_for_timeout(500); await q.screenshot(path='/tmp/m6.png')
         await b.close()
 asyncio.run(main())

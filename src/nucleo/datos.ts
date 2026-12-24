@@ -2,7 +2,7 @@
 // cada escritura va primero a disco en una transacción y luego a memoria.
 import Dexie from 'dexie';
 import { useMemo, useSyncExternalStore } from 'react';
-import { CATEGORIAS } from './carta';
+import { CATEGORIAS, prenzaos } from './carta';
 import { diaDe } from './formato';
 import { enOrden, fusionar, igual } from './fusion';
 import { hlcNow, hlcObserve, setHlcNode } from './hlc';
@@ -46,6 +46,12 @@ db.version(3).stores({ turnos: 'id, openedAt' }).upgrade(async (tx) => {
 
 db.version(4).stores({ registro: 'id, at' });
 db.version(5).stores({ jornadas: 'id, inicio' });
+// 6: se llaman prenzaos, y el domicilio depende de la distancia a cada sede
+db.version(6).stores({}).upgrade(async (tx) => {
+  await tx.table('products').toCollection().modify((p: { name: string; short: string }) => { p.name = prenzaos(p.name); p.short = prenzaos(p.short); });
+  await tx.table('orders').where('status').anyOf('nuevo', 'preparando', 'listo', 'enviado').modify((o: { items?: { name: string }[] }) => { for (const i of o.items ?? []) i.name = prenzaos(i.name); });
+  await tx.table('config').toCollection().modify((c: Record<string, unknown>) => { Object.assign(c, normalizar('config', c)); });
+});
 
 // ------------------------------------------------------------------ memoria
 type Oyente = () => void;

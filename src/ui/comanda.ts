@@ -42,7 +42,6 @@ export const limpiarComanda = () => ponerComanda({ ...vacia(c.channel === 'domic
 
 export const domicilioDe = (x: Comanda) => (x.channel === 'domicilio' ? x.fee ?? verSede().domicilio : 0);
 export const totalComanda = (x: Comanda) => totalDe(x.items, domicilioDe(x), x.descuento);
-export const cuantos = (x: Comanda, id: string) => x.items.reduce((a, r) => a + (r.productId === id ? r.qty : 0), 0);
 
 export function agregar(p: Producto): string {
   const id = cortoId(), nuevo = !c.items.length && !c.editando ? { desde: Date.now(), toques: 1 } : {};

@@ -323,6 +323,7 @@ function Otros({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
 /** Con el celular se llena solo si ya ha pedido antes. */
 function Datos({ cerrar, seguir }: { cerrar: () => void; seguir: () => void }) {
   const c = useComanda();
+  const sede = useSede();
   const clientes = useTabla('customers');
   const tel = soloDigitos(c.phone);
   const lista = useMemo(() => (tel.length < 3 || c.address ? [] : [...clientes].filter((x) => !x.deleted && x.address && x.id.includes(tel)).sort((a, b) => b.lastAt - a.lastAt).slice(0, 3)), [clientes, tel, c.address]);
@@ -333,7 +334,7 @@ function Datos({ cerrar, seguir }: { cerrar: () => void; seguir: () => void }) {
         {lista.map((x) => <Renglon key={x.id} t={x.name ?? celular(x.id)} sub={x.address} onClick={() => ponerComanda({ phone: x.phone ?? x.id, name: x.name ?? '', address: x.address ?? '' })} />)}
         <Campo t="Dirección y barrio"><textarea className="entrada" rows={2} value={c.address} onChange={(e) => ponerComanda({ address: limpiar(e.target.value) })} /></Campo>
         <Campo t="Nombre"><input className="entrada" autoComplete="off" value={c.name} onChange={(e) => ponerComanda({ name: limpiar(e.target.value) })} /></Campo>
-        <Campo t="Valor del domicilio"><CampoPlata v={domicilioDe(c)} poner={(fee) => ponerComanda({ fee })} /></Campo>
+        {!!sede.domicilio && <Fichas valor={String(domicilioDe(c))} opciones={[{ v: '0', t: `Cerca, sin costo` }, { v: String(sede.domicilio), t: `Más lejos, ${dinero(sede.domicilio)}` }]} poner={(v) => ponerComanda({ fee: Number(v) })} />}<Campo t="Valor del domicilio"><CampoPlata v={domicilioDe(c)} poner={(fee) => ponerComanda({ fee })} /></Campo>
         <Interruptor on={c.urgent} poner={(urgent) => ponerComanda({ urgent })} sub="Sale de primero en la cocina">¿Tiene afán?</Interruptor>
     </Hoja>
   );

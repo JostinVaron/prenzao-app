@@ -6,6 +6,7 @@ import { Component, type ReactNode } from 'react';
 import App from './App';
 import { Logo } from './marca/Logo';
 import { abrir, PRACTICA } from './nucleo/datos';
+import { SITIO } from './nucleo/ambiente';
 import { arrancarSincro } from './nucleo/sync/estado';
 
 /** Si algo falla, nunca queda la pantalla en blanco: los datos están en disco y se puede volver a abrir. */
@@ -19,7 +20,7 @@ class Red extends Component<{ children: ReactNode }, { e?: Error }> {
 }
 
 const raiz = createRoot(document.getElementById('root')!);
-if (location.hash.includes('pedir=')) location.replace('https://prenzao.com/carta');
+if (location.hash.includes('pedir=')) location.replace(`${SITIO}/carta`);
 else
   void (async () => {
     try {

@@ -7,6 +7,8 @@ export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string
     ['¿Por dónde empiezo?', 'Entra con tu nombre, toca Empezar turno y sigue los pasos: abrir la caja y revisar si falta algo. La franja dorada de «Ahora» te dice qué sigue.'],
     ['¿Cómo termino?', 'Toca Terminar turno, abajo. Te muestra cuánto trabajaste y te avisa si queda algo sin cobrar o la caja abierta.'],
     ['Suena y sale una franja verde', 'Un cliente pidió en prenzao.com. Tócala, di en cuánto está y acepta: entra solo a la cocina.'],
+    ['El pedido dice que aún no paga', 'El cliente escogió efectivo. Si es de la mesa, espera en la caja: cóbrale y entra solo a la cocina. Si es a domicilio y no lo conoces, llámalo antes de aceptar.'],
+    ['Arriba dice Ensayo', 'Todavía no vendemos de verdad y prenzao.com no recibe pedidos. Lo cambia el dueño en Negocio, Ajustes.'],
     ['¿Cuál escojo?', 'El trabajo que vas a hacer ahora. El equipo se acuerda y la próxima vez abre ahí.'],
     ['¿Cómo cambio de puesto?', 'Toca el logo de Prenzao, arriba a la derecha, en cualquier pantalla.'],
     ['¿Y si llega otra persona?', 'Toca tu nombre, arriba, y que entre con el suyo. Así queda claro quién hizo cada cosa.'],

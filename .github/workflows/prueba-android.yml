@@ -2,7 +2,7 @@ name: Prueba en Android
 # Instala la app en un Android simulado y revisa lo que solo existe en el teléfono: el timbre y los avisos del banco.
 on:
   push:
-    branches: ['v1-*']
+    branches: ['v1-*', pruebas]
     paths: ['android/**', 'src/nucleo/cobros.ts', 'src/nucleo/plata.ts', 'pruebas/android.mjs', '.github/workflows/prueba-android.yml']
   workflow_dispatch:
 jobs:

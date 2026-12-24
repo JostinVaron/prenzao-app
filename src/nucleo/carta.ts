@@ -2,7 +2,7 @@ import MENU from '../marca/menu.json';
 import type { Producto } from './tipos';
 
 export const CATEGORIAS: { id: string; nombre: string; corto?: string; uno: string; cocina: boolean }[] = [
-  { id: 'prenzados', nombre: 'Prenzados', uno: 'Prenzado', cocina: true },
+  { id: 'prenzados', nombre: 'Prenzaos', uno: 'Prenzao', cocina: true },
   { id: 'hamburguesas', nombre: 'Hamburguesas', uno: 'Hamburguesa', cocina: true },
   { id: 'hotdogs', nombre: 'Hot dogs', uno: 'Hot dog', cocina: true },
   { id: 'salchipapas', nombre: 'Salchipapas', uno: 'Salchipapa', cocina: true },
@@ -13,14 +13,15 @@ export const CATEGORIAS: { id: string; nombre: string; corto?: string; uno: stri
 ];
 export const EXTRAS = 'combos-y-adicionales';
 export const COMBO = 'combo-papas-y-gaseosa';
-export const nombreCategoria = (id: string) => CATEGORIAS.find((c) => c.id === id)?.nombre ?? id;
 export const SEMILLA = '0000000000000:0000:seed';
 
 const NOMBRES: Record<string, [string, string]> = {
   'combo-papas-y-gaseosa': ['Hazlo combo', 'Combo papas y gaseosa'],
   'adicional-salsa-de-ajo': ['Salsa de ajo', 'Salsa de ajo adicional'],
 };
-/** "Prenzado" + "Pollo Teriyaki" → "Prenzado Pollo Teriyaki" */
+/** Se llaman prenzaos. Lo que quedó guardado con el nombre anterior se corrige al leerlo. */
+export const prenzaos = (s: string) => s.replace(/\b([Pp])renzad(os?)\b/g, '$1renza$2');
+/** «Prenzao» + «Pollo Teriyaki» → «Prenzao Pollo Teriyaki» */
 export function nombreCompleto(short: string, categoria: string): string {
   const uno = CATEGORIAS.find((c) => c.id === categoria)?.uno;
   return !uno || short.toLowerCase().startsWith(uno.toLowerCase()) ? short : `${uno} ${short}`;
@@ -46,10 +47,6 @@ export function agotadoEn(p: Producto, sede: string | undefined, dia: string) {
 }
 export const visibleEn = (p: Producto, sede?: string) => p.active && !p.deleted && !(sede && p.porSede?.[sede]?.oculto) && precioEn(p, sede) > 0;
 
-export function ordenarCarta(ps: Producto[]) {
-  const o = new Map(CATEGORIAS.map((c, i) => [c.id, i]));
-  return [...ps].sort((a, b) => (o.get(a.category) ?? 99) - (o.get(b.category) ?? 99) || a.sort - b.sort);
-}
 
 /** Ingredientes sueltos de un plato, tal como están en el menú: «Pollo, Tomate, Salsa de ajo.» → 3 */
 export const ingredientesDe = (p: Pick<Producto, 'description'>) => p.description.replace(/\.\s*$/, '').replace(/verduras cebolla y pimenton/i, 'cebolla con pimentón').split(/,| y (?=[a-záéíóú])/i).map((x) => x.trim().replace(/^(deliciosa|delicioso|jugosa|jugoso)\s+/i, '')).filter((x) => x.length > 2 && x.length < 90).map((x) => x[0].toUpperCase() + x.slice(1));

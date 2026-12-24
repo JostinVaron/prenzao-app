@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Seguimiento } from '../src/tipos';
 import { hacer, plata, PUNTO, useSeguir, type Menu, type Sede } from './datos';
 import { desfase, Pagar, useTic } from './Pago';
-import { ultimo } from './Barra';
-import { Boton, Foto, ingDe, Logo, Muerde, vibra } from './piezas';
+import { avanceDe, EnOla, ultimo } from './Barra';
+import { Boton, GotaS, Logo, Prensado, vibra } from './piezas';
 import { tel, wa, type Ir } from './Sitio';
 
 const DICE: Record<string, [string, string]> = { nuevo: ['Pago recibido', 'Ya entra a la cocina.'], preparando: ['En la plancha', ''], listo: ['¡Ya está listo!', ''], enviado: ['Va en camino', 'Ten el celular cerca por si te llaman.'], entregado: ['¡Buen provecho!', 'Gracias por pedir en Prenzao.'], cancelado: ['No pudimos hacerlo', ''], vencido: ['Se venció el tiempo', 'No alcanzamos a ver tu pago.'], porpagar: ['Falta tu pago', ''] };
-const PASO: Record<string, string> = { nuevo: 'Pagado', preparando: 'En la plancha', listo: 'Listo', enviado: 'En camino', entregado: 'Entregado' };
+const PASO: Record<string, string> = { nuevo: 'Recibido', preparando: 'En la plancha', listo: 'Listo', enviado: 'En camino', entregado: 'Entregado' };
 const cuando = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleString('es-CO', { timeZone: 'America/Bogota', ...o }).replace(/\s*([ap])\.\s?m\.?/, ' $1m');
 const hora = (t: number) => cuando(t, { hour: 'numeric', minute: '2-digit' });
 
@@ -25,22 +25,26 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
   }, [s?.estado]);
   if (no) return <main class="texto vacio"><h1>Ese pedido ya no está</h1><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton></main>;
   if (!s) return <main class="texto vacio"><p>Buscando tu pedido</p></main>;
-  const sede = m.sedes.find((x) => x.id === s.sede), plato = s.items.map((x) => m.platos.find((p) => p.nombre === x.nombre)).find(Boolean), u = ultimo(), mio = u?.id === id && u.l.length ? u : null;
-  if (s.estado === 'porpagar') return <Pagar s={s} sede={sede} foto={plato?.foto} poner={poner} cambiar={mio ? () => void hacer(id, 'suelta', {}).then(() => repetir(mio)).catch(() => {}) : undefined} />;
+  const sede = m.sedes.find((x) => x.id === s.sede), u = ultimo(), mio = u?.id === id && u.l.length ? u : null;
+  if (s.estado === 'porpagar') return <Pagar s={s} sede={sede} poner={poner} cambiar={mio ? () => void hacer(id, 'suelta', {}).then(() => repetir(mio)).catch(() => {}) : undefined} />;
   if (s.estado === 'vencido') return <Vencido s={s} sede={sede} poner={poner} otra={() => (mio ? repetir(mio) : ir('/carta'))} />;
   const pasos = ['nuevo', 'preparando', 'listo', ...(s.canal === 'domicilio' ? ['enviado'] : []), 'entregado'], i = pasos.indexOf(s.estado);
-  const ya = Date.now() + desfase(s), quedan = s.min && s.desde ? Math.ceil(s.min - (ya - s.desde) / 60000) : 0;
-  const cuerpo = s.estado === 'preparando' ? (quedan > 1 ? `Sale en unos ${quedan} minutos.` : 'Ya casi sale.') : s.estado === 'listo' ? (s.canal === 'domicilio' ? 'Ya sale para tu casa.' : s.punto && s.punto !== 4 ? `Te lo llevamos a la ${PUNTO[s.punto].toLowerCase()}.` : 'Recógelo en la caja con tu número.') : s.estado === 'cancelado' ? `${s.motivo ?? 'Hoy no alcanzamos'}.` : s.estado === 'nuevo' && s.para && s.para > ya ? `Lo preparamos cuando abramos, ${cuando(s.para, { dateStyle: 'short' }) === cuando(ya, { dateStyle: 'short' }) ? 'hoy' : `el ${cuando(s.para, { weekday: 'long' })}`} a las ${hora(s.para)}.` : DICE[s.estado][1];
-  const av = s.estado === 'preparando' && s.min && s.desde ? Math.min(.96, Math.max(.05, (ya - s.desde) / (s.min * 60000))) : null;
+  const ya = Date.now() + desfase(s), { v, quedan } = avanceDe(s), debe = s.pago === 'efectivo' && !s.pagado, enCaja = debe && s.estado === 'nuevo' && s.canal === 'aqui', espera = debe && s.estado === 'nuevo' && !enCaja;
+  const titulo = enCaja ? 'Paga en la caja' : espera ? 'Ya nos llegó tu pedido' : s.estado === 'nuevo' && !s.pagado ? 'Pedido recibido' : DICE[s.estado][0];
+  const cuerpo = enCaja ? `Di este número y paga ${plata(s.total)} en efectivo. Apenas pagues, lo prenzamos.` : espera ? 'La sede te lo confirma en un momento. Esta pantalla cambia sola.' : s.estado === 'preparando' ? (quedan > 1 ? 'minutos, más o menos' : 'Ya casi sale') : s.estado === 'listo' ? (s.canal === 'domicilio' ? 'Ya sale para tu casa.' : s.punto && s.punto !== 4 ? `Te lo llevamos a la ${PUNTO[s.punto].toLowerCase()}.` : 'Recógelo en la caja con tu número.') : s.estado === 'cancelado' ? `${s.motivo ?? 'Hoy no alcanzamos'}.` : s.estado === 'nuevo' && s.para && s.para > ya ? `Lo preparamos cuando abramos, ${cuando(s.para, { dateStyle: 'short' }) === cuando(ya, { dateStyle: 'short' }) ? 'hoy' : `el ${cuando(s.para, { weekday: 'long' })}`} a las ${hora(s.para)}.` : DICE[s.estado][1];
   return (
     <main class={`seguir e-${s.estado}`}>
-      {fiesta && <div class="fiesta" role="status"><Muerde on><b>{plata(s.total)}</b></Muerde><h1>¡Pago recibido!</h1></div>}
-      <div class="seg-a"><p class="seg-n">Pedido <b>W{s.numero}</b></p><h1 aria-live="polite">{s.estado === 'nuevo' && !s.pagado ? 'Pedido recibido' : DICE[s.estado][0]}</h1><p>{cuerpo}</p>{av !== null && <div class="tiempo" role="progressbar" aria-valuenow={Math.round(av * 100)}><i style={{ transform: `scaleX(${av})` }} /></div>}
-        <div class="seg-p">{plato && (s.estado === 'preparando' ? <Muerde on><Foto id={plato.foto} pronto /></Muerde> : <Foto id={plato.foto} pronto />)}</div></div>
+      {fiesta && <div class="fiesta" role="status"><Prensado c="enorme">{plata(s.total)}</Prensado><h1>¡Pago recibido!</h1></div>}
+      <div class="seg-a"><span class="seg-ll" style={{ transform: `translate3d(0,${(['listo', 'enviado'].includes(s.estado) ? 0 : 1 - v) * 100}%,0)` }} />
+        <p class="seg-n">Pedido <b>W{s.numero}</b></p><h1 aria-live="polite">{titulo}</h1>
+        {s.estado === 'enviado' ? <EnOla c="enorme" /> : <Prensado c="enorme" quieto={['entregado', 'cancelado'].includes(s.estado)}>{s.estado === 'preparando' ? (quedan > 1 ? `${quedan}` : <GotaS c="late" />) : `W${s.numero}`}</Prensado>}
+        <p class="seg-d">{cuerpo}</p></div>
       <div class="seg-b">
+        {espera && ya - s.at > 180_000 && sede?.whatsapp && <div class="aviso"><b>Se están demorando en contestar.</b> Llámalos al <a href={`tel:+57${sede.whatsapp.replace(/\D/g, '').slice(-10)}`}>{tel(sede.whatsapp)}</a>.</div>}
+        {debe && !enCaja && !['cancelado', 'entregado'].includes(s.estado) && <div class="aviso">Pagas <b>{plata(s.total)}</b> en efectivo {s.canal === 'domicilio' ? 'cuando te llegue' : 'cuando lo recojas'}.</div>}
         {s.devol && <Devuelve s={s} poner={poner} />}
         {s.estado !== 'cancelado' && <ol class="avance">{pasos.map((p, k) => <li key={p} class={k < i ? 'ya' : k === i ? 'ya aqui' : ''} aria-current={k === i ? 'step' : undefined}>{PASO[p]}</li>)}</ol>}
-        <dl>{s.items.map((x, k) => <div key={k}><dt>{x.qty} {x.nombre}{x.detalle && <small>{x.detalle}</small>}</dt><dd>{plata(x.valor)}</dd></div>)}{s.canal === 'domicilio' && <div><dt>Domicilio</dt><dd>{s.domicilio ? plata(s.domicilio) : 'Sin costo'}</dd></div>}{!!s.ajuste && <div><dt>Descuento por pagar con llave</dt><dd>−{plata(s.ajuste)}</dd></div>}<div class="tot"><dt>{s.pagado ? 'Pagado' : 'Total'}</dt><dd>{plata(s.total)}</dd></div></dl>
+        <dl>{s.items.map((x, k) => <div key={k}><dt>{x.qty} {x.nombre}{x.detalle && <small>{x.detalle}</small>}</dt><dd>{plata(x.valor)}</dd></div>)}{s.canal === 'domicilio' && <div><dt>Domicilio</dt><dd>{s.domicilio ? plata(s.domicilio) : 'Sin costo'}</dd></div>}{!!s.ajuste && <div><dt>Ajuste a tu favor</dt><dd>−{plata(s.ajuste)}</dd></div>}<div class="tot"><dt>{s.pagado ? 'Pagado' : 'Total'}</dt><dd>{plata(s.total)}</dd></div></dl>
         {s.estado === 'entregado' && mio && <Boton c="g ancho" onClick={() => repetir(mio)}>Pedir lo mismo</Boton>}
         <p class="fila">{s.pagado && <Boton c="claro" onClick={() => ir(`/recibo/${id}`)}>Ver mi recibo</Boton>}{sede?.whatsapp && <a class="btn claro" href={wa(sede.whatsapp, `Hola, es por mi pedido W${s.numero} de la página.`)}>Escribirnos</a>}<Boton c="claro" onClick={() => ir('/carta')}>Pedir algo más</Boton></p>
       </div>
@@ -73,10 +77,9 @@ export function Recibo({ id, m, ir }: { id: string; m: Menu; ir: Ir }) {
     <main class="rec-m"><article class="recibo"><Logo /><h1>Recibo de tu pedido</h1>
       <p>Prenzao {sede?.nombre}<br />{sede?.direccion}{sede?.whatsapp && <><br />{tel(sede.whatsapp)}</>}</p>
       <dl><div><dt>Pedido</dt><dd>W{s.numero}</dd></div><div><dt>Fecha</dt><dd>{cuando(t, { day: 'numeric', month: 'long', year: 'numeric' })}<br />{hora(t)}</dd></div></dl>
-      <dl>{s.items.map((x, k) => <div key={k}><dt>{x.qty} {x.nombre}{x.detalle && <small>{x.detalle}</small>}</dt><dd>{plata(x.valor)}</dd></div>)}{s.canal === 'domicilio' && <div><dt>Domicilio</dt><dd>{s.domicilio ? plata(s.domicilio) : 'Sin costo'}</dd></div>}{!!s.ajuste && <div><dt>Descuento por pagar con llave</dt><dd>−{plata(s.ajuste)}</dd></div>}<div class="tot"><dt>{s.devol?.estado === 'hecha' ? 'Pagado y devuelto' : 'Pagado'}</dt><dd>{plata(s.total)}</dd></div></dl>
-      <dl><div><dt>Forma de pago</dt><dd>{s.pago === 'pasarela' ? 'Pago en línea' : 'Llave Bre-B'}</dd></div><div><dt>Comprobante</dt><dd>{id.slice(0, 8).toUpperCase()}</dd></div></dl>
+      <dl>{s.items.map((x, k) => <div key={k}><dt>{x.qty} {x.nombre}{x.detalle && <small>{x.detalle}</small>}</dt><dd>{plata(x.valor)}</dd></div>)}{s.canal === 'domicilio' && <div><dt>Domicilio</dt><dd>{s.domicilio ? plata(s.domicilio) : 'Sin costo'}</dd></div>}{!!s.ajuste && <div><dt>Ajuste a tu favor</dt><dd>−{plata(s.ajuste)}</dd></div>}<div class="tot"><dt>{s.devol?.estado === 'hecha' ? 'Pagado y devuelto' : 'Pagado'}</dt><dd>{plata(s.total)}</dd></div></dl>
+      <dl><div><dt>Forma de pago</dt><dd>{s.pago === 'pasarela' ? 'Pago en línea' : s.pago === 'efectivo' ? 'Efectivo' : 'Bre-B'}</dd></div><div><dt>Comprobante</dt><dd>{id.slice(0, 8).toUpperCase()}</dd></div></dl>
       <p class="gris">Es un recibo de tu compra. No es una factura electrónica de venta.</p></article>
       <p class="fila no-imp"><Boton c="g" onClick={() => print()}>Guardar o imprimir</Boton><Boton c="g claro" onClick={() => void compartir()}>Compartir</Boton></p><p class="no-imp"><a href={`/seguir/${id}`} onClick={(e) => { e.preventDefault(); ir(`/seguir/${id}`); }}>Volver a mi pedido</a></p></main>
   );
 }
-export { ingDe };

@@ -6,7 +6,7 @@ import { celular, dinero, hace, hora, limpiar } from '../nucleo/formato';
 import { useAhora, useEtiquetas, usePedidos } from '../nucleo/hooks';
 import { aceptar, cambiarMinutos, CANAL, marcarVisto } from '../nucleo/pedidos';
 import { Cancelar, Pendiente } from './devolver';
-import { abrirWhatsApp, avisarYa, toque } from '../nucleo/plataforma';
+import { abrirWhatsApp, avisarYa, llamar, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
 import { motor, useEsperan, useSincro, type Esperando } from '../nucleo/sync/estado';
 import type { Pedido } from '../nucleo/tipos';
@@ -115,7 +115,7 @@ function Pagado({ o, n, cerrar }: { o: Pedido; n: string; cerrar: () => void }) 
   return (
     <Hoja abierta tono="verde" cerrar={cerrar} titulo={`Pedido ${n}, pagado`} volverT="Después" pie={<><div className="cuenta-pie"><span>Ya pagó</span><Precio v={o.total} /></div><Boton g onClick={() => { cerrar(); void marcarVisto(o.id); toque.success(); }}>Lo vi, a la plancha</Boton></>}>
       <p className="grande"><b>{donde(o)}</b>{o.customer?.name ? `, ${limpiar(o.customer.name)}` : ''}{tel ? `, ${celular(tel)}` : ''}</p>
-      {dom && <p className="dir">{limpiar(o.customer?.address ?? '')}</p>}
+      {dom && <p className="dir">{limpiar(o.customer?.address ?? '')}{o.customer?.distancia && <><br /><small>{o.customer.distancia}{o.deliveryFee ? `. Domicilio ${dinero(o.deliveryFee)}` : '. Domicilio sin costo'}</small></>}</p>}
       {o.items.map((r) => <Fila key={r.id} a={<><b>{r.qty}</b> {r.name}{r.extras?.map((e) => ` + ${e.name}`)}{r.note && <><br /><b>{limpiar(r.note)}</b></>}</>} b={dinero(valorRenglon(r))} />)}
       {o.note && <div className="ojo">{limpiar(o.note)}</div>}
       <Grupo t={dom ? '¿En cuánto le llega?' : '¿En cuánto está?'} ayuda="El cliente lo ve en su celular apenas lo cambies."><Fichas valor={String(o.prometido ?? 15)} opciones={op.map((x) => ({ v: String(x), t: `${x} min` }))} poner={(v) => void cambiarMinutos(o.id, Number(v))} /></Grupo>
@@ -135,15 +135,16 @@ function Aceptar({ o, n, cerrar }: { o: Pedido; n: string; cerrar: () => void })
   const tel = o.customer?.phone;
   return (
     <Hoja abierta tono="naranja" cerrar={cerrar} titulo={`Pedido ${n}`} volverT="Después" pie={<><div className="cuenta-pie"><span>Total</span><Precio v={o.subtotal + (dom ? fee : 0)} /></div><Boton g data-g="aceptar" onClick={async () => { cerrar(); const x = await aceptar(o.id, { domicilio: fee, minutos: min }); toque.success(); avisar(x ? `${n} ya está en cocina` : 'Otra persona ya lo atendió', x ? 'ok' : 'ojo'); }}>Aceptar</Boton></>}>
+      {o.source === 'web' && o.pagaCon?.metodo === 'efectivo' && <div className="ojo">Aún no paga: es en efectivo {dom ? 'contra entrega. Si no lo conoces, llámalo antes de aceptar' : 'al recoger'}.</div>}
       {o.para && o.para > Date.now() && <div className="ojo">Lo pidieron con el local cerrado. Es para las {hora(o.para)}.</div>}
       <p className="grande"><b>{donde(o)}</b>{o.customer?.name ? `, ${limpiar(o.customer.name)}` : ''}{tel ? `, ${celular(tel)}` : ''}</p>
-      {dom && <p className="dir">{limpiar(o.customer?.address ?? '')}</p>}
+      {dom && <p className="dir">{limpiar(o.customer?.address ?? '')}{o.customer?.distancia && <><br /><small>{o.customer.distancia}{o.deliveryFee ? `. Domicilio ${dinero(o.deliveryFee)}` : '. Domicilio sin costo'}</small></>}</p>}
       {o.items.map((r) => <Fila key={r.id} a={<><b>{r.qty}</b> {r.name}{r.extras?.map((e) => ` + ${e.name}`)}{r.note && <><br /><b>{limpiar(r.note)}</b></>}</>} b={dinero(valorRenglon(r))} />)}
       {o.note && <div className="ojo">{limpiar(o.note)}</div>}
       <p className="apunte">{o.payStatus === 'pagado' ? 'Ya está pago.' : o.pagaCon?.metodo === 'efectivo' ? `Paga en efectivo${o.pagaCon.billete ? ` con ${dinero(o.pagaCon.billete)}` : ''}.` : o.pagaCon?.cuenta ? `Paga a la ${o.pagaCon.cuenta}. Queda pagado solo cuando llega el aviso del banco; si no lo tienes activado, míralo antes de entregar.` : 'Paga por transferencia al recibir.'}</p>
       {dom && <Campo t="Valor del domicilio" ayuda={o.domPend ? 'El cliente está esperando este valor.' : undefined}><CampoPlata v={fee} poner={setFee} /></Campo>}
       <Grupo t={dom ? '¿En cuánto le llega?' : '¿En cuánto está?'}><Fichas valor={String(min)} opciones={op.map((x) => ({ v: String(x), t: `${x} min` }))} poner={(v) => setMin(Number(v))} /></Grupo>
-      <div className="acc3">{tel && <Boton tono="verde" onClick={() => abrirWhatsApp(tel, `Hola ${limpiar(o.customer?.name ?? '')}, te escribimos de Prenzao por tu pedido ${n}.`)}>Escribirle</Boton>}<Boton tono="suave" onClick={() => setNo(true)}>No podemos</Boton></div>
+      <div className="acc3">{tel && dom && <Boton tono="espresso" onClick={() => llamar(tel)}>Llamarlo</Boton>}{tel && <Boton tono="verde" onClick={() => abrirWhatsApp(tel, `Hola ${limpiar(o.customer?.name ?? '')}, te escribimos de Prenzao por tu pedido ${n}.`)}>Escribirle</Boton>}<Boton tono="suave" onClick={() => setNo(true)}>No podemos</Boton></div>
       <Cancelar o={o} n={n} abierta={no} cerrar={() => setNo(false)} titulo="¿Por qué no?" motivos={['Se acabó un ingrediente', 'Está fuera de nuestra zona', 'Ya vamos a cerrar', 'Hay demasiados pedidos']} fin={cerrar} />
     </Hoja>
   );
