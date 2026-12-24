@@ -231,9 +231,14 @@ export class Sala extends DurableObject<Env> {
       return json({ ok: true });
     }
     if (u.searchParams.has('ia')) {
-      if (frenar(this.sql, this.env, `ia:${eq}`, 40, 3600_000) || frenar(this.sql, this.env, 'ia', 300, 86400_000))
+      const p = await cuerpo<Pregunta>(req, 48_000),
+        sigue = p.que === 'charla' && p.m?.[p.m.length - 1]?.role === 'tool'; // la misma pregunta, después de consultar algo
+      if (
+        frenar(this.sql, this.env, `ia${sigue ? '+' : ''}:${eq}`, sigue ? 240 : 60, 3600_000) ||
+        frenar(this.sql, this.env, sigue ? 'ia+' : 'ia', sigue ? 1600 : 400, 86400_000)
+      )
         return mal('Por hoy se acabaron las preguntas a la IA', 429);
-      const r = await pensar(this.env, await cuerpo<Pregunta>(req, 16_000));
+      const r = await pensar(this.env, p);
       return r ? json({ r }) : mal('La IA no contesta ahora', 503);
     }
     if (u.searchParams.has('timbre')) {
