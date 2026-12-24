@@ -25,10 +25,9 @@ export function usePendientes(inv: Inventario): Falta[] {
     et = useEtiquetas(),
     turno = turnoAbierto(useTabla('turnos'), sede.id),
     abrir = useLista();
-  if (PRACTICA) return [];
   const f: Falta[] = [],
     caja = mios.includes('caja'),
-    dueno = mios.includes('negocio'),
+    dueno = mios.includes('negocio') && !PRACTICA, // en la práctica solo cuentan los pedidos
     hay = (x: boolean | number, y: Falta) => {
       if (x) f.push(y);
     };

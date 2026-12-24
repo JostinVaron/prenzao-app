@@ -57,7 +57,7 @@ export function Negocio({ puestos }: { puestos: () => void }) {
   const carta = useCarta();
   const st = useSincro();
   const sede = useSede();
-  const p = { tono: 'ajo' as const, dir, nombre: r.v + (r.id ?? ''), volver };
+  const p = { tono: 'ajo' as const, dir, nombre: r.v + (r.id ?? ''), volver, ayuda: 'negocio' as const };
   switch (r.v) {
     case 'ventas':
       return (

@@ -599,6 +599,13 @@ button.reng:not([aria-pressed])::after {
     grid-template-columns: 1fr 1fr;
   }
 }
+/* en celular las dos columnas quedan una debajo de la otra: el título de la segunda necesita aire */
+@media (max-width: 859px) {
+  .dos > div + div > .sub:first-child,
+  .dos > div + div > section:first-child > .sub:first-child {
+    margin-top: 2rem;
+  }
+}
 .angosto {
   max-width: 42rem;
   margin: 0 auto;
