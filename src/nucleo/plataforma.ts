@@ -1,3 +1,4 @@
+import { daIgual } from './calma';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -9,19 +10,19 @@ export const platform = Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
 
 export const toque = {
   tap() {
-    if (isNative) Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+    if (isNative) Haptics.impact({ style: ImpactStyle.Light }).catch(daIgual);
     else navigator.vibrate?.(8);
   },
   medium() {
-    if (isNative) Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
+    if (isNative) Haptics.impact({ style: ImpactStyle.Medium }).catch(daIgual);
     else navigator.vibrate?.(15);
   },
   success() {
-    if (isNative) Haptics.notification({ type: NotificationType.Success }).catch(() => {});
+    if (isNative) Haptics.notification({ type: NotificationType.Success }).catch(daIgual);
     else navigator.vibrate?.([10, 40, 10]);
   },
   warn() {
-    if (isNative) Haptics.notification({ type: NotificationType.Warning }).catch(() => {});
+    if (isNative) Haptics.notification({ type: NotificationType.Warning }).catch(daIgual);
     else navigator.vibrate?.([30, 60, 30]);
   },
 };
@@ -127,10 +128,10 @@ export function alCompartir(fn: (text: string) => void): () => void {
   let handle: PluginListenerHandle | null = null;
   ShareIntake.getPending()
     .then((r) => r.text && fn(r.text))
-    .catch(() => {});
+    .catch(daIgual);
   ShareIntake.addListener('shared', (d) => d.text && fn(d.text))
     .then((h) => (handle = h))
-    .catch(() => {});
+    .catch(daIgual);
   return () => handle?.remove();
 }
 
@@ -201,14 +202,14 @@ async function pedirCandado() {
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => void pedirCandado());
 export async function pantallaEncendida(on: boolean) {
   quiere = on;
-  if (platform === 'android') return void Pantalla.encendida({ on }).catch(() => {});
+  if (platform === 'android') return void Pantalla.encendida({ on }).catch(daIgual);
   if (on) return pedirCandado();
-  await candado?.release().catch(() => {});
+  await candado?.release().catch(daIgual);
   candado = null;
 }
 
 /** Pide al navegador que no borre los datos si falta espacio. */
-export const cuidarDatos = () => void navigator.storage?.persist?.().catch(() => {});
+export const cuidarDatos = () => void navigator.storage?.persist?.().catch(daIgual);
 
 export async function leerPortapapeles(): Promise<string | null> {
   try {

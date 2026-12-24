@@ -37,7 +37,7 @@ export function Pagar({ s, sede, poner, cambiar }: { s: Seguimiento; sede?: Sede
           <li><div><h2>Copia el valor exacto</h2><button type="button" class={`copia ${copio === 'v' ? 'ya' : ''}`} onClick={() => void copiar('v', String(s.total))}><b>{plata(s.total)}</b><em>{copio === 'v' ? 'Copiado' : 'Copiar'}</em></button></div></li>
           <li><div><h2>Envíalo desde la app de tu banco</h2><p>Entra a Bre-B, pega la llave y el valor.{p.nombre && <> Antes de confirmar, tu banco te muestra a quién va, con algunas letras tapadas. Tiene que ser <b>{p.nombre}</b>.</>}</p></div></li>
         </ol>
-        {p.qr && <><button type="button" class="link" aria-expanded={qr} onClick={() => setQr(!qr)}>{qr ? 'Ocultar el QR' : '¿Pagas desde otro celular? Escanea el QR'}</button>{qr && <div class="qr-p" dangerouslySetInnerHTML={{ __html: svg }} />}</>}
+        {p.qr && <><button type="button" class="link" aria-expanded={qr} onClick={() => setQr(!qr)}>{qr ? 'Ocultar el QR' : '¿Pagas desde otro celular? Escanea el QR'}</button>{qr && <div class="qr-p"><img alt="Código QR para pagar este pedido" src={`data:image/svg+xml,${encodeURIComponent(svg)}`} /></div>}</>}
       </section>}
       {s.pago === 'pasarela' && <section class="pago-c"><h2>Paga en línea</h2><p>Con PSE, Nequi, Bancolombia o tarjeta, en la página segura de Wompi. Al terminar vuelves aquí.</p><a class="btn g" href={`/api/pago/${s.id}`}>Pagar {plata(s.total)}</a></section>}
       <section class="pago-c">

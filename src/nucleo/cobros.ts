@@ -1,4 +1,5 @@
 // Lo que solo existe en el teléfono: timbrar con la app cerrada y leer el aviso del banco para dar por pago un pedido.
+import { reportar } from './fallas';
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { useSyncExternalStore } from 'react';
 import { anotar, mem, PRACTICA, verNegocio } from './datos';
@@ -22,7 +23,7 @@ const min = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 export async function montarGuardia(on: boolean, url = '', clave = '') {
   if (!enAndroid || PRACTICA) return;
   const horas = verNegocio().sedes.filter((s) => s.web !== false && s.abre && s.cierra).map((s) => [min(s.abre!), min(s.cierra!)]);
-  await Guardia.poner({ on: on && !!url, url, clave, horas }).catch(() => {});
+  await Guardia.poner({ on: on && !!url, url, clave, horas }).catch((e) => reportar(e, 'guardia'));
 }
 
 /** Pagos que llegaron y nadie sabe de quién son: los asigna una persona. */
@@ -61,7 +62,7 @@ export async function revisarPagos() {
 export async function asignar(s: Suelto, pedido?: string) { if (pedido) await pagar(pedido, [pagoDe(s, s.valor)]); await Avisos.soltar({ ids: [s.id] }); poner(sueltos.filter((x) => x.id !== s.id)); }
 export function vigilarPagos() {
   if (!enAndroid || PRACTICA) return () => {};
-  const h = Avisos.addListener('llego', () => void revisarPagos()).catch(() => null), t = setInterval(() => void revisarPagos(), 20000);
+  const h = Avisos.addListener('llego', () => void revisarPagos()).catch((e) => reportar(e, 'avisos del banco')), t = setInterval(() => void revisarPagos(), 20000);
   void revisarPagos();
   return () => { clearInterval(t); void h.then((x) => x?.remove()); };
 }

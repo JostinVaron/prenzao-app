@@ -1,4 +1,5 @@
 // Una copia de todo, cada día, en el espacio privado de la app. Quedan las últimas siete.
+import { daIgual } from './calma';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { PRACTICA } from './datos';
 import { platform } from './plataforma';
@@ -18,9 +19,9 @@ export async function hacerCopia(ya = false) {
   if (!ya && l.some((c) => c.nombre === n)) return;
   const p = { directory: Directory.Data };
   await Filesystem.writeFile({ ...p, path: `${DIR}/nueva.tmp`, data: await textoRespaldo(false), encoding: Encoding.UTF8, recursive: true });
-  await Filesystem.deleteFile({ ...p, path: `${DIR}/${n}` }).catch(() => {});
+  await Filesystem.deleteFile({ ...p, path: `${DIR}/${n}` }).catch(daIgual);
   await Filesystem.rename({ from: `${DIR}/nueva.tmp`, to: `${DIR}/${n}`, ...p });
-  for (const v of (await copias()).slice(7)) await Filesystem.deleteFile({ ...p, path: `${DIR}/${v.nombre}` }).catch(() => {});
+  for (const v of (await copias()).slice(7)) await Filesystem.deleteFile({ ...p, path: `${DIR}/${v.nombre}` }).catch(daIgual);
 }
 export async function sacarCopia(c: Copia) {
   const { data } = await Filesystem.readFile({ path: `${DIR}/${c.nombre}`, directory: Directory.Data, encoding: Encoding.UTF8 });

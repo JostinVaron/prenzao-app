@@ -4,6 +4,7 @@
 //  · Si otro equipo cambió lo mismo antes, el servidor devuelve su versión, aquí se fusionan y se reintenta.
 //  · Lo que llega se aplica en orden y se recuerda hasta dónde: al volver, solo se trae lo que falta.
 //  · El contenido viaja cifrado; el servidor no puede leerlo.
+import { daIgual } from '../calma';
 import { cofrePerdido } from '../cofre';
 import { db, mem, mutar, onCambioLocal, recibirLote, verAjustes } from '../datos';
 import { SERVIDORES as DE_SIEMPRE } from '../ambiente';
@@ -111,7 +112,7 @@ class Motor {
     this.seqs.clear();
     await this.guardarCfg();
     const nuevas = await deriveKeys(fromB64url(this.cfg.secret!));
-    if (antes) await this.puerta({ sala: antes.sala, clave: `${antes.clave}.${this.cfg.ficha}`, nueva: nuevas.sala }).catch(() => {}); // prenzao.com sigue llegando aquí
+    if (antes) await this.puerta({ sala: antes.sala, clave: `${antes.clave}.${this.cfg.ficha}`, nueva: nuevas.sala }).catch(daIgual); // prenzao.com sigue llegando aquí
     await this.iniciar();
     await this.republicar();
   }

@@ -4,5 +4,6 @@ import { aceptar, avanzar, cambiarMinutos, cancelar, crearPedido, devolverPlata,
 import { flujo } from './nucleo/cuentas';
 import { canon } from './nucleo/fusion';
 import { motor } from './nucleo/sync/motor';
+import { irA } from './ui/nav';
 import { verEsperan, verSincro } from './nucleo/sync/estado';
-(window as unknown as Record<string, unknown>).pz = { ajustar, db, guardar, guardarNegocio, guardarSede, mem, olvidar, uid, aceptar, avanzar, cambiarMinutos, cancelar, devolverPlata, marcarVisto, flujo, esperan: verEsperan, crearPedido, editarPedido, pagar, nuevoPago, canon, motor, estado: verSincro };
+(window as unknown as Record<string, unknown>).pz = { ajustar, db, guardar, guardarNegocio, guardarSede, mem, olvidar, uid, aceptar, avanzar, cambiarMinutos, cancelar, devolverPlata, marcarVisto, flujo, esperan: verEsperan, crearPedido, editarPedido, pagar, nuevoPago, canon, motor, estado: verSincro, ir: irA };

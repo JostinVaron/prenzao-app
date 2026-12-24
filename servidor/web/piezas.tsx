@@ -54,7 +54,7 @@ export function Letras({ l, sin = [], alTocar, cierra }: { l: string[]; sin?: st
   }, [l.join()]);
   let k = 0;
   return (
-    <div class={`letras ${cierra ? 'cierra-l' : ''}`}><Pan /><div class="ls">{filas.map(({ r, em }, i) => <p key={r.join()} style={{ '--em': em || 9, '--i': i }}>{r.map((x) => { const c = `t${k++ % 2}`, T = parte(x).map((y) => <u key={y} style={{ '--em': em || ancho(y) }}>{y}</u>); return alTocar ? <button type="button" key={x} class={c} aria-pressed={!sin.includes(x)} aria-label={sin.includes(x) ? `Volver a poner ${x}` : `Quitar ${x}`} onClick={() => alTocar(x)}>{T}</button> : <span key={x} class={`${c} ${sin.includes(x) ? 'va' : ''}`}>{T}</span>; })}</p>)}</div><Pan aba /></div>
+    <div class={`letras ${cierra ? 'cierra-l' : ''}`}><Pan /><div class="ls">{filas.map(({ r, em }, i) => <p key={r.join()} style={{ '--em': em || 9, '--i': i }}>{r.map((x) => { const c = `t${k++ % 2}`, T = parte(x).map((y, j) => <>{j > 0 && ' '}<u key={y} style={{ '--em': em || ancho(y) }}>{y}</u></>); return alTocar ? <button type="button" key={x} class={c} aria-pressed={!sin.includes(x)} onClick={() => alTocar(x)}>{T}</button> : <span key={x} class={`${c} ${sin.includes(x) ? 'va' : ''}`}>{T}</span>; })}</p>)}</div><Pan aba /></div>
   );
 }
 

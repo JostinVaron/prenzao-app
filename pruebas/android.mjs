@@ -31,8 +31,11 @@ try {
   ok(veces > 0 && auth === 'Bearer abc', `con la app en segundo plano pregunta al servidor (${veces})`);
   ok(/Pedido de la p/.test(sh('shell dumpsys notification --noredact')), 'timbra con la app en segundo plano');
   sh('shell cmd statusbar expand-notifications'); await duerme(2); sh('exec-out screencap -p > /tmp/timbre.png'); sh('shell cmd statusbar collapse');
-  const a = veces; sh('shell input keyevent KEYCODE_APP_SWITCH'); await duerme(2); sh('shell input swipe 540 900 540 100 200'); await duerme(35);
-  ok(veces > a, 'con la app quitada de recientes sigue preguntando');
+  // se quita de recientes de verdad: si el gesto no la quitó, se repite; si la abrió sin querer, se sale
+  const enRecientes = () => new RegExp(`Task\\{[^}]*${P.replaceAll('.', '\\.')}`).test(sh('shell dumpsys activity recents')), alFrente = () => (sh('shell dumpsys activity activities').match(/(?:topResumedActivity|mResumedActivity)[^\n]*/) ?? [''])[0];
+  for (let i = 0; i < 4 && enRecientes(); i++) { sh('shell input keyevent KEYCODE_APP_SWITCH'); await duerme(3); sh('shell input swipe 540 1100 540 100 180'); await duerme(2); if (alFrente().includes(P)) sh('shell input keyevent KEYCODE_HOME'); await duerme(2); }
+  const a = veces; await duerme(40);
+  ok(veces > a, `con la app quitada de recientes sigue preguntando (${veces - a} en 40 s; ${enRecientes() ? 'sigue en recientes' : 'quitada'}; al frente: ${alFrente().slice(0, 90)})`);
   hay = false; await duerme(18); ok(!/Pedido de la p/.test(sh('shell dumpsys notification --noredact').split('Archive')[0].split('mArchive')[0].split('NotificationRecord(').filter((x) => /id=7002/.test(x)).join('') || ''), 'al aceptarlo deja de timbrar');
   sh(`shell cmd notification allow_listener ${P}/${P}.AvisosPago`); sh(`shell am start -W -n ${P}/.MainActivity`); await duerme(8);
   ok((await js(`${A}.estado()`)).permiso, 'permiso de leer avisos');

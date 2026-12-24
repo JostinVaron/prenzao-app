@@ -85,7 +85,7 @@ function Editor({ p, cerrar }: { p: Producto; cerrar: () => void }) {
 
 /** Lo mismo que ve el cliente en su celular. */
 function Vista({ d, ing, precio, bien }: { d: Producto; ing: string[]; precio: number; bien: boolean }) {
-  return <aside className="vista" aria-label="Así lo ve el cliente"><span className="vista-f"><Foto id={d.foto} /></span><h3>{d.name && d.short ? nombreCompleto(d.short, d.category) : d.short || 'Sin nombre'}</h3><b>{Number.isFinite(precio) ? dinero(precio) : 'Sin precio: no sale en la página'}</b>{d.frase && <p>{frase(d.frase)}</p>}{bien ? <p className="vista-i">{texto(ing)}</p> : <p className="vista-i">Pregúntanos qué lleva</p>}{!!d.alerg?.length && <small>Contiene {texto(d.alerg).toLowerCase()}</small>}</aside>;
+  return <aside className="vista" aria-label="Así lo ve el cliente"><span className="vista-f"><Foto id={d.foto} /></span><h2>{d.name && d.short ? nombreCompleto(d.short, d.category) : d.short || 'Sin nombre'}</h2><b>{Number.isFinite(precio) ? dinero(precio) : 'Sin precio: no sale en la página'}</b>{d.frase && <p>{frase(d.frase)}</p>}{bien ? <p className="vista-i">{texto(ing)}</p> : <p className="vista-i">Pregúntanos qué lleva</p>}{!!d.alerg?.length && <small>Contiene {texto(d.alerg).toLowerCase()}</small>}</aside>;
 }
 
 function Ingrediente({ x, primero, ultimo, cambia, quita, mueve }: { x: string; primero: boolean; ultimo: boolean; cambia: (t: string) => void; quita: () => void; mueve: (m: 1 | -1) => void }) {

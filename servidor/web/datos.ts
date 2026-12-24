@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import BASE from './base.json';
 import type { MenuWeb, PedidoNuevo, PlatoWeb, Seguimiento, SedeWeb } from '../src/tipos';
 
-export type Sede = SedeWeb & { abierto: boolean; porque: '' | 'pausa'; /** cerrada ahora: a qué hora abre. El pedido se recibe y queda para esa hora */ para?: number };
+export type Sede = SedeWeb & { abierto: boolean; porque: '' | 'pausa'; demora?: number; camino?: number; /** cerrada ahora: a qué hora abre. El pedido se recibe y queda para esa hora */ para?: number };
 export type Menu = Omit<MenuWeb, 'sedes'> & { dia: string; sedes: Sede[] };
 export interface Linea { k: string; id: string; qty: number; sin: string[]; extras: string[]; nota?: string }
 export interface Datos { nombre: string; celular: string; direccion: string }

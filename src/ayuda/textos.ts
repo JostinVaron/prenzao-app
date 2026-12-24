@@ -49,7 +49,7 @@ export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string
   domicilios: { titulo: 'Los domicilios', leccion: 'domicilios', l: [
     ['¿Cómo salgo?', 'Marca los que llevas y toca Salir. Mira cuánto cambio cargar.'],
     ['¿Cómo escojo el orden?', 'Toca en «Después siguen» el que quieras llevar primero. Con varias paradas puedes abrir la ruta completa en el mapa.'],
-    ['No me abren', 'Toca No lo pude entregar. Queda anotado y vuelve a la lista.'],
+    ['No me abren la puerta', 'Toca No lo pude entregar. Queda anotado y vuelve a la lista.'],
     ['¿Y la plata que recibí?', 'Al volver toca Entregar en caja y dásela a quien esté cobrando.'],
   ] },
   inventario: { titulo: 'El inventario', l: [

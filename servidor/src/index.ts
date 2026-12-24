@@ -19,6 +19,7 @@ import type { EstadoWeb, MenuWeb, PedidoNuevo, Seguimiento } from './tipos';
 
 
 
+const CAMINO = 20; // minutos de la cocina a la puerta
 type Poner = { k: 'poner'; n: number; d: string; base: number; c: string; pub?: { id: string; estado: EstadoWeb; domicilio: number | null; total: number; min?: number; pagado?: boolean; motivo?: string; visto?: boolean; devol?: Seguimiento['devol'] } };
 type AvisoBanco = { id: string; texto: string; at: number; app?: string };
 type Adj = { t: 'equipo'; id: string; sede: string; todo?: boolean; al?: boolean; nivel: number } | { t: 'cliente'; id: string } | { t: 'carta' };
@@ -268,11 +269,16 @@ export class Sala extends DurableObject<Env> {
     if (x?.k !== menu) { let h = ''; try { h = dibuja(ruta, m as never); } catch (e) { console.error('dibujar', ruta, e); } x = { k: menu, h }; if (this.hojas.size > 12) this.hojas.clear(); this.hojas.set(ruta, x); }
     return { menu, html: x!.h };
   }
+  /** Minutos que se le prometen a quien pide ahora: lo que tarda la cocina, un margen y lo que ya hay en fila. */
+  private demora(sede: string, prep = 10) {
+    const cola = (this.sql.exec('SELECT v FROM web WHERE at>?', Date.now() - 4 * 3600_000).toArray().map((x) => JSON.parse(x.v as string)) as Seguimiento[]).filter((x) => x.sede === sede && x.estado === 'preparando').length;
+    return prep + 5 + Math.min(20, cola * 3);
+  }
   verMenu() {
     if (!this.menu) return null;
     const modo = this.modo();
     // la llave y el nombre del titular no se publican: solo los ve quien ya hizo un pedido
-    return { ...this.menu, oficial: undefined, modo, dia: diaDe(this.menu.corte), sedes: this.menu.sedes.map((s) => { const h = enHorario(s.abre, s.cierra); return { ...s, llave: undefined, bre: !!s.llave?.valor, abierto: s.web, porque: !s.web ? 'pausa' : '', para: s.web && !h ? abreA(s.abre!) : undefined }; }) };
+    return { ...this.menu, oficial: undefined, modo, dia: diaDe(this.menu.corte), sedes: this.menu.sedes.map((s) => { const h = enHorario(s.abre, s.cierra); return { ...s, llave: undefined, bre: !!s.llave?.valor, demora: this.demora(s.id, s.prep), camino: CAMINO, abierto: s.web, porque: !s.web ? 'pausa' : '', para: s.web && !h ? abreA(s.abre!) : undefined }; }) };
   }
   /** Al conectar la app por primera vez, lo que estaba esperando pasa completo a su sala. */
   entregar() {
@@ -396,8 +402,7 @@ export class Sala extends DurableObject<Env> {
     const e = this.leerEspera(id), s = this.ver(id);
     if (!e || !s) return false;
     const m = this.menu?.sedes.find((x) => x.id === s.sede), ya = Date.now(), espera = !!s.para && s.para > ya;
-    const cola = (this.sql.exec('SELECT v FROM web WHERE at>?', ya - 4 * 3600_000).toArray().map((x) => JSON.parse(x.v as string)) as Seguimiento[]).filter((x) => x.sede === s.sede && x.estado === 'preparando').length;
-    const min = (m?.prep ?? 10) + 5 + Math.min(20, cola * 3) + (s.canal === 'domicilio' ? 20 : 0);
+    const min = this.demora(s.sede, m?.prep) + (s.canal === 'domicilio' ? CAMINO : 0);
     this.escribir(`w/${id}`, JSON.stringify({ ...JSON.parse(e.c), pagadoAt: ya, min: espera ? undefined : min, pagos: [p] }));
     this.sql.exec('DELETE FROM espera WHERE id=?', id);
     this.guardarWeb({ ...s, pagado: true, pagadoAt: ya, min: espera ? undefined : min, desde: ya, vence: undefined, aviso: undefined, quien: undefined, noVemos: undefined, estado: !espera && this.atiende(s.sede) ? 'preparando' : 'nuevo' });

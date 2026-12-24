@@ -1,4 +1,5 @@
 // Antes de abrir: la app revisa sola lo que puede fallar un viernes por la noche y dice qué falta, en orden.
+import { daIgual } from '../nucleo/calma';
 import { useEffect, useState } from 'react';
 import { precioEn } from '../nucleo/carta';
 import { Avisos, enAndroid, Guardia, type EstadoAvisos, type EstadoGuardia } from '../nucleo/cobros';
@@ -21,7 +22,7 @@ const mia = Number(__VERSION__.split('build.')[1] ?? 0);
 const oyen = new Set<() => void>();
 const mirar = async () => {
   if (PRACTICA) return;
-  if (enAndroid && mia) void fetch(`${SITIO}/app/version.json`, { cache: 'no-store' }).then((r) => r.json()).then((x: { v: string; n: number }) => { nueva = x.n > mia ? x.v : ''; oyen.forEach((f) => f()); }).catch(() => {});
+  if (enAndroid && mia) void fetch(`${SITIO}/app/version.json`, { cache: 'no-store' }).then((r) => r.json()).then((x: { v: string; n: number }) => { nueva = x.n > mia ? x.v : ''; oyen.forEach((f) => f()); }).catch(daIgual);
   if (enAndroid) { g = await Guardia.estado().catch(() => null); b = await Avisos.estado().catch(() => null); }
   const e = await motor().then((m) => m.pagina()).catch(() => ({}) as { estado?: string });
   if (e.estado) pag = e.estado;
@@ -146,7 +147,7 @@ function SiFalla({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) 
 const CHAT = /whatsapp|telegram|messag|mms|sms|\.gm$|mail|instagram|facebook|orca/i;
 function Banco({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
   const [e, setE] = useState<EstadoAvisos | null>(b);
-  const ver = () => void Avisos.estado().then((x) => { b = x; setE(x); }).catch(() => {});
+  const ver = () => void Avisos.estado().then((x) => { b = x; setE(x); }).catch(daIgual);
   useEffect(() => { if (!abierta) return; ver(); const t = setInterval(ver, 2000); return () => clearInterval(t); }, [abierta]);
   useEffect(() => { if (abierta && e?.permiso && !e.bancos.length && !e.aprende) void Avisos.aprender({ min: 10 }); }, [abierta, e?.permiso, e?.bancos.length]);
   const apps = [...new Map((e?.vistos ?? []).filter((x) => !CHAT.test(x.pkg)).map((x) => [x.pkg, x])).values()];

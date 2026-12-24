@@ -46,8 +46,12 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
   const otra = como === 'domicilio' && donde.lugar && !punto ? m.sedes.filter((x) => x.id !== s.id && x.abierto && !x.para && x.canales.includes('domicilio') && lineas.every((l) => de(l.id)?.precio[x.id] > 0)).map((x) => ({ x, e: envio(x, donde) })).find((y) => !y.e.lejos && (y.e.min ?? 999) < (e.min ?? 999)) : undefined;
   const combo = m.platos.find((x) => x.id === COMBO && vende(m, x, s.id) && !acabado(m, x, s.id));
   const sinCombo = combo && lineas.find((l) => !l.extras.includes(COMBO) && de(l.id).cat !== EXTRAS && de(l.id).cat !== 'bebidas');
+  // la próxima vez, si es para la misma dirección y desde la misma sede, ya sabemos qué tan lejos queda
+  useEffect(() => { if (como !== 'domicilio' || donde.lugar || donde.cerca !== undefined) return; const g = memoria.leer<{ a: string; s: string; d: Donde } | null>('pz.lejos', null); if (g && g.a && g.a === d.direccion.trim() && g.s === s.id) setDonde(g.d); }, [como, s.id]);
   const cel = d.celular.replace(/\D/g, '').slice(-10);
   const falta = !d.nombre.trim() ? 'Escribe tu nombre' : !mesa && !/^3\d{9}$/.test(cel) ? 'Escribe tu celular: son 10 números' : como === 'domicilio' && d.direccion.trim().length < 8 ? 'Escribe la dirección completa, con el barrio' : '';
+  const sigue = !falta && !falta1 && !e.lejos && s.abierto ? 4 : 0; // ya sabemos todo: se salta lo que ya contestó
+  const cuando = s.para ? `Desde las ${h12(s.abre)}, cuando abrimos` : s.demora ? `En unos ${s.demora + (como === 'domicilio' ? s.camino ?? 0 : 0)} minutos` : '';
   const poco = como === 'domicilio' && !!s.minimo && sub < s.minimo;
   useEffect(() => { setErr(''); scrollTo(0, 0); }, [paso]);
   useEffect(() => { if (paso > 3 && falta) ir('/pedido/3'); }, []);
@@ -58,7 +62,7 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
   };
   const enviar = async () => {
     if (!pago) return;
-    setErr(''); memoria.poner('pz.yo', d); setVa(true);
+    setErr(''); memoria.poner('pz.yo', d); if (como === 'domicilio') memoria.poner('pz.lejos', { a: d.direccion.trim(), s: s.id, d: donde }); setVa(true);
     try { const r = await mandar({ idem, sede: s.id, punto: punto || undefined, canal: como, items: lineas.map((l) => ({ id: l.id, qty: l.qty, sin: l.sin, extras: l.extras, nota: l.nota })), nombre: d.nombre, celular: cel, direccion: d.direccion, nota: nota.trim() || undefined, pago, billete: pago === 'efectivo' && billete > total ? billete : undefined, ...(como === 'domicilio' ? donde : {}) }); vibra([30, 50, 90]); borrador.poner({}); hecho(r); }
     catch (x) { setErr((x as Error).message); setVa(false); }
   };
@@ -71,7 +75,8 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
       <Lineas m={m} s={s} lineas={lineas} setLineas={setLineas} cambiar={cambiar} />
       <p><A a="/carta" ir={ir}>Agregar algo más</A></p>
       {sinCombo && <button type="button" class="mas oferta" onClick={() => { vibra(15); setLineas(lineas.map((x) => (x === sinCombo ? { ...x, extras: [...x.extras, COMBO] } : x))); }}><Foto id={combo.foto} pronto /><span><b>¿{de(sinCombo.id).corto} en combo?</b><small>Papas y gaseosa</small></span><em>+{plata(combo.precio[s.id])}</em><i class="marca" /></button>}
-      <Pie t="Seguir" dif={como === 'domicilio'} fn={() => ir('/pedido/2')} /></main>
+      {!!sigue && !poco && <section class="res"><div><small>{mesa ? 'Te lo llevamos a' : como === 'llevar' ? 'Lo recoges en' : 'Va para'}</small><b>{mesa ? PUNTO[punto] : como === 'llevar' ? s.direccion : d.direccion}</b></div><A a="/pedido/2" ir={ir}>Cambiar</A></section>}
+      <Pie t={sigue && !poco ? 'Pagar' : 'Seguir'} dif={como === 'domicilio' && falta1} fn={() => ir(sigue && !poco ? '/pedido/4' : '/pedido/2')} /></main>
   );
   if (paso === 2) return (
     <main class="paso"><h1>¿Cómo lo quieres?</h1>
@@ -87,7 +92,7 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
       {!punto && m.sedes.length > 1 && <><h2>¿Desde cuál sede?</h2>{m.sedes.map((x) => <Grande key={x.id} t={x.nombre} d={`${x.direccion}. ${estadoSede(x)}`} on={x.id === s.id} fn={() => setSede(x.id)} />)}</>}
       {s.abierto && s.para && <p class="aviso">{s.nombre} abre a las {h12(s.abre)}. Pagas ahora y lo hacemos de primero cuando abramos.</p>}
       {poco && <p class="aviso">El domicilio es desde {plata(s.minimo!)}. Te faltan {plata(s.minimo! - sub)}.</p>}
-      <Pie t={!s.abierto ? 'Sede en pausa' : 'Seguir'} dif={falta1} no={!s.abierto || poco || e.lejos} fn={() => { if (falta1) { setErr('Dinos qué tan lejos estás, para saber si el domicilio va sin costo'); vibra([20, 40, 20]); return; } ir('/pedido/3'); }} /></main>
+      <Pie t={!s.abierto ? 'Sede en pausa' : 'Seguir'} dif={falta1} no={!s.abierto || poco || e.lejos} fn={() => { if (falta1) { setErr('Dinos qué tan lejos estás, para saber si el domicilio va sin costo'); vibra([20, 40, 20]); return; } ir(sigue ? '/pedido/4' : '/pedido/3'); }} /></main>
   );
   if (paso === 3) return (
     <main class="paso"><h1>¿A nombre de quién?</h1>
@@ -113,6 +118,7 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
       </div>}
       <h2>Revisa tu pedido</h2>
       <section class="res"><div><small>{mesa ? 'Te lo llevamos a' : como === 'llevar' ? 'Lo recoges en' : 'Va para'}</small><b>{mesa ? PUNTO[punto] : como === 'llevar' ? s.direccion : d.direccion}</b></div><A a="/pedido/2" ir={ir}>Cambiar</A></section>
+      {cuando && <section class="res"><div><small>{como === 'domicilio' ? 'Te llega' : mesa ? 'Te lo llevamos' : 'Estaría listo'}</small><b>{cuando}</b></div></section>}
       <section class="res"><div><small>A nombre de</small><b>{d.nombre}{!mesa && `, ${tel(cel)}`}</b></div><A a="/pedido/3" ir={ir}>Cambiar</A></section>
       <dl>{lineas.map((l) => <div key={l.k}><dt>{l.qty} {de(l.id).nombre}{(l.sin.length > 0 || l.extras.length > 0) && <small>{[l.sin.length ? `Sin ${bajo(l.sin.join(', '))}` : '', ...l.extras.map((x) => `con ${(x === COMBO ? 'papas y gaseosa' : de(x).corto).toLowerCase()}`)].filter(Boolean).join(', ')}</small>}</dt><dd>{plata(valor(m, l, s.id))}</dd></div>)}{como === 'domicilio' && <div><dt>Domicilio</dt><dd>{dom ? plata(dom) : 'Sin costo'}</dd></div>}<div class="tot"><dt>Total</dt><dd>{plata(total)}</dd></div></dl>
       <p class="gris">Al seguir aceptas los <A a="/terminos" ir={ir}>términos</A> y el <A a="/datos" ir={ir}>tratamiento de tus datos</A>.</p>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { agotadoEn, CATEGORIAS, EXTRAS, ingredientesDe, llano, visibleEn } from '../nucleo/carta';
 import { desdeCocina, unidades } from '../nucleo/cuentas';
 import { mem, mutar, PRACTICA, useCarta, useNegocio, useSede } from '../nucleo/datos';
@@ -13,9 +13,9 @@ import type { Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { avisar, Boton, Campo, Fichas, Hoja, Pantalla, Renglon, useRuta, Vacio } from '../ui/kit';
 import { Pan } from '../ui/hecho';
 import { destino } from '../ui/nav';
-import { Inventario } from './Inventario';
 import { queLleva } from '../ui/pedido';
 
+const Inventario = lazy(() => import('./Inventario').then((m) => ({ default: m.Inventario })));
 // Qué está en la plancha y qué ya está hecho. Es de esta pantalla y sobrevive si la app se cierra.
 type Fase = { e: 'plancha' | 'hecho'; at: number; avisado?: 1 };
 const LL = PRACTICA ? 'pz.plancha.practica' : 'pz.plancha';
@@ -79,7 +79,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
   const p = { tono: 'espresso' as const, dir, nombre: r.v };
 
   if (r.v === 'acabo') return <SeAcabo base={p} volver={volver} />;
-  if (r.v === 'inventario') return <Pantalla {...p} tono="ajo" titulo="Inventario" volver={volver} volverT="Cocina" ayuda="inventario"><Inventario dueno={false} /></Pantalla>;
+  if (r.v === 'inventario') return <Pantalla {...p} tono="ajo" titulo="Inventario" volver={volver} volverT="Cocina" ayuda="inventario"><Suspense><Inventario dueno={false} /></Suspense></Pantalla>;
   if (r.v === 'salieron') return <Salieron base={p} volver={volver} hoy={hoy} et={et} />;
   const Vistas = <div className="vistas" data-g="vistas" role="group" aria-label="Cómo ver los pedidos">{([['uno', 'Uno'], ['todos', 'Todos'], ['tandas', 'Tandas']] as [Vista, string][]).map(([v, t]) => <button type="button" key={v} aria-pressed={vista === v} onClick={() => { toque.tap(); setVista(v); localStorage.setItem('pz.cocina', v); }}>{t}</button>)}</div>;
   const Plato = (x: Pedido, i: R, primero: boolean) => {

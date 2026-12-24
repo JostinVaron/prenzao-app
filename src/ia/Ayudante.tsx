@@ -1,5 +1,6 @@
 // El «?» de toda la app. Primero dice qué falta ahora; si le preguntan, contesta con los datos de este equipo, sin internet.
 // Solo cuando no sabe le pasa la pregunta a la IA, y lo dice.
+import { reportar } from '../nucleo/fallas';
 import { useEffect, useRef, useState } from 'react';
 import { empezar } from '../ayuda/lecciones';
 import { AYUDA, LECCIONES, type Tema } from '../ayuda/textos';
@@ -15,9 +16,9 @@ import { preguntar } from './pedir';
 import { usePendientes } from './pendientes';
 import { buscarAyuda, responder, resumen, type Falta, type Respuesta, type Saber } from './saber';
 
-function useSaber(): Saber {
+function useSaber(tema: Tema): Saber {
   const yo = useYo(), sede = useSede(), negocio = useNegocio(), dia = useHoy(), carta = useCarta(), os = useTabla('orders'), gastos = useTabla('expenses'), turno = turnoAbierto(useTabla('turnos'), sede.id), gente = usePersonas(), js = useTabla('jornadas'), inv = useInventario(sede.id);
-  return { yo, sede, negocio, dia, carta, os, gastos, turno, inv, faltan: usePendientes(inv), enTurno: gente.flatMap((p) => { const j = abiertaDe(js, p.id); return j ? [{ p, desde: j.inicio }] : []; }) };
+  return { tema, yo, sede, negocio, dia, carta, os, gastos, turno, inv, faltan: usePendientes(inv), enTurno: gente.flatMap((p) => { const j = abiertaDe(js, p.id); return j ? [{ p, desde: j.inicio }] : []; }) };
 }
 const EJEMPLOS: Record<string, string[]> = {
   negocio: ['¿Cuánto llevamos hoy?', '¿Qué se está acabando?', '¿Qué es lo que más se vende?', '¿Quién está en turno?'],
@@ -28,7 +29,7 @@ const EJEMPLOS: Record<string, string[]> = {
 interface Vuelta { q: string; r?: Respuesta }
 
 export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
-  const s = useSaber(), a = AYUDA[tema], mios = puestosDe(s.yo);
+  const s = useSaber(tema), a = AYUDA[tema], mios = puestosDe(s.yo);
   const [t, setT] = useState(''), [l, setL] = useState<Vuelta[]>([]), [mas, setMas] = useState(false);
   const fin = useRef<HTMLDivElement>(null);
   useEffect(() => { if (l.length) fin.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [l.length]);
@@ -38,7 +39,7 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
     toque.tap(); setT(''); (document.activeElement as HTMLElement)?.blur();
     setL((x) => [...x, { q }]);
     const poner = (r: Respuesta) => setL((x) => x.map((y, i) => (i === x.length - 1 ? { ...y, r } : y)));
-    const r = await responder(q, s).catch(() => null);
+    const r = await responder(q, s).catch((e) => { reportar(e, 'ayudante'); return null; });
     if (r) return poner(r);
     const parecidas = buscarAyuda(q).slice(0, 3);
     const ia = await preguntar(q, resumen(s), parecidas.map((x) => `${x.p} ${x.r}`).join('\n')).catch(() => null);

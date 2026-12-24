@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import GOTA from '../marca/gota.json';
 import { Logo } from '../marca/Logo';
@@ -39,21 +39,23 @@ export type Tono = 'naranja' | 'espresso' | 'dorado' | 'ajo' | 'verde';
 let aPuestos: () => void = () => {};
 export const alLogo = (fn: () => void) => { aPuestos = fn; };
 
-export function Pantalla({ tono, titulo, volver, volverT = 'Volver', pie, children, dir = '', sangre, extra, fondo, nombre, ayuda }: {
-  tono: Tono; titulo: ReactNode; volver?: () => void; volverT?: string; pie?: ReactNode; children: ReactNode; dir?: '' | 'ade' | 'atr'; sangre?: boolean; extra?: ReactNode; fondo?: string; nombre?: string; ayuda?: Tema;
+export function Pantalla({ tono, titulo, volver, volverT = 'Volver', pie, children, dir = '', sangre, extra, fondo, nombre, ayuda, dentro }: {
+  tono: Tono; titulo: ReactNode; volver?: () => void; volverT?: string; pie?: ReactNode; children: ReactNode; dir?: '' | 'ade' | 'atr'; sangre?: boolean; extra?: ReactNode; fondo?: string; nombre?: string; ayuda?: Tema; dentro?: string;
 }) {
-  const m = useRef<HTMLElement>(null);
+  // una hoja va dentro de otra pantalla: no puede traer un segundo encabezado ni un segundo contenido principal
+  const Cab = dentro ? 'div' : 'header', Medio = dentro ? 'div' : 'main', Bajo = dentro ? 'div' : 'footer';
+  const m = useRef<HTMLDivElement>(null);
   useEffect(() => { m.current?.scrollTo(0, 0); }, [nombre]);
   return (
     <div className={`pz t-${tono} ${pie ? 'con-pie' : ''} ${sangre ? 'a-sangre' : ''} ${dir ? `entra-${dir}` : ''}`} style={fondo ? { ['--fondo' as string]: fondo } : undefined}>
-      <header className="cab">
-        <div className="cab-t">{volver && <button type="button" className="volver" onClick={volver}><Signo n="atras" t={24} />{volverT}</button>}<h1>{titulo}</h1></div>
+      <Cab className="cab">
+        <div className="cab-t">{volver && <button type="button" className="volver" onClick={volver}><Signo n="atras" t={24} />{volverT}</button>}<h1 id={dentro}>{titulo}</h1></div>
         {extra && <div className="cab-x">{extra}</div>}
         {ayuda && <BotonAyuda tema={ayuda} />}
         <button type="button" className="cab-l" aria-label="Prenzao. Cambiar de puesto" onClick={() => aPuestos()}><Logo alto={52} /></button>
-      </header>
-      <main className="medio" ref={m} key={nombre}>{children}</main>
-      {pie && <footer className="pie"><div className="pie-m">{pie}</div></footer>}
+      </Cab>
+      <Medio className="medio" ref={m} key={nombre} tabIndex={0}>{children}</Medio>
+      {pie && <Bajo className="pie"><div className="pie-m">{pie}</div></Bajo>}
     </div>
   );
 }
@@ -95,10 +97,19 @@ export function Capa({ tono, nom, que, hay, foto, onClick, g }: { tono: Tono; no
 // ---------------- Hoja: también es una pantalla completa. Nada flota encima de nada ----------------
 export function Hoja({ abierta, cerrar, titulo, sub, children, pie, tono = 'ajo', volverT }: { abierta: boolean; cerrar: () => void; titulo?: ReactNode; sub?: ReactNode; children: ReactNode; pie?: ReactNode; tono?: Tono; volverT?: string }) {
   useAtras(abierta, cerrar);
+  const id = useId(), ref = useRef<HTMLDivElement>(null);
+  // lo de atrás no se puede tocar, ni con el teclado ni con el lector de pantalla; al cerrar, el foco vuelve a donde estaba
+  useEffect(() => {
+    if (!abierta || !ref.current) return;
+    const yo = ref.current, antes = document.activeElement as HTMLElement | null, l = [...document.body.children].filter((x): x is HTMLElement => x instanceof HTMLElement && x !== yo && !x.inert && !x.matches('.avisos, .guia, script'));
+    l.forEach((x) => { x.inert = true; });
+    if (!yo.contains(document.activeElement)) yo.querySelector<HTMLElement>('.volver')?.focus({ preventScroll: true });
+    return () => { l.forEach((x) => { x.inert = false; }); antes?.focus?.({ preventScroll: true }); };
+  }, [abierta]);
   if (!abierta) return null;
   return createPortal(
-    <div role="dialog" aria-modal="true" className="encima">
-      <Pantalla tono={tono} titulo={titulo} volver={cerrar} volverT={volverT} pie={pie} dir="ade"><div className="angosto">{sub && <p className="apunte">{sub}</p>}{children}</div></Pantalla>
+    <div role="dialog" aria-modal="true" aria-labelledby={id} className="encima" ref={ref}>
+      <Pantalla dentro={id} tono={tono} titulo={titulo} volver={cerrar} volverT={volverT} pie={pie} dir="ade"><div className="angosto">{sub && <p className="apunte">{sub}</p>}{children}</div></Pantalla>
     </div>,
     document.body,
   );

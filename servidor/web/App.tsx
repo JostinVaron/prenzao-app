@@ -48,7 +48,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   return (
     <>
       <Trazos />
-      {(m.modo === 'pruebas' || m.modo === 'ensayo') && <p class={`modo ${m.modo}`}>{m.modo === 'pruebas' ? 'De prueba. Aquí nada es de verdad' : 'Estamos ensayando. Muy pronto podrás pedir por aquí'}</p>}
+      {(m.modo === 'pruebas' || m.modo === 'ensayo') && <aside aria-label="Aviso" class={`modo ${m.modo}`}>{m.modo === 'pruebas' ? 'De prueba. Aquí nada es de verdad' : 'Estamos ensayando. Muy pronto podrás pedir por aquí'}</aside>}
       <header class={`cab ${ruta === '/' ? 'sobre' : ''}`}><div class="ancho">
         <A a="/" ir={ir} c="cab-l"><Logo /></A>
         <nav aria-label="Principal"><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A><A a="/ayuda" ir={ir}>Ayuda</A></nav>
@@ -57,7 +57,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
         {n ? <button type="button" key={golpe} class="bolsa" onClick={() => ir('/pedido')} aria-label={`Mi pedido, ${n}, ${plata(total)}`}><i>{n}</i><b>{plata(total)}</b></button> : <A a="/carta" ir={ir} c="btn pid">Pedir</A>}
       </div></header>
       <Barra m={m} n={n} total={total} ir={ir} en={ruta} repetir={(l) => { repetir(l); ir('/pedido'); }} />
-      {(enCarta || paso > 0) && <ol class="donde-voy" aria-label="Pasos del pedido">{['Elige', 'Entrega', 'Datos', 'Paga'].map((x, k) => { const y = enCarta || paso === 1 ? 0 : paso - 1; return <li key={x} class={k < y ? 'ya' : ''} aria-current={y === k ? 'step' : undefined}>{x}</li>; })}</ol>}
+      {(enCarta || paso > 0) && <nav aria-label="Pasos del pedido"><ol class="donde-voy">{['Elige', 'Entrega', 'Datos', 'Paga'].map((x, k) => { const y = enCarta || paso === 1 ? 0 : paso - 1; return <li key={x} class={k < y ? 'ya' : ''} aria-current={y === k ? 'step' : undefined}>{x}</li>; })}</ol></nav>}
       {seg ? <Seguir id={seg} m={m} ir={ir} repetir={(u) => { repetir(u.l, u.sede); ir('/pedido'); }} />
         : rec ? <Recibo id={rec} m={m} ir={ir} />
         : enCarta ? <Carta m={m} s={s} lineas={vivas} setLineas={setLineas} abrir={abrir} ir={ir} total={total} repetir={repetir} />
@@ -105,7 +105,7 @@ function Carta({ m, s, lineas, setLineas, abrir, ir, total, repetir }: { m: Menu
       <div class="carta-l">
         <div class="tit"><h1>Carta</h1><input type="search" placeholder="Buscar un plato o ingrediente" aria-label="Buscar" value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
         <Cerrado s={s} />
-        {sirve && !b && <button type="button" class="otra" onClick={() => repetir(siempre!.l)}><span><b>Pedir lo mismo de la otra vez</b><small>{siempre!.l.map((l) => `${l.qty} ${m.platos.find((x) => x.id === l.id)!.corto}`).join(', ')}</small></span><em>Repetir</em></button>}
+        {sirve && !b && <button type="button" class="otra" onClick={() => { repetir(siempre!.l); ir('/pedido'); }}><span><b>Pedir lo mismo de la otra vez</b><small>{siempre!.l.map((l) => `${l.qty} ${m.platos.find((x) => x.id === l.id)!.corto}`).join(', ')}</small></span><em>Repetir</em></button>}
         {!cats.length && <p class="gris">No encontramos «{q}». Prueba con otra palabra.</p>}
         {cats.map((c) => <section key={c.id} id={c.id} class="cat"><h2>{c.nombre}</h2><div class="rejilla">{c.l.map((p) => <Tarjeta key={p.id} p={p} dice={dice} precio={p.precio[s.id]} ag={acabado(m, p, s.id)} lleva={cuantos(p.id)} abrir={() => abrir(p)} />)}</div></section>)}
       </div>

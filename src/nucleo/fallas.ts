@@ -1,4 +1,5 @@
 // Si la app se traba, el negocio se entera sin que nadie tenga que contarlo. Va el mensaje y la versión; nunca un nombre, un teléfono ni una plata.
+import { daIgual } from './calma';
 import { SITIO } from './ambiente';
 import { PRACTICA } from './datos';
 
@@ -8,7 +9,7 @@ export function reportar(e: unknown, donde = '') {
   if (PRACTICA || ya.has(msg) || ya.size > 15 || /ResizeObserver|AbortError|Failed to fetch|Load failed|NetworkError/.test(msg)) return;
   ya.add(msg); console.error(e);
   const s = import.meta.env.VITE_PRUEBA ? (localStorage.getItem('prenzao.servidor') ?? '') : SITIO;
-  void fetch(`${s}/api/falla`, { method: 'POST', body: JSON.stringify({ de: 'app', v: __VERSION__, msg }), keepalive: true }).catch(() => {});
+  void fetch(`${s}/api/falla`, { method: 'POST', body: JSON.stringify({ de: 'app', v: __VERSION__, msg }), keepalive: true }).catch(daIgual);
 }
 export function vigilarFallas() {
   addEventListener('error', (e) => { if (e.error) reportar(e.error); });

@@ -1,4 +1,6 @@
 // Sonidos de trabajo: cada uno avisa UNA cosa (ver herramientas/sonidos.py). Nada suena por tocar la pantalla.
+import { reportar } from './fallas';
+import { daIgual } from './calma';
 import { useSyncExternalStore } from 'react';
 
 export type Sonido = 'nuevo' | 'listo' | 'domicilio' | 'cobrado' | 'pendiente' | 'no';
@@ -26,7 +28,7 @@ function preparar() {
   salida.connect(c).connect(ctx.destination);
   ctx.onstatechange = () => oy.forEach((o) => o());
   for (const s of TODOS)
-    void fetch(`${import.meta.env.BASE_URL}sonidos/${s}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).then((b) => piezas.set(s, b)).catch(() => {});
+    void fetch(`${import.meta.env.BASE_URL}sonidos/${s}.mp3`).then((r) => r.arrayBuffer()).then((b) => ctx!.decodeAudioData(b)).then((b) => piezas.set(s, b)).catch((e) => reportar(e, 'sonido'));
   return ctx;
 }
 export function ajustarSonido(on: boolean, alto: boolean) {
@@ -37,7 +39,7 @@ export function ajustarSonido(on: boolean, alto: boolean) {
 /** El navegador solo deja sonar después de un toque. */
 export function despertarAudio() {
   const c = preparar();
-  if (c && c.state !== 'running') void c.resume().then(() => oy.forEach((o) => o())).catch(() => {});
+  if (c && c.state !== 'running') void c.resume().then(() => oy.forEach((o) => o())).catch(daIgual);
 }
 /** true si el timbre está bloqueado: la cocina debe tocar la pantalla una vez. */
 export const useTimbreBloqueado = () => useSyncExternalStore((o) => (oy.add(o), () => void oy.delete(o)), () => activo && ctx?.state !== 'running');

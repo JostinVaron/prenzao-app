@@ -1,3 +1,5 @@
+import { reportar } from './nucleo/fallas';
+import { daIgual } from './nucleo/calma';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { App as Cap } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -51,7 +53,7 @@ export default function App() {
   const hs = useNegocio().sedes.map((s) => `${s.web}${s.abre}${s.cierra}`).join();
   const vinc = useSincro().vinculado;
   // una copia al día, cuando el equipo está quieto
-  useEffect(() => { const c = () => { void import('./nucleo/copias').then((m) => m.hacerCopia()).catch(() => {}); if (verSincro().nivel !== 1) void olvidar().catch(() => {}); }; const t = setTimeout(c, 90_000), i = setInterval(c, 3600_000); return () => { clearTimeout(t); clearInterval(i); }; }, []);
+  useEffect(() => { const c = () => { void import('./nucleo/copias').then((m) => m.hacerCopia()).catch((e) => reportar(e, 'copia')); if (verSincro().nivel !== 1) void olvidar().catch((e) => reportar(e, 'olvidar')); }; const t = setTimeout(c, 90_000), i = setInterval(c, 3600_000); return () => { clearTimeout(t); clearInterval(i); }; }, []);
   useEffect(() => { alConfirmar((t) => avisar(t)); return vigilarPagos(); }, []);
   // con la app cerrada, este teléfono sigue pendiente de prenzao.com
   useEffect(() => { if (enAndroid && a.onboarded) void motor().then((m) => { const t = m.timbre(); return montarGuardia(!!t && a.guardia !== false, t?.url, t?.clave); }); }, [vinc, a.onboarded, a.guardia, hs]);
@@ -105,7 +107,7 @@ function Trabajo({ empezar }: { empezar: () => void }) {
     document.body.dataset.puesto = puesto ?? '';
     const t = puesto ? TONO[puesto] : null;
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', t ? BARRA[t] : '#fbeed1');
-    if (isNative) StatusBar.setStyle({ style: t === 'espresso' || t === 'naranja' ? Style.Dark : Style.Light }).catch(() => {});
+    if (isNative) StatusBar.setStyle({ style: t === 'espresso' || t === 'naranja' ? Style.Dark : Style.Light }).catch(daIgual);
   }, [puesto]);
   // Atrás: un paso a la vez, luego los puestos, y nunca saca de la app por accidente
   useEffect(() => {
@@ -169,7 +171,7 @@ function Puestos({ mios, entrar, otro, empezar: aEmpezar, aCaja }: { mios: Puest
     { p: 'negocio', arte: <ArteNegocio os={hoyOs} />, nom: 'Negocio', que: vendido ? `Hoy ${dinero(vendido)}` : 'Ventas y equipo', hay: !!vendido },
   ];
   return (
-    <div className="puestos">
+    <main className="puestos">
       <header><Logo alto={56} />
         <div className="soy"><button type="button" onClick={() => setDonde(true)}>{sede.nombre}</button><button type="button" onClick={otro}><b>{primerNombre(yo?.name)}</b></button></div></header>
       <h1>¿Dónde trabajas hoy?</h1>
@@ -184,6 +186,6 @@ function Puestos({ mios, entrar, otro, empezar: aEmpezar, aCaja }: { mios: Puest
       <Hoja abierta={aprender} cerrar={() => setAprender(false)} titulo="Aprender a usarla" sub="Con pedidos inventados. La app te señala qué tocar y no puedes dañar nada.">{mias.map((k) => <Renglon key={k} t={LECCIONES[k].nombre} sub={hechas().includes(k) ? 'Ya la hiciste. Puedes repetirla' : LECCIONES[k].que} onClick={() => empezar(k)} />)}</Hoja>
       <Lista abierta={revisa} cerrar={() => setRevisa(false)} negocio={(e) => { setRevisa(false); entrar('negocio', e); }} />
       <Hoja abierta={donde} cerrar={() => setDonde(false)} titulo="¿En qué sede estás?" sub="Los pedidos y la caja de cada sede van aparte.">{n.sedes.map((s) => <Renglon key={s.id} t={s.nombre} sub={s.id === sede.id ? 'Aquí está este equipo' : undefined} onClick={() => { void ajustar({ sede: s.id }); setDonde(false); }} />)}</Hoja>
-    </div>
+    </main>
   );
 }

@@ -43,7 +43,7 @@ export function Armar({ m, sede, plato, linea, sinYa = [], cerrar, listo }: { si
           {!!plato.alerg?.length && <p class="alerg"><b>Contiene {bajo(plato.alerg.join(', '))}.</b> Se hace en una plancha donde también pasan otros alimentos.</p>}
           {sin.length > 0 && <p class="gris">Va sin {bajo(sin.join(', '))}.</p>}
         </div>
-        <footer class="arm-p"><div class="cuanto"><button type="button" aria-label="Uno menos" disabled={qty < 2} onClick={() => setQty(qty - 1)}>−</button><output>{qty}</output><button type="button" aria-label="Uno más" disabled={qty > 19} onClick={() => { vibra(8); setQty(qty + 1); }}>+</button></div><Boton c="g" onClick={prensar}><span>{linea ? 'Guardar' : dePrensa ? 'Prénzalo' : 'Agregar'}</span><b>{plata(total)}</b></Boton></footer>
+        <div class="arm-p"><div class="cuanto"><button type="button" aria-label="Uno menos" disabled={qty < 2} onClick={() => setQty(qty - 1)}>−</button><output>{qty}</output><button type="button" aria-label="Uno más" disabled={qty > 19} onClick={() => { vibra(8); setQty(qty + 1); }}>+</button></div><Boton c="g" onClick={prensar}><span>{linea ? 'Guardar' : dePrensa ? 'Prénzalo' : 'Agregar'}</span><b>{plata(total)}</b></Boton></div>
       </div>
     </div>
   );
