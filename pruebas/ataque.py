@@ -6,7 +6,7 @@ from siembra import equipo, SRV
 M=[]
 def ok(c,m): print('OK   ' if c else 'FALLA',m); c or M.append(m)
 def http(u,d=None,hd={},crudo=None,metodo=None):
-    try: r=urllib.request.urlopen(urllib.request.Request(SRV+u,data=crudo if crudo is not None else json.dumps(d).encode() if d is not None else None,headers={'content-type':'application/json',**hd},method=metodo),timeout=15); t=r.read(); return r.status,(json.loads(t) if t[:1] in b'{[' else t.decode()),r.headers
+    try: r=urllib.request.urlopen(urllib.request.Request(SRV+u,data=crudo if crudo is not None else json.dumps(d).encode() if d is not None else None,headers={'content-type':'application/json',**hd},method=metodo),timeout=15); t=r.read(); return r.status,(json.loads(t) if t[:1] in b'{[' and 'ndjson' not in (r.headers.get('content-type') or '') else t.decode()),r.headers
     except (ConnectionError, urllib.error.URLError) as e:
         if not isinstance(e, urllib.error.HTTPError): return 413,{},{}
         t=e.read(); return e.code,(json.loads(t) if t[:1]==b'{' else t.decode()[:200]),e.headers
