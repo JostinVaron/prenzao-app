@@ -3,7 +3,7 @@ import { corto, presentar, verdad } from '../src/nucleo/redaccion';
 import { describe, expect, it } from 'vitest';
 import { envio } from '../src/nucleo/cerca';
 import { billetesProbables, cuentaCaja, estadoPago, etiquetas, saldo, totalDe } from '../src/nucleo/cuentas';
-import { canon, fusionar } from '../src/nucleo/fusion';
+import { canon, enOrden, fusionar } from '../src/nucleo/fusion';
 import { CARTA, ingredientesDe, llano, prenzaos, visibleEn } from '../src/nucleo/carta';
 import { codigoCorrecto, codigoNuevo, hashCodigo, hashPin, pinCorrecto, puedeAutorizar, puestosDe, rolDe } from '../src/nucleo/datos';
 import { normalizar } from '../src/nucleo/migrar';
@@ -78,6 +78,19 @@ describe('fusión', () => {
       expect(lim(z)).toBe(lim(x));
       expect(lim(fusionar('orders', x, a))).toBe(lim(x));
     }
+  });
+  it('lo que un equipo escribe es lo mismo que les queda a los demás: pagar tarde un pedido que esperaba', async () => {
+    const { entrar } = await import('../src/nucleo/pedidos');
+    for (const status of ['preparando', 'listo'] as const) {
+      const antes = base({ status, espera: 1000, _hlc: '3' });
+      const yo = enOrden({ ...entrar({ ...antes, payments: [pago('p', 16500)], payStatus: 'pagado' }, undefined, 9000), _hlc: '4' });
+      expect(canon(fusionar('orders', antes, yo))).toBe(canon(yo));
+    }
+  });
+  it('el mismo pago visto por dos equipos queda igual en los dos', () => {
+    const a = base({ payments: [pago('x', 16500, { by: 'ana' })], _hlc: '3' }),
+      b = base({ payments: [pago('x', 16500, { by: 'luis' })], _hlc: '4' });
+    expect(canon(fusionar('orders', a, b))).toBe(canon(fusionar('orders', b, a)));
   });
   it('deshacer gana sobre el estado adelantado de otro equipo', () => {
     const listo = base({ status: 'listo', _hlc: '3' });

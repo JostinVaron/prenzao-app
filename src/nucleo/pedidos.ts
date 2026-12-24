@@ -26,7 +26,7 @@ export const siguiente = (o: Pick<Pedido, 'status' | 'channel'>): Estado | null 
         ? 'entregado'
         : null;
 
-const yo = () => verAjustes().personId;
+const yo = () => verAjustes()?.personId;
 const suceso = (status: Suceso['status'], at: number, detail?: string): Suceso => ({ status, at, by: yo(), detail });
 export const nuevoPago = (metodo: Metodo, monto: number, x: { cuenta?: string; recibido?: number } = {}): Pago => ({
   id: cortoId(),
@@ -206,8 +206,9 @@ export async function devolver(id: string, a: Estado) {
 }
 
 /** Pagó: ahora sí corre el tiempo de la cocina. */
-const entrar = (o: Pedido, por?: string): Pedido =>
-  !o.espera || o.entro ? o : { ...o, entro: Date.now(), statusAt: Date.now(), log: [...o.log, suceso('preparando', Date.now(), por)] };
+// `statusAt` no se toca: al fusionar gana la hora más vieja, y este equipo quedaría distinto de los demás. Desde cuándo cocina lo dice `entro`.
+export const entrar = (o: Pedido, por?: string, at = Date.now()): Pedido =>
+  !o.espera || o.entro ? o : { ...o, entro: at, log: [...o.log, suceso('preparando', at, por)] };
 /** Solo el encargado: cocinar antes de cobrar. Queda escrito quién lo decidió. */
 export const cocinarSinPagar = (id: string) =>
   mutar('orders', id, (c) => (c?.espera && !c.entro ? { ...entrar(c, 'Sin cobrar'), updatedAt: Date.now() } : undefined));

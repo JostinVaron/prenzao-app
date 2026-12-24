@@ -99,8 +99,9 @@ const deSuceso = (x: Suceso) => `${x.status}|${x.at}|${x.detail ?? ''}|${x.by ??
 /** Un solo orden posible para la historia y los pagos: así todas las copias son iguales letra por letra. */
 export const enOrden = (o: Pedido): Pedido => ({ ...o, log: union<Suceso>(o.log, [], deSuceso), payments: union(o.payments, [], (p) => p.id) });
 const unirPago = (p: Pago, q: Pago): Pago => {
-  if (!p.anulado && !q.anulado) return p;
-  if (p.anulado && q.anulado) return p.anulado.at <= q.anulado.at ? p : q;
+  const fijo = () => (canon(q) > canon(p) ? q : p); // el mismo pago escrito por dos equipos: siempre queda el mismo texto
+  if (!p.anulado && !q.anulado) return fijo();
+  if (p.anulado && q.anulado) return p.anulado.at === q.anulado.at ? fijo() : p.anulado.at < q.anulado.at ? p : q;
   return p.anulado ? p : q;
 };
 
@@ -155,13 +156,21 @@ function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   out.payments = union(a.payments, b.payments, (p) => p.id, unirPago);
   out.payStatus = estadoPago(out);
   // lo visto queda visto, y una devolución hecha no se vuelve pendiente
-  out.visto = !a.visto ? b.visto : !b.visto ? a.visto : a.visto.at <= b.visto.at ? a.visto : b.visto;
+  out.visto = !a.visto
+    ? b.visto
+    : !b.visto
+      ? a.visto
+      : a.visto.at === b.visto.at
+        ? gana(a.visto, b.visto)
+        : a.visto.at < b.visto.at
+          ? a.visto
+          : b.visto;
   const da = a.devol,
     db = b.devol,
     peso = (d: NonNullable<typeof da>) => `${d.estado === 'hecha' ? 1 : 0}${String(d.at).padStart(14, '0')}${canon(d)}`;
   out.devol = !da ? db : !db ? da : { ...(peso(da) >= peso(db) ? da : db) };
   if (out.devol && !out.devol.llave && (da?.llave || db?.llave)) out.devol.llave = da?.llave ?? db?.llave;
-  out.espera = a.espera ?? b.espera;
+  out.espera = a.espera && b.espera ? Math.min(a.espera, b.espera) : (a.espera ?? b.espera);
   out.entro = a.entro && b.entro ? Math.min(a.entro, b.entro) : (a.entro ?? b.entro);
   if (!out.espera) delete out.espera;
   if (!out.entro) delete out.entro;
