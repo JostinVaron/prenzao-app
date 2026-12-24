@@ -574,6 +574,9 @@ let empujar: ((a: Av) => void) | null = null;
 export function avisar(texto: string, tono: 'ok' | 'ojo' = 'ok', accion?: Av['accion']) {
   empujar?.({ id: ++sec, texto, tono, accion });
 }
+let callar: (() => void) | null = null;
+/** Al llegar a la pantalla que resuelve el aviso, el aviso sobra. */
+export const quitarAviso = () => callar?.();
 export function Avisos() {
   const [l, setL] = useState<Av[]>([]);
   useEffect(() => {
@@ -581,8 +584,9 @@ export function Avisos() {
       setL([a]); // uno a la vez: dos mensajes juntos confunden
       setTimeout(() => setL((p) => p.filter((x) => x.id !== a.id)), a.accion ? 8000 : 3500);
     };
+    callar = () => setL([]);
     return () => {
-      empujar = null;
+      empujar = callar = null;
     };
   }, []);
   return createPortal(

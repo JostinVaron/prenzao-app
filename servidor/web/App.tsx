@@ -303,8 +303,8 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
           linea={armando.l}
           sinYa={armando.sin}
           cerrar={() => history.back()}
-          listo={(l) => {
-            setLineas(armando.l ? vivas.map((x) => (x.k === l.k ? l : x)) : [...vivas, l]);
+          guarda={(l) => setLineas(armando.l ? vivas.map((x) => (x.k === l.k ? l : x)) : [...vivas, l])}
+          listo={() => {
             setGolpe(golpe + 1);
             history.back();
           }}

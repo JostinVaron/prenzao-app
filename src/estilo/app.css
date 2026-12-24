@@ -4706,3 +4706,7 @@ body:has(.ensayo) .encima > * {
     height: 50%;
   }
 }
+.inv section + section > .sub,
+.inv .acc3 + section > .sub {
+  margin-top: 1.75rem;
+}

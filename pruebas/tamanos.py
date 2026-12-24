@@ -1,4 +1,4 @@
-"""Cada pantalla de la app y de la página en siete tamaños: nada se sale, nada se corta y todo lo que se toca mide al menos 44 px (norma: 24)."""
+"""Cada pantalla de la app y de la página en siete tamaños: nada se sale, nada se corta, ningún texto queda tapado y todo lo que se toca mide al menos 44 px (norma: 24)."""
 import asyncio, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
 from siembra import equipo, SRV
@@ -10,16 +10,19 @@ const raiz=[...document.querySelectorAll('.encima')].pop()??document.body,m=raiz
 const sale=Math.max(document.documentElement.scrollWidth-innerWidth,m?m.scrollWidth-m.clientWidth:0);
 const chico=[...raiz.querySelectorAll('button,a[href],select,input:not([type=radio]):not([type=checkbox]),summary')].filter(v).map(e=>{const r=e.getBoundingClientRect();return[Math.round(r.width),Math.round(r.height),e]}).filter(([w,h,e])=>(h<44||w<(h>90?40:44))&&!e.closest('p,li>div,.texto,dd,.gris,.aviso,.apunte')).map(([w,h,e])=>`${w}x${h} ${e.className||e.tagName} «${(e.innerText||e.ariaLabel||'').slice(0,24)}»`);
 const corta=[...raiz.querySelectorAll('button,h1,h2,.pr,b')].filter(v).filter(e=>e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflowX!=='visible'&&e.clientWidth>0&&!e.closest('.capa,.tb,.piso')).map(e=>`${e.className||e.tagName} «${e.innerText.slice(0,30)}»`);
-return{sale,chico:[...new Set(chico)].slice(0,5),corta:[...new Set(corta)].slice(0,4)}}"""
+const est=document.createElement('style');est.textContent='*{pointer-events:auto!important}';document.head.append(est);const tapa=[];const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT);
+for(let n;(n=w.nextNode());){const e=n.parentElement;if(!n.data.trim()||!e||!v(e)||e.closest('script,style,svg')||e.closest('details:not([open])')&&!e.closest('summary'))continue;const g=document.createRange();g.selectNodeContents(n);for(const r of g.getClientRects()){if(r.width<6||r.height<6)continue;for(const k of[.15,.5,.85]){const x=r.left+r.width*k,y=r.top+r.height/2;if(x<0||y<0||x>=innerWidth||y>=innerHeight)continue;let c=e.parentElement,fuera=false;for(;c;c=c.parentElement){const o=getComputedStyle(c);if(o.overflowX!=='visible'||o.overflowY!=='visible'){const q=c.getBoundingClientRect();if(x<q.left+3||x>q.right-3||y<q.top+3||y>q.bottom-3){fuera=true;break}}}
+if(fuera)continue;const a=document.elementFromPoint(x,y);if(!a||a===e||e.contains(a)||a.contains(e)||a.closest('label')===e.closest('label')&&a.closest('label'))continue;let f=a,fijo=false;for(;f&&!f.contains(e);f=f.parentElement)if(/fixed|sticky/.test(getComputedStyle(f).position))fijo=true;if(!fijo)tapa.push(`«${n.data.trim().slice(0,24)}» tapado por ${String(a.className?.baseVal??a.className)||a.tagName}`)}}}est.remove();
+return{sale,tapa:[...new Set(tapa)].slice(0,4),chico:[...new Set(chico)].slice(0,5),corta:[...new Set(corta)].slice(0,4)}}"""
 async def mira(p,n):
     await p.wait_for_timeout(260); r=await p.evaluate(MIRA); T[0]+=1
     if F: await p.screenshot(path=f"{F}/{n.replace(' ','_').replace('/','-')}.png")
-    if r['sale']>0 or r['chico'] or r['corta']: M.append(n); print('FALLA',n,r)
+    if r['sale']>0 or r['chico'] or r['corta'] or r['tapa']: M.append(n); print('FALLA',n,r)
 async def main():
     async with async_playwright() as pw:
         b=await pw.chromium.launch(); c,p=await equipo(b,w=390,h=844,reduced_motion='reduce'); er=[]; p.on('pageerror',lambda e:er.append(str(e))); await sembrar(p,semanas=3); await adentro(p)
         await p.evaluate("(async()=>{const m=pz.uid(),q=pz.uid();await pz.guardar('insumos',{id:m,nombre:'Queso mozzarella',unidad:'g',active:true,sort:1,paquete:{nombre:'Bloques',trae:2500,precio:52000}});await pz.guardar('insumos',{id:q,nombre:'Pan de prenzao',unidad:'und',active:true,sort:0});for(const x of pz.mem.products.todos())if(x.category==='prenzados')await pz.guardar('products',{...x,gasta:[{i:m,n:60},{i:q,n:1}]});await pz.guardar('movs',{id:pz.uid(),at:Date.now(),by:'',sede:'tunal',insumo:m,tipo:'conteo',n:2400});await pz.guardar('movs',{id:pz.uid(),at:Date.now(),by:'',sede:'tunal',insumo:q,tipo:'conteo',n:4});await pz.crearPedido({channel:'llevar',items:[{id:'a',productId:'prenzado-mixto',name:'Prenzao Mixto',price:16500,qty:2,note:'Sin tomate'}],deliveryFee:0,customer:{name:'Laura'},payments:[pz.nuevoPago('efectivo',33000)]})})()"); await p.wait_for_timeout(800)
-        for w,h in ((360,640),(390,844),(800,1280),(1280,800),(1366,768)):
+        for w,h in ((360,640),(390,844),(800,1280),(1005,601),(1280,800),(1366,768)):
             await p.set_viewport_size({'width':w,'height':h}); a=f'app {w}x{h}'
             async def ir(d,n): await p.evaluate(f"pz.ir({d})"); await mira(p,f'{a} {n}')
             for v in ('','ventas','carta','inventario','equipo','registro','salud','pagina','legal','revisar','ajustes','sedes','tiempos','cuentas','seguridad','datos','este','equipos'): await ir("{p:'negocio',v:'%s'}"%v if v else "{p:'negocio'}",v or 'negocio')

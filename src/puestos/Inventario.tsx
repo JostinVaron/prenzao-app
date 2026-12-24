@@ -1,9 +1,9 @@
 // Qué hay, cuándo se acaba y qué pedir. Se toca lo menos posible: contar de vez en cuando y anotar lo que llega.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ingredientesDe, precioEn } from '../nucleo/carta';
 import { anotar, cambiar, guardar, mutar, uid, useCarta, useSede, useTabla, verAjustes } from '../nucleo/datos';
 import { dinero, hace, plural } from '../nucleo/formato';
-import { cantidad, costo, decir, gramosEscritos, propuestos } from '../nucleo/inventario';
+import { cantidad, costo, decir, enPaquetes, gramosEscritos, propuestos, uno } from '../nucleo/inventario';
 import { compartir, toque } from '../nucleo/plataforma';
 import { corto } from '../nucleo/redaccion';
 import { llano } from '../nucleo/texto';
@@ -12,7 +12,7 @@ import { useInventario, type EstadoInsumo, type Inventario as Inv } from '../nuc
 import { useNegocio } from '../nucleo/datos';
 import { useHoy } from '../nucleo/hooks';
 import { alternarAgotado } from './Cocina';
-import { avisar, Boton, Campo, CampoPlata, Enlace, Fichas, Fila, Grupo, Hoja, Interruptor, Vacio } from '../ui/kit';
+import { avisar, Boton, Campo, CampoPlata, Enlace, Fichas, Fila, Grupo, Hoja, Interruptor, quitarAviso, Vacio } from '../ui/kit';
 
 const mover = (m: Omit<MovInv, 'id' | 'at' | 'by'>) => guardar('movs', { id: uid(), at: Date.now(), by: verAjustes().personId, ...m });
 /** Se cambia sobre lo último guardado: dos toques seguidos no se pisan. */
@@ -26,6 +26,7 @@ const haceQue = (t: number) => {
 };
 
 export function Inventario({ dueno }: { dueno: boolean }) {
+  useEffect(quitarAviso, []);
   const sede = useSede(),
     inv = useInventario(sede.id);
   const [ver, setVer] = useState<'' | 'preparar' | 'recetas' | 'contar' | 'compras'>('');
@@ -42,7 +43,7 @@ export function Inventario({ dueno }: { dueno: boolean }) {
   ];
   const comprar = inv.l.filter((e) => ['nada', 'hoy', 'pedir'].includes(e.p.nivel));
   return (
-    <div className="inv">
+    <div className="inv" data-inv>
       {!inv.l.length ? (
         <Vacio t="El inventario se lleva solo">
           Escoge qué cuidar, di cuánto lleva cada plato y cuenta una vez. Después cada venta descuenta sola y la app avisa antes de que se acabe.
@@ -271,7 +272,12 @@ function Detalle({ e, sede, dueno, cerrar }: { e: EstadoInsumo | null; sede: str
           </div>
           {!!p.diario && <Fila a="Se gasta en un día como hoy" b={cantidad(p.diario, i.unidad)} />}
           {!!p.hoyUsa && <Fila a="Falta gastar hoy" b={cantidad(p.hoyUsa, i.unidad)} />}
-          {!!p.pide && <Fila a="Conviene pedir" b={p.paquetes ? `${p.paquetes} (${cantidad(p.pide, i.unidad)})` : cantidad(p.pide, i.unidad)} />}
+          {!!p.pide && (
+            <Fila
+              a="Conviene pedir"
+              b={p.paquetes && q ? `${enPaquetes(i, p.paquetes)} (${cantidad(p.pide, i.unidad)})` : cantidad(p.pide, i.unidad)}
+            />
+          )}
           {p.contado && <Fila a="Último conteo" b={haceQue(p.contado)} />}
           {real && Math.abs(real.factor - 1) > 0.08 && (
             <div className="ojo">
@@ -448,7 +454,10 @@ function Contar({ abierta, cerrar, inv, sede }: { abierta: boolean; cerrar: () =
     >
       <div className="conta" key={i.id}>
         <h2>{i.nombre}</h2>
-        <Campo t={`¿${CUANTOS[i.unidad]} hay?`} ayuda={i.paquete ? `${i.paquete.nombre}: trae ${cantidad(i.paquete.trae, i.unidad)}` : undefined}>
+        <Campo
+          t={`¿${CUANTOS[i.unidad]} hay?`}
+          ayuda={i.paquete ? `Un ${uno(i.paquete.nombre)} trae ${cantidad(i.paquete.trae, i.unidad)}` : undefined}
+        >
           <input
             className="entrada"
             inputMode="decimal"
@@ -463,7 +472,9 @@ function Contar({ abierta, cerrar, inv, sede }: { abierta: boolean; cerrar: () =
         <div className="acc3">
           {i.paquete &&
             [1, 2, 3, 5].map((x) => (
-              <Boton key={x} tono="suave" onClick={() => setV(String(x * i.paquete!.trae))}>{`${x} ${i.paquete!.nombre.toLowerCase()}`}</Boton>
+              <Boton key={x} tono="suave" onClick={() => setV(String(x * i.paquete!.trae))}>
+                {enPaquetes(i, x)}
+              </Boton>
             ))}
           <Boton tono="suave" onClick={() => setV('0')}>
             No hay
@@ -485,7 +496,7 @@ function Compras({ abierta, cerrar, l }: { abierta: boolean; cerrar: () => void;
   const cuanto = (e: EstadoInsumo) =>
     e.p.pide
       ? e.p.paquetes && e.i.paquete
-        ? `${e.p.paquetes} ${e.i.paquete.nombre.toLowerCase()} (${cantidad(e.p.pide, e.i.unidad)})`
+        ? `${enPaquetes(e.i, e.p.paquetes)} (${cantidad(e.p.pide, e.i.unidad)})`
         : cantidad(e.p.pide, e.i.unidad)
       : 'cantidad por definir';
   const txt = (v: EstadoInsumo[]) => `Pedido de Prenzao ${sede.nombre}:\n${v.map((e) => `${e.i.nombre}: ${cuanto(e)}`).join('\n')}`;

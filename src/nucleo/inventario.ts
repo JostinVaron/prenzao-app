@@ -411,3 +411,11 @@ export const decir = (i: Insumo, p: Pronostico, ahora = Date.now()): string => {
   });
   return p.dias === 1 ? 'Alcanza hasta mañana' : `Alcanza hasta el ${f}`;
 };
+
+/** «Bloques» → «bloque», «Cartones» → «cartón», «Costales» → «costal». */
+export const uno = (varios: string) => {
+  const x = varios.trim().toLowerCase();
+  if (/ones$/.test(x)) return x.replace(/ones$/, 'ón');
+  return /[aeiou][lnrd]es$/.test(x) ? x.slice(0, -2) : x.replace(/s$/, '');
+};
+export const enPaquetes = (i: Insumo, n: number) => `${n} ${n === 1 ? uno(i.paquete!.nombre) : i.paquete!.nombre.toLowerCase()}`;

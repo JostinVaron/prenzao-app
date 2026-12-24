@@ -1,5 +1,5 @@
 // Armar el plato: lo que lleva está escrito entre los dos panes del logo; se toca para quitarlo y al final los panes se cierran.
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import { acabado, bajo, COMBO, EXTRAS, plata, valor, vende, type Linea, type Menu } from './datos';
 import { Boton, Foto, ingDe, Letras, Pan, useTrampa, vibra } from './piezas';
@@ -11,6 +11,7 @@ export function Armar({
   linea,
   sinYa = [],
   cerrar,
+  guarda,
   listo,
 }: {
   sinYa?: string[];
@@ -19,7 +20,9 @@ export function Armar({
   plato: PlatoWeb;
   linea?: Linea;
   cerrar: () => void;
-  listo: (l: Linea) => void;
+  /** queda en el pedido apenas se toca, aunque cierren o se vaya la señal en plena animación */
+  guarda: (l: Linea) => void;
+  listo: () => void;
 }) {
   const [sin, setSin] = useState<string[]>(linea?.sin ?? sinYa);
   const [ex, setEx] = useState<string[]>(linea?.extras ?? []);
@@ -27,6 +30,13 @@ export function Armar({
   const [nota, setNota] = useState(linea?.nota ?? '');
   const [fase, setFase] = useState<'arma' | 'prensa' | 'sale'>('arma');
   const caja = useRef<HTMLDivElement>(null);
+  const abierto = useRef(true);
+  useEffect(
+    () => () => {
+      abierto.current = false;
+    },
+    [],
+  );
   const dePrensa = plato.cat === 'prenzados';
   const ing = ingDe(plato);
   const extras = m.platos.filter((x) => (x.cat === EXTRAS || x.cat === 'bebidas') && x.id !== plato.id && vende(m, x, sede) && !acabado(m, x, sede));
@@ -43,7 +53,8 @@ export function Armar({
   const prensar = () => {
     if (fase !== 'arma') return;
     const l: Linea = { k: linea?.k ?? crypto.randomUUID(), id: plato.id, qty, sin, extras: ex, nota: nota.trim() || undefined };
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return listo(l);
+    guarda(l);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return listo();
     caja.current?.querySelector('.arm-s')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     const t = dePrensa ? 620 : 0;
     if (dePrensa) {
@@ -51,7 +62,7 @@ export function Armar({
       setTimeout(() => vibra([30, 40, 60]), 260);
     } else setFase('sale');
     setTimeout(() => setFase('sale'), t);
-    setTimeout(() => listo(l), t + 700);
+    setTimeout(() => abierto.current && listo(), t + 700);
   };
   const combo = ex.includes(COMBO);
   return (

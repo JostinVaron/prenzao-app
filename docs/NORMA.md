@@ -99,7 +99,7 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 | 52 | Contraste de 4,5 en texto y 3 en letra grande | M |
 | 53 | Ninguna letra de menos de 15 px, y dos tamaños más para quien ve poco | M |
 | 54 | Todo lo que se toca mide 44 px o más, y no se corre debajo del dedo | P `tamanos`, `recorrido` |
-| 55 | Nada se sale ni se corta en diez tamaños de pantalla | M `tamanos` |
+| 55 | Nada se sale, se corta ni queda tapado: 246 pantallas en once tamaños, del celular más angosto a la tableta | P `tamanos` |
 | 56 | Se puede usar solo con teclado y con lector de pantalla | P `orden`, M |
 | 57 | Un estado nunca se dice solo con color | R |
 | 58 | Quien no quiere movimiento no lo ve | M |

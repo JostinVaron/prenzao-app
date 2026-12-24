@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { alcanza, costo, curva, demanda, existencia, gastado, pronosticar, propuestos, realidad, usoDe, type Uso } from '../src/nucleo/inventario';
+import {
+  alcanza,
+  costo,
+  curva,
+  demanda,
+  existencia,
+  gastado,
+  pronosticar,
+  propuestos,
+  realidad,
+  usoDe,
+  type Uso,
+  uno,
+} from '../src/nucleo/inventario';
 import { CARTA } from '../src/nucleo/carta';
 import type { Insumo, MovInv, Pedido, Producto } from '../src/nucleo/tipos';
 
@@ -242,4 +255,19 @@ describe('lo demás', () => {
     for (const x of ['Pan de prenzao', 'Queso mozzarella', 'Lechuga', 'Tocineta', 'Bolsa kraft']) expect(n).toContain(x);
     expect(new Set(n).size).toBe(n.length);
   });
+});
+
+it('un paquete se dice en singular', () => {
+  const l = {
+    Bloques: 'bloque',
+    Cartones: 'cartón',
+    Costales: 'costal',
+    Canastas: 'canasta',
+    Moldes: 'molde',
+    Unidades: 'unidad',
+    Paquetes: 'paquete',
+    Libras: 'libra',
+    Panes: 'pan',
+  };
+  for (const [v, u] of Object.entries(l)) expect(uno(v)).toBe(u);
 });

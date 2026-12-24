@@ -4,7 +4,7 @@ import { agotadoEn, ingredientesDe, precioEn } from '../nucleo/carta';
 import { cuentaCaja, masVendidos } from '../nucleo/cuentas';
 import { historia, puedeAutorizar } from '../nucleo/datos';
 import { dinero, hora, moverDia, plural, primerNombre } from '../nucleo/formato';
-import { cantidad, decir } from '../nucleo/inventario';
+import { cantidad, decir, enPaquetes } from '../nucleo/inventario';
 import { alergenos, bajar, distancia, texto } from '../nucleo/redaccion';
 import { llano } from '../nucleo/texto';
 import type { Gasto, Negocio, Pedido, Persona, Producto, Sede, Turno } from '../nucleo/tipos';
@@ -220,9 +220,7 @@ export async function responder(pregunta: string, s: Saber): Promise<Respuesta |
       const { i, p } = insumo;
       return {
         t: p.hay == null ? `${i.nombre}: falta el primer conteo.` : `Hay ${cantidad(p.hay, i.unidad)} de ${bajar(i.nombre)}. ${decir(i, p)}.`,
-        filas: p.pide
-          ? [['Conviene pedir', p.paquetes && i.paquete ? `${p.paquetes} ${i.paquete.nombre.toLowerCase()}` : cantidad(p.pide, i.unidad)]]
-          : undefined,
+        filas: p.pide ? [['Conviene pedir', p.paquetes && i.paquete ? enPaquetes(i, p.paquetes) : cantidad(p.pide, i.unidad)]] : undefined,
         va: [{ t: 'Ver inventario', d: { p: 'negocio', v: 'inventario' } }],
       };
     } else if (!plato) {

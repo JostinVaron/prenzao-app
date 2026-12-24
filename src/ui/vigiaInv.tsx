@@ -35,6 +35,7 @@ export function VigiaInsumos() {
     } catch {
       /* sin almacenamiento */
     }
+    if (document.querySelector('[data-inv]')) return; // ya lo está mirando
     const e = nuevos[0],
       t = e.p.nivel === 'nada' ? `Se acabó: ${e.i.nombre}` : `${e.i.nombre}: ${decir(e.i, e.p).toLowerCase()}`;
     sonar('pendiente');
