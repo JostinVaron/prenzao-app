@@ -2,7 +2,7 @@
 import type { Puerta } from './puerta';
 import type { Sala } from './index';
 
-export interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; WOMPI_PUB?: string; WOMPI_INT?: string; WOMPI_EVT?: string; ACTIVACION: string; AMBIENTE?: string; SIN_LIMITE?: string }
+export interface Env { SALA: DurableObjectNamespace<Sala>; PUERTA: DurableObjectNamespace<Puerta>; ASSETS: Fetcher; WOMPI_PUB?: string; WOMPI_INT?: string; WOMPI_EVT?: string; ACTIVACION: string; AI?: Ai; IA_PRUEBA?: string; AMBIENTE?: string; SIN_LIMITE?: string }
 const enc = new TextEncoder();
 export const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 export const json = (v: unknown, status = 200) => Response.json(v, { status, headers: { 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' } });

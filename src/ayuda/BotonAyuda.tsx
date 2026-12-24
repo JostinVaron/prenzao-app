@@ -1,21 +1,15 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Signo } from '../marca/Signo';
 import { toque } from '../nucleo/plataforma';
-import { Boton, Hoja } from '../ui/kit';
-import { empezar } from './lecciones';
-import { AYUDA, LECCIONES, type Tema } from './textos';
+import type { Tema } from './textos';
 
-/** El «?» de cada pantalla: responde lo de ESA pantalla y ofrece enseñarlo paso a paso. */
-export function BotonAyuda({ tema }: { tema: Tema }) {
+// se carga al tocarlo: casi nunca hace falta para vender
+const Ayudante = lazy(() => import('../ia/Ayudante').then((m) => ({ default: m.Ayudante })));
+/** El «?» de cada pantalla: qué falta ahora, preguntas de esa pantalla y lo que quieran preguntar. */
+export function BotonAyuda({ tema, texto }: { tema: Tema; texto?: string }) {
   const [ver, setVer] = useState(false);
-  const a = AYUDA[tema];
-  return (
-    <>
-      <button type="button" className="cab-q" aria-label="Ayuda" data-g="ayuda" onClick={() => { toque.tap(); setVer(true); }}><Signo n="pregunta" t={26} /></button>
-      <Hoja abierta={ver} cerrar={() => setVer(false)} titulo={a.titulo} pie={a.leccion && <Boton g onClick={() => empezar(a.leccion!)}>Enséñame paso a paso</Boton>}>
-        <dl className="dudas">{a.l.map(([p, r]) => <div key={p}><dt>{p}</dt><dd>{r}</dd></div>)}</dl>
-        {a.leccion && <p className="apunte">La lección «{LECCIONES[a.leccion].nombre}» usa pedidos inventados. No toca tus ventas.</p>}
-      </Hoja>
-    </>
-  );
+  return <>
+    <button type="button" className={texto ? 'pregunta' : 'cab-q'} aria-label={texto ?? 'Ayuda'} data-g="ayuda" onClick={() => { toque.tap(); setVer(true); }}><Signo n="pregunta" t={26} />{texto && <span>{texto}</span>}</button>
+    {ver && <Suspense><Ayudante tema={tema} cerrar={() => setVer(false)} /></Suspense>}
+  </>;
 }

@@ -25,7 +25,7 @@ async def main():
             if not y['cocina']: break
         ok(not y['cocina'] and not y.get('pagar'),'sin ningún equipo prendido la página no da la llave'); await q.goto(SRV+'/seguir/'+y['id']); await q.wait_for_timeout(1500); ok('Avisando' in await q.locator('.pago').inner_text(),'y le dice al cliente que aún no envíe plata'); await q.screenshot(path='/tmp/s6.png')
         # vuelve un equipo: el pago se abre solo
-        n=http(t['url'].split('?')[0]+'?timbre&eq=cel1&sede=tunal&lector=1'); await q.wait_for_selector('.tres',timeout=6000); ok(True,'vuelve la app (aunque esté cerrada, desde el celular) y el pago se abre solo')
+        n=http(t['url']+'&lector=1'); await q.wait_for_selector('.tres',timeout=6000); ok(True,'vuelve la app (aunque esté cerrada, desde el celular) y el pago se abre solo')
         ok(not wa,'nunca se abrió WhatsApp'); await b.close(); print('fallas:',len(M))
 async def pide_api():
     r=urllib.request.urlopen(urllib.request.Request(SRV+'/api/pedido',data=json.dumps({'idem':str(uuid.uuid4()),'sede':'tunal','canal':'llevar','items':[{'id':'prenzado-mixto','qty':1}],'nombre':'Ana','celular':'3009998877','pago':'llave'}).encode(),headers={'content-type':'application/json'})); return json.loads(r.read())

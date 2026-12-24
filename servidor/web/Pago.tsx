@@ -18,7 +18,7 @@ export function Pagar({ s, sede, poner, cambiar }: { s: Seguimiento; sede?: Sede
   const [va, setVa] = useState(false);
   const p = s.pagar, queda = (s.vence ?? 0) - Date.now() - desfase(s);
   const [svg, setSvg] = useState('');
-  useEffect(() => { if (p?.qr && qr) void import('uqr').then((u) => setSvg(u.renderSVG(p.qr!, { border: 2, blackColor: '#30261d', whiteColor: '#fff' }))); }, [p?.qr, qr]);
+  useEffect(() => { if (p?.qr && qr) void import('uqr').then((u) => setSvg(u.renderSVG(p.qr!, { border: 2, blackColor: '#241b13', whiteColor: '#fff' }))); }, [p?.qr, qr]);
   const copiar = async (k: string, v: string) => { vibra(15); try { await navigator.clipboard.writeText(v); setCopio(k); } catch { const i = document.createElement('textarea'); i.value = v; document.body.append(i); i.select(); try { document.execCommand('copy'); setCopio(k); } catch { /* se copia a mano */ } i.remove(); } };
   const avisar = async (n: string) => { setVa(true); try { poner(await hacer(s.id, 'avise', { quien: n })); setQuien(null); vibra([20, 40, 20]); } catch { /* se intenta otra vez */ } setVa(false); };
   if (!s.cocina) return (

@@ -8,7 +8,7 @@ import { noBloquear, useSesion } from './acceso/sesion';
 import { arrancar, empezar, hechas, pendiente } from './ayuda/lecciones';
 import { LECCIONES, type Leccion } from './ayuda/textos';
 import { Logo } from './marca/Logo';
-import { ajustar, PRACTICA, puestosDe, sinDisco, useAjustes, useNegocio, useSede, useTabla, useYo, verNegocio } from './nucleo/datos';
+import { ajustar, olvidar, PRACTICA, puestosDe, sinDisco, useAjustes, useNegocio, useSede, useTabla, useYo, verNegocio } from './nucleo/datos';
 import { dinero, primerNombre } from './nucleo/formato';
 import { isNative, prepararAvisos } from './nucleo/plataforma';
 import { ajustarSonido, despertarAudio } from './nucleo/sonido';
@@ -17,7 +17,7 @@ import { DondeEsta, Inicio } from './pantallas/Inicio';
 import { Caja } from './puestos/Caja';
 import { Cocina } from './puestos/Cocina';
 import { Domicilios } from './puestos/Domicilios';
-import { motor, useSincro } from './nucleo/sync/estado';
+import { motor, useSincro, verSincro } from './nucleo/sync/estado';
 import { avisar, alLogo, Avisos, Capa, Capas, Enlace, Hoja, irAtras, Renglon, type Tono } from './ui/kit';
 import { BotonAyuda } from './ayuda/BotonAyuda';
 import { EmpezarTurno, TerminarTurno } from './pantallas/Turno';
@@ -30,7 +30,9 @@ import { ArteCaja, ArteCocina, ArteDomicilios, ArteNegocio } from './ui/arte';
 import { alConfirmar, enAndroid, montarGuardia, vigilarPagos } from './nucleo/cobros';
 import { Lista, useFaltan } from './pantallas/Lista';
 import { Conectar } from './ui/conectar';
+import { VigiaInsumos } from './ui/vigiaInv';
 import { Vigia } from './ui/vigia';
+import { alIr } from './ui/nav';
 import { PRUEBAS } from './nucleo/ambiente';
 
 // lo que no hace falta para vender se carga después: el primer arranque pesa menos
@@ -49,7 +51,7 @@ export default function App() {
   const hs = useNegocio().sedes.map((s) => `${s.web}${s.abre}${s.cierra}`).join();
   const vinc = useSincro().vinculado;
   // una copia al día, cuando el equipo está quieto
-  useEffect(() => { const c = () => void import('./nucleo/copias').then((m) => m.hacerCopia()).catch(() => {}); const t = setTimeout(c, 90_000), i = setInterval(c, 3600_000); return () => { clearTimeout(t); clearInterval(i); }; }, []);
+  useEffect(() => { const c = () => { void import('./nucleo/copias').then((m) => m.hacerCopia()).catch(() => {}); if (verSincro().nivel !== 1) void olvidar().catch(() => {}); }; const t = setTimeout(c, 90_000), i = setInterval(c, 3600_000); return () => { clearTimeout(t); clearInterval(i); }; }, []);
   useEffect(() => { alConfirmar((t) => avisar(t)); return vigilarPagos(); }, []);
   // con la app cerrada, este teléfono sigue pendiente de prenzao.com
   useEffect(() => { if (enAndroid && a.onboarded) void motor().then((m) => { const t = m.timbre(); return montarGuardia(!!t && a.guardia !== false, t?.url, t?.clave); }); }, [vinc, a.onboarded, a.guardia, hs]);
@@ -63,7 +65,7 @@ function Ensayo() {
   return <div className={`ensayo ${PRUEBAS ? 'pru' : ''}`} role="status"><b>{PRUEBAS ? 'App de pruebas' : 'Ensayo'}</b><span>{PRUEBAS ? 'Nada de aquí llega al negocio' : 'Todavía no vendemos de verdad'}</span></div>;
 }
 const TONO: Record<Puesto, Tono> = { caja: 'naranja', cocina: 'espresso', domicilios: 'dorado', negocio: 'ajo', turnos: 'naranja' };
-const BARRA: Record<Tono, string> = { naranja: '#E65404', espresso: '#30261D', dorado: '#E1A526', ajo: '#EFDBB4', verde: '#006939' };
+const BARRA: Record<Tono, string> = { naranja: '#E65404', espresso: '#241b13', dorado: '#E1A526', ajo: '#EFDBB4', verde: '#006939' };
 
 /** Primero el turno, después el trabajo. */
 let mirando = false; // «solo vengo a mirar»: vale hasta cerrar sesión
@@ -84,6 +86,7 @@ function Trabajo({ empezar }: { empezar: () => void }) {
   const [puesto, setPuesto] = useState<Puesto | undefined>(() => (leccion ? LEC[leccion] : a.puesto === 'negocio' ? undefined : a.puesto && (mios.includes(a.puesto) || a.puesto === 'turnos') ? a.puesto : mios.length === 1 ? mios[0] : undefined));
   const [gota, setGota] = useState<{ x: number; y: number; p: Puesto; abierta?: boolean } | null>(null);
   const [otro, setOtro] = useState(false);
+  const [vez, setVez] = useState(0);
   const pr = useRef(puesto);
   pr.current = puesto;
   const salir = () => { setPlata(false); setPuesto(undefined); void ajustar({ puesto: undefined }); };
@@ -94,12 +97,14 @@ function Trabajo({ empezar }: { empezar: () => void }) {
     setTimeout(() => { poner(p); setGota((g) => g && { ...g, abierta: true }); setTimeout(() => setGota(null), 180); }, 240);
   };
   alLogo(salir);
+  // desde el ayudante o un aviso se llega directo; la pantalla se abre de nuevo aunque ya se esté en ese puesto
+  alIr((d) => { if (!mios.includes(d.p)) return; setPlata(d.v === 'plata'); setVez((x) => x + 1); poner(d.p); });
   useEffect(() => { if (leccion) setTimeout(arrancar, 500); }, []);
   useEffect(() => {
     noBloquear(puesto === 'cocina' || puesto === 'turnos');
     document.body.dataset.puesto = puesto ?? '';
     const t = puesto ? TONO[puesto] : null;
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', t ? BARRA[t] : '#F7F0E2');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', t ? BARRA[t] : '#fbeed1');
     if (isNative) StatusBar.setStyle({ style: t === 'espresso' || t === 'naranja' ? Style.Dark : Style.Light }).catch(() => {});
   }, [puesto]);
   // Atrás: un paso a la vez, luego los puestos, y nunca saca de la app por accidente
@@ -119,10 +124,10 @@ function Trabajo({ empezar }: { empezar: () => void }) {
   return (
     <div className="todo">
       {puesto !== 'turnos' && <Arriba cocina={puesto === 'cocina'} />}<div className="cuerpo">
-      {puesto === 'caja' ? <Caja aLaPlata={plata} puestos={salir} aDomicilios={() => poner('domicilios')} /> : puesto === 'cocina' ? <Cocina puestos={salir} /> : puesto === 'domicilios' ? <Domicilios puestos={salir} />
-        : puesto === 'negocio' && mios.includes('negocio') ? <Suspense><Negocio puestos={salir} /></Suspense> : puesto === 'turnos' ? <Suspense><Turnos salir={salir} /></Suspense> : <Puestos mios={mios} entrar={entrar} otro={() => setOtro(true)} empezar={empezar} aCaja={(p) => { setPlata(!!p); poner('caja'); }} />}</div>
+      {puesto === 'caja' ? <Caja key={vez} aLaPlata={plata} puestos={salir} aDomicilios={() => poner('domicilios')} /> : puesto === 'cocina' ? <Cocina key={vez} puestos={salir} /> : puesto === 'domicilios' ? <Domicilios key={vez} puestos={salir} />
+        : puesto === 'negocio' && mios.includes('negocio') ? <Suspense><Negocio key={vez} puestos={salir} /></Suspense> : puesto === 'turnos' ? <Suspense><Turnos salir={salir} /></Suspense> : <Puestos mios={mios} entrar={entrar} otro={() => setOtro(true)} empezar={empezar} aCaja={(p) => { setPlata(!!p); poner('caja'); }} />}</div>
       {gota && <div className={`t-${TONO[gota.p]}`}>{gota.abierta ? <div className="telon" /> : <div className="gota" style={{ left: gota.x, top: gota.y }} />}</div>}
-      <Vigia puesto={puesto} />
+      <Vigia puesto={puesto} />{!PRACTICA && <VigiaInsumos />}
     </div>
   );
 }
@@ -166,8 +171,9 @@ function Puestos({ mios, entrar, otro, empezar: aEmpezar, aCaja }: { mios: Puest
   return (
     <div className="puestos">
       <header><Logo alto={56} />
-        <div className="soy"><button type="button" onClick={() => setDonde(true)}>{sede.nombre}</button><button type="button" onClick={otro}><b>{primerNombre(yo?.name)}</b></button></div><BotonAyuda tema="puestos" /></header>
+        <div className="soy"><button type="button" onClick={() => setDonde(true)}>{sede.nombre}</button><button type="button" onClick={otro}><b>{primerNombre(yo?.name)}</b></button></div></header>
       <h1>¿Dónde trabajas hoy?</h1>
+      <BotonAyuda tema="puestos" texto="Pregúntale a la app" />
       {mios.includes('negocio') && <Conectar />}
       {mios.includes('negocio') && !PRACTICA && falta > 0 && <button type="button" className="sigue rev" onClick={() => setRevisa(true)}><span>Antes de abrir<small>{falta === 1 ? 'Falta 1 cosa' : `Faltan ${falta} cosas`} por dejar lista</small></span><b className="pr">{falta}</b></button>}
       {(sinDisco && !PRACTICA) && <div className="ojo" style={{ margin: 0 }}>Este navegador no guarda datos. Instala la app.</div>}

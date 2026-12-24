@@ -27,10 +27,10 @@ async def main():
             p = await c.new_page(); p.on('pageerror', lambda e: ok(False, f'error en el equipo {i}: {e}')); await p.goto(APP); await p.wait_for_function('window.pz'); E.append((c, p)); return p
         a = await equipo(0)
         await a.evaluate("async()=>{const id=pz.uid();await pz.guardar('people',{id,name:'Prueba',owner:true,rol:'dueno',tono:0,active:true,createdAt:1});await pz.guardarNegocio({});for(const s of ['trailer','tunal'])await pz.guardarSede(s,{llave:{valor:'@prueba',nombre:'Prueba'},abre:'00:00',cierra:'23:59',web:true});await pz.motor.crear('Prueba');await pz.ajustar({onboarded:true,sede:'trailer',personId:id})}")
-        cod = await a.evaluate('pz.motor.codigo()'); sec = cod.split('.')[1]
+        from siembra import unir
         for i in range(1, N):
             p = await equipo(i)
-            await p.evaluate("async([s,i])=>{const u=Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));await pz.ajustar({onboarded:true,sede:i%4===3?'tunal':'trailer'});await pz.motor.unirse(u,'P')}", [sec, i])
+            await p.evaluate("i=>pz.ajustar({onboarded:true,sede:i%4===3?'tunal':'trailer'})", i); await unir(a, p)
         for _, p in E: await p.wait_for_function("pz.estado().conexion==='enVivo'&&pz.mem.people.m.size>0", timeout=20000)
         ok(True, f'{N} equipos conectados en vivo')
         r = await a.evaluate("pz.motor.pagina('PRUEBA')"); ok(r.get('estado') == 'mia', f'la página quedó conectada {r}')
@@ -104,11 +104,11 @@ async def main():
         ok(all(len(v) == len(set(v)) for v in n.values()), 'ningún número de la página se repite')
         ok(all(sum(p['monto'] for p in o['payments']) == o['total'] for o in l if o['payStatus'] == 'pagado' and len(o['payments']) == 1), 'los pagos cuadran')
         # 3. un equipo que llega nuevo trae todo
-        t = time.time(); p = await equipo(N); await p.evaluate("async(s)=>{const u=Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));await pz.ajustar({onboarded:true,sede:'trailer'});await pz.motor.unirse(u,'P')}", sec)
+        t = time.time(); p = await equipo(N); await p.evaluate("pz.ajustar({onboarded:true,sede:'trailer'})"); await unir(a, p)
         await p.wait_for_function(f"pz.mem.orders.m.size>={len(ids)}", timeout=30000); ok(True, f'un equipo nuevo trae los {len(ids)} pedidos en {time.time()-t:.1f} s')
         # 4. respaldo: una red que bloquea las conexiones en vivo
         c = await b.new_context(service_workers='block'); await c.add_init_script(f"localStorage.setItem('prenzao.servidor','{SRV}');window.WebSocket=class{{constructor(){{this.readyState=0;setTimeout(()=>this.onerror&&this.onerror(),30)}}send(){{}}close(){{}}}}")
-        p = await c.new_page(); await p.goto(APP); await p.wait_for_function('window.pz'); await p.evaluate("async(s)=>{const u=Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));await pz.ajustar({onboarded:true,sede:'trailer'});await pz.motor.unirse(u,'P')}", sec)
+        p = await c.new_page(); await p.goto(APP); await p.wait_for_function('window.pz'); await p.evaluate("pz.ajustar({onboarded:true,sede:'trailer'})"); await unir(a, p)
         await p.wait_for_function(f"pz.mem.orders.m.size>={len(ids)}", timeout=40000); i = await p.evaluate(VENDER, 5); await a.wait_for_function("i=>pz.mem.orders.m.has(i)", arg=i, timeout=15000); ok(True, 'con la conexión en vivo bloqueada también recibe y envía')
         s, r = await ahttp('/api/pedido', {'idem': str(uuid.uuid4()), 'sede': 'trailer', 'canal': 'aqui', 'items': [{'id': platos[0], 'qty': 1, 'precio': 1}], 'nombre': 'x', 'pago': 'llave'}); ok(s == 201 and r['total'] > 10000, 'el precio lo pone el servidor, no el celular del cliente')
         await b.close()

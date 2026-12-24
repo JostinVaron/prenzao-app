@@ -77,16 +77,18 @@ export async function opaqueId(keys: BizKeys, s: string): Promise<string> {
 // ---------- Código de vinculación ----------
 export interface PairPayload {
   secret: Uint8Array;
+  pase?: string; // de un solo uso, dura diez minutos
   name?: string;
 }
 
 export function makePairCode(p: PairPayload): string {
   const extra = b64url(enc.encode(JSON.stringify({ n: p.name })));
-  return `PZ1.${b64url(p.secret)}.${extra}`;
+  return p.pase ? `PZ2.${b64url(p.secret)}.${p.pase}.${extra}` : `PZ1.${b64url(p.secret)}.${extra}`;
 }
 
 export function parsePairCode(code: string): PairPayload | null {
-  const m = code.trim().match(/PZ1\.([A-Za-z0-9_-]{40,46})(?:\.([A-Za-z0-9_-]+))?/);
+  const dos = code.trim().match(/PZ2\.([A-Za-z0-9_-]{40,46})\.([A-Za-z0-9_-]{16,40})(?:\.([A-Za-z0-9_-]+))?/);
+  const m = dos ? [dos[0], dos[1], dos[3]] : code.trim().match(/PZ1\.([A-Za-z0-9_-]{40,46})(?:\.([A-Za-z0-9_-]+))?/);
   if (!m) return null;
   const secret = fromB64url(m[1]);
   if (secret.length !== 32) return null;
@@ -99,5 +101,5 @@ export function parsePairCode(code: string): PairPayload | null {
       /* noop */
     }
   }
-  return { secret, name };
+  return { secret, name, pase: dos?.[2] };
 }

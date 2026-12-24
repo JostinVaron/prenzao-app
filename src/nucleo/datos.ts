@@ -3,8 +3,9 @@
 import Dexie from 'dexie';
 import { useMemo, useSyncExternalStore } from 'react';
 import { CATEGORIAS, prenzaos } from './carta';
-import { diaDe } from './formato';
-import { enOrden, fusionar, igual } from './fusion';
+import { conCofre, prepararCofre } from './cofre';
+import { diaDe, moverDia, primerNombre } from './formato';
+import { enOrden, fusionar, igual, limitar } from './fusion';
 import { hlcNow, hlcObserve, setHlcNode } from './hlc';
 import { cartaInicial, cierreATurno, NEGOCIO, normalizar } from './migrar';
 import { TABLAS, type Ajustes, type Negocio, type NombreTabla, type Pedido, type Persona, type Producto, type Puesto, type Registro, type Rol, type Sede, type Sinc, type Tablas } from './tipos';
@@ -52,6 +53,8 @@ db.version(6).stores({}).upgrade(async (tx) => {
   await tx.table('orders').where('status').anyOf('nuevo', 'preparando', 'listo', 'enviado').modify((o: { items?: { name: string }[] }) => { for (const i of o.items ?? []) i.name = prenzaos(i.name); });
   await tx.table('config').toCollection().modify((c: Record<string, unknown>) => { Object.assign(c, normalizar('config', c)); });
 });
+
+db.version(7).stores({ insumos: 'id', movs: 'id, at' });
 
 // ------------------------------------------------------------------ memoria
 type Oyente = () => void;
@@ -113,6 +116,7 @@ async function migrarAjustes(): Promise<Ajustes> {
 
 export async function abrir() {
   try {
+    if (!PRACTICA) { await prepararCofre(db.name); db.use(conCofre); }
     await db.open();
     ajustes = await migrarAjustes();
     await db.table('kv').put({ key: 'device', value: ajustes });
@@ -139,6 +143,8 @@ export async function abrir() {
     (['products', 'people', 'devices', 'config'] as const).forEach((t, i) => mem[t].poner(resto[i]));
     mem.config.poner(mem.config.todos().map((c) => normalizar('config', c)));
     mem.jornadas.poner(await db.table('jornadas').orderBy('inicio').reverse().limit(400).toArray());
+    mem.insumos.poner(await db.table('insumos').toArray());
+    mem.movs.poner(await db.table('movs').where('at').above(Date.now() - 70 * 86400_000).toArray());
     mem.registro.poner(await db.table('registro').orderBy('at').reverse().limit(300).toArray());
     mem.customers.poner(await db.table('customers').orderBy('lastAt').reverse().limit(400).toArray());
   }
@@ -178,6 +184,18 @@ const canal = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(PRA
 const alCambiar = new Set<Oyente>();
 export const onCambioLocal = (f: Oyente) => (alCambiar.add(f), () => void alCambiar.delete(f));
 
+const GUARDA_PEDIDO = 90, GUARDA_CLIENTE = 365;
+/** Los datos de una persona no se guardan para siempre: a los 90 días el pedido queda sin celular ni dirección, y quien no vuelve en un año sale de la libreta. */
+export async function olvidar() {
+  if (PRACTICA || sinDisco) return 0;
+  const lim = diaDe(Date.now() - GUARDA_PEDIDO * 86400_000), l = (await db.table('orders').where('dayKey').between(moverDia(lim, -120), lim).toArray()) as Pedido[];
+  const viejos = l.filter((o) => !o.olvidado && (o.customer?.phone || o.customer?.address)).slice(0, 300);
+  for (const o of viejos) await mutar('orders', o.id, (c) => c && { ...c, olvidado: 1 as const, customer: { name: primerNombre(c.customer?.name) } });
+  const c = (await db.table('customers').where('lastAt').below(Date.now() - GUARDA_CLIENTE * 86400_000).limit(300).toArray()) as { id: string; deleted?: 1 }[];
+  for (const x of c) if (!x.deleted) await mutar('customers', x.id, (y) => y && { id: y.id, orders: y.orders, spent: y.spent, lastAt: y.lastAt, deleted: 1 as const } as never);
+  return viejos.length + c.length;
+}
+
 /** Lee, cambia y guarda en una sola transacción. Si `fn` devuelve undefined no toca nada. */
 export async function mutar<K extends NombreTabla>(t: K, id: string, fn: (cur: Tablas[K] | undefined) => Tablas[K] | undefined): Promise<Tablas[K] | undefined> {
   let out: Tablas[K] | undefined;
@@ -204,21 +222,25 @@ export const guardar = <K extends NombreTabla>(t: K, fila: Tablas[K]) => mutar(t
 export const cambiar = <K extends NombreTabla>(t: K, id: string, c: Partial<Tablas[K]>) => mutar(t, id, (cur) => cur && { ...cur, ...c });
 
 /** Aplica lo que llegó de otros equipos, en una sola escritura por tabla. */
-export async function recibirLote(t: NombreTabla, crudas: Sinc[]) {
-  const nuevas: Sinc[] = [];
+/** Aplica lo que llegó. Devuelve los registros que venían de un equipo sin mando y no se aceptaron completos. */
+export async function recibirLote(t: NombreTabla, crudas: Sinc[], sinMando?: Set<Sinc>): Promise<string[]> {
+  const nuevas: Sinc[] = [], corregir: string[] = [];
   await db.transaction('rw', db.table(t), async () => {
-    const por = new Map<string, Sinc>();
-    for (const c of crudas) { const f = normalizar(t, c) as Sinc; hlcObserve(f._hlc); const y = por.get(f.id); por.set(f.id, y ? fusionar(t, y, f) : f); }
-    const filas = [...por.values()];
-    const locales = (await db.table(t).bulkGet(filas.map((f) => f.id))) as (Sinc | undefined)[];
-    filas.forEach((f, i) => { const l = locales[i], x = fusionar(t, l, f); if (!l || !igual(x, l)) nuevas.push(x); });
+    const ids = [...new Set(crudas.map((c) => c.id))], de = new Map(((await db.table(t).bulkGet(ids)) as (Sinc | undefined)[]).map((x, i) => [ids[i], x])), por = new Map(de);
+    for (const c of crudas) {
+      let f = normalizar(t, c) as Sinc; hlcObserve(f._hlc); const y = por.get(f.id);
+      if (sinMando?.has(c)) { const l = limitar(t, y, f); f = l.r; if (l.corrige) corregir.push(f.id); }
+      por.set(f.id, fusionar(t, y, f));
+    }
+    for (const [id, x] of por) { const l = de.get(id); if (x && (!l || !igual(x, l))) nuevas.push(x); }
     if (nuevas.length) await db.table(t).bulkPut(nuevas);
   });
-  if (!nuevas.length) return;
+  if (!nuevas.length) return corregir;
   const lim = Date.now() - D3;
   const ver = t !== 'orders' ? nuevas : (nuevas as Pedido[]).filter((o) => o.createdAt >= lim || o.payStatus !== 'pagado' || !['entregado', 'cancelado'].includes(o.status));
   if (ver.length) (mem[t] as unknown as Memoria<Sinc>).poner(ver);
   if (nuevas.length < 40) for (const f of nuevas) canal?.postMessage({ t, id: f.id });
+  return corregir;
 }
 
 export async function ajustar(c: Partial<Ajustes>) {

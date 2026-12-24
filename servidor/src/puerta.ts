@@ -24,6 +24,18 @@ export class Puerta extends DurableObject<Env> {
     return r;
   }
   async peticiones() { return [...(await this.ctx.storage.list({ prefix: 'q:', reverse: true, limit: 60 })).values()]; }
+  /** El cliente mira en qué va la suya con el número y el mismo contacto que dejó. Lo pide el artículo 50 de la Ley 1480. */
+  async seguirla(radicado: string, contacto: string, ip: string) {
+    if (frenar(this.ctx.storage.sql, this.env, `qv:${ip}`, 15, 3600_000)) return 'mucho' as const;
+    const n = Number(radicado.match(/^P\d{6}-(\d{1,8})$/i)?.[1]), r = n ? await this.ctx.storage.get<Record<string, string | number>>(`q:${String(n).padStart(8, '0')}`) : undefined, y = (s: unknown) => { const t = String(s ?? '').toLowerCase(); return t.includes('@') ? t.trim() : t.replace(/\D/g, '').slice(-10); };
+    if (!r || String(r.radicado).toUpperCase() !== radicado.toUpperCase() || y(r.contacto).length < 7 || y(r.contacto) !== y(contacto)) return null;
+    return { radicado: r.radicado as string, at: r.at as number, tipo: r.tipo as string, respuesta: r.respuesta as string | undefined, respAt: r.respAt as number | undefined };
+  }
+  async responder(radicado: string, respuesta: string) {
+    const k = `q:${(radicado.split('-')[1] ?? '').padStart(8, '0')}`, r = await this.ctx.storage.get<Record<string, unknown>>(k);
+    if (!r || r.radicado !== radicado) return false;
+    await this.ctx.storage.put(k, { ...r, respuesta, respAt: Date.now() }); return true;
+  }
   puedeAbrir(ip: string) { return !frenar(this.ctx.storage.sql, this.env, `s:${ip}`, 12, 86400_000); }
   async pasar(vieja: string, nueva: string) { if ((await this.ver()) === vieja) await this.ctx.storage.put('sala', nueva); }
 }

@@ -1,7 +1,7 @@
 // Lo que se configura una vez: este equipo, los demás equipos, las sedes y los respaldos.
 import { useEffect, useState } from 'react';
 import { ajustar, anotar, guardar, mutar, guardarNegocio, guardarSede, PRACTICA, useAjustes, useNegocio, usePersonas, useTabla } from '../nucleo/datos';
-import { dinero, hace, horaCorta } from '../nucleo/formato';
+import { dinero, hace, horaCorta, plural } from '../nucleo/formato';
 import { useAhora } from '../nucleo/hooks';
 import { compartir } from '../nucleo/plataforma';
 import { exportarGastos, exportarRespaldo, exportarVentas, importarRespaldo } from '../nucleo/respaldo';
@@ -67,19 +67,24 @@ export function Equipos() {
   const [ver, setVer] = useState<'' | 'qr' | 'rutas' | 'sacar'>('');
   const cerrar = () => setVer('');
   const [fuera, setFuera] = useState<Equipo | null>(null);
+  const [srv, setSrv] = useState<Awaited<ReturnType<Awaited<ReturnType<typeof motor>>['equipos']>>>(null);
+  const traer = () => void motor().then((m) => m.equipos()).then(setSrv);
+  useEffect(() => { if (!PRACTICA && ver === '') traer(); }, [ver, st.conexion, fuera]);
+  const nivelDe = (id: string) => srv?.l.find((x) => x.id === id)?.nivel, mando = srv?.nivel === 2;
   if (PRACTICA) return <Vacio t="Estás en práctica">Aquí los equipos no se conectan.</Vacio>;
   return (
     <>
       {st.relojMalo && <div className="ojo">La hora de este equipo no coincide con la de los otros. Ponla en automático en los ajustes de Android.</div>}
-      {equipos.filter((d) => !d.deleted && ahora - d.lastSeen < 30 * 86400000).sort((x, y) => y.lastSeen - x.lastSeen).map((d) => <Renglon key={d.id} t={`${d.name}${d.id === a.deviceId ? ' (este)' : ''}`} sub={`${n.sedes.find((s) => s.id === d.sede)?.nombre ?? 'Sin sede'}, visto hace ${hace(d.lastSeen, ahora).replace('ahora', 'un momento')}`}>{d.id !== a.deviceId && <Boton tono="suave" onClick={() => setFuera(d)}>Sacar</Boton>}</Renglon>)}
-      <div className="acc3"><Boton tono="naranja" onClick={() => setVer('qr')}>Conectar otro</Boton><Boton tono="suave" onClick={() => setVer('rutas')}>{st.conexion === 'enVivo' ? 'Conectado en vivo' : st.conexion === 'respaldo' ? 'Conexión lenta' : 'Sin conexión'}</Boton></div>
-      <p style={{ marginTop: '1.5rem' }}><Enlace onClick={() => setVer('sacar')}>Alguien tiene nuestro código: cambiar la llave</Enlace></p>
+      {equipos.filter((d) => !d.deleted && ahora - d.lastSeen < 30 * 86400000).sort((x, y) => y.lastSeen - x.lastSeen).map((d) => <Renglon key={d.id} t={`${d.name}${d.id === a.deviceId ? ' (este)' : ''}`} sub={`${n.sedes.find((s) => s.id === d.sede)?.nombre ?? 'Sin sede'}, visto hace ${hace(d.lastSeen, ahora).replace('ahora', 'un momento')}${nivelDe(d.id) === 2 ? '. Manda: cambia la carta y los equipos' : nivelDe(d.id) === 1 ? '. Vende y cocina' : srv ? '. Tiene que escanear un código nuevo' : ''}`}>{d.id !== a.deviceId && mando && <>{!!nivelDe(d.id) && <Boton tono="suave" onClick={async () => { const sube = nivelDe(d.id) !== 2; if (!(await pedirPermiso(sube ? `Dejar que ${d.name} cambie precios, la carta y los equipos` : `Que ${d.name} ya no cambie la carta ni los equipos`, true))) return; if (await (await motor()).mando(d.id, sube)) { void anotar('seguridad', `${d.name} ${sube ? 'ahora manda' : 'ya no manda'}`); traer(); } else avisar('No se pudo. Tiene que quedar un equipo del dueño', 'ojo'); }}>{nivelDe(d.id) === 2 ? 'Quitar mando' : 'Dar mando'}</Boton>}<Boton tono="suave" onClick={() => setFuera(d)}>Sacar</Boton></>}</Renglon>)}
+      {srv && !mando && <p className="apunte">Este equipo vende y cocina. Para meter o sacar equipos usa uno del dueño.</p>}
+      <div className="acc3">{mando && <Boton tono="naranja" onClick={() => setVer('qr')}>Conectar otro</Boton>}<Boton tono="suave" onClick={() => setVer('rutas')}>{st.conexion === 'enVivo' ? 'Conectado en vivo' : st.conexion === 'respaldo' ? 'Conexión lenta' : 'Sin conexión'}</Boton></div>
+      <p style={{ marginTop: '1.5rem' }}><Enlace onClick={() => setVer('sacar')}>Empezar de cero con una llave nueva</Enlace></p>
       <Hoja abierta={!!fuera} cerrar={() => setFuera(null)} titulo={`Sacar ${fuera?.name ?? ''}`} pie={<Boton g onClick={async () => { const d = fuera!; if (!(await pedirPermiso(`Sacar el equipo ${d.name}`, true))) return; if (!(await (await motor()).sacar(d.id))) return avisar('No hay conexión. Intenta otra vez', 'ojo'); await mutar('devices', d.id, (c) => c && { ...c, deleted: 1 as const }); void anotar('seguridad', `Sacó el equipo ${d.name}`); setFuera(null); avisar(`${d.name} quedó por fuera`); }}>Sacarlo</Boton>}>
-        <p>Apenas tenga internet, ese equipo <b>borra todo lo que tiene</b> y queda por fuera. Los demás siguen trabajando igual.</p><p style={{ marginTop: '1rem' }}>Si tenía ventas sin enviar, se pierden.</p><p className="apunte" style={{ marginTop: '1rem' }}>Si crees que alguien copió el código del negocio, usa mejor «Cambiar la llave».</p>
+        <p>Apenas tenga internet, ese equipo <b>borra todo lo que tiene</b> y queda por fuera. Los demás siguen trabajando igual.</p><p style={{ marginTop: '1rem' }}>Si tenía ventas sin enviar, se pierden.</p><p className="apunte" style={{ marginTop: '1rem' }}>Aunque alguien haya copiado el código, no puede volver a entrar: cada equipo tiene su propia credencial.</p>
       </Hoja>
       <Conectar abierta={ver === 'qr'} cerrar={cerrar} /><Rutas abierta={ver === 'rutas'} cerrar={cerrar} />
       <Hoja abierta={ver === 'sacar'} cerrar={cerrar} titulo="Cambiar la llave" pie={<Boton g onClick={async () => { await (await motor()).cambiarLlave(); avisar('Llave nueva lista'); setVer('qr'); }}>Cambiar la llave</Boton>}>
-        <p>El equipo perdido deja de recibir pedidos y ventas nuevas. Conserva lo que ya tenía guardado.</p><p style={{ marginTop: '1rem' }}><b>Los demás equipos también se desconectan.</b> Conéctalos otra vez con el código nuevo.</p>
+        <p>Solo hace falta si alguien abrió un celular de ustedes y sacó sus archivos. Para un celular perdido basta con «Sacar».</p><p style={{ marginTop: '1rem' }}><b>Los demás equipos también se desconectan.</b> Conéctalos otra vez con el código nuevo.</p>
       </Hoja>
     </>
   );
@@ -147,23 +152,29 @@ export function EditarSede({ s, cerrar }: { s: Sede | null; cerrar: () => void }
 }
 
 function Conectar({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
+  const [de, setDe] = useState<'' | 'equipo' | 'dueno'>('');
   const [codigo, setCodigo] = useState('');
   const [img, setImg] = useState('');
-  useEffect(() => {
-    if (!abierta) return;
-    void (async () => {
-      const c = await (await motor()).codigo();
-      if (!c) return;
-      setCodigo(c);
-      const QR = (await import('qrcode')).default;
-      setImg(await QR.toDataURL(c, { margin: 2, width: 560, color: { dark: '#30261D', light: '#F7F0E2' } }));
-    })();
-  }, [abierta]);
+  const [vence, setVence] = useState(0);
+  const ahora = useAhora();
+  useEffect(() => { if (!abierta) { setDe(''); setCodigo(''); setImg(''); } }, [abierta]);
+  const pedir = async (q: 'equipo' | 'dueno') => {
+    if (q === 'dueno' && !(await pedirPermiso('Conectar un celular que manda: cambia precios, la carta y los equipos', true))) return;
+    setDe(q); setImg('');
+    const c = await (await motor()).codigo(q === 'dueno');
+    if (!c) { setDe(''); return avisar('No se pudo. Necesitas internet y un equipo del dueño', 'ojo'); }
+    setCodigo(c); setVence(Date.now() + 10 * 60_000);
+    const QR = (await import('qrcode')).default;
+    setImg(await QR.toDataURL(c, { margin: 2, width: 560, color: { dark: '#241b13', light: '#fbeed1' } }));
+    void anotar('seguridad', q === 'dueno' ? 'Mostró un código para un equipo del dueño' : 'Mostró un código para un equipo');
+  };
+  const quedan = Math.max(0, Math.ceil((vence - ahora) / 60_000));
   return (
-    <Hoja abierta={abierta} cerrar={cerrar} titulo="Conectar otro equipo" sub="En el otro equipo abre Prenzao, toca “Conectar con otro equipo” y escanea.">
-      <div className="qr">{img ? <img src={img} alt="Código para conectar" /> : 'Preparando el código'}</div>
-      <div className="ojo">Este código abre todo el negocio. Muéstralo solo a los equipos de ustedes.</div>
-      <Boton tono="suave" onClick={() => void compartir(codigo)}>Enviar el código escrito</Boton>
+    <Hoja abierta={abierta} cerrar={cerrar} titulo="Conectar otro equipo" sub={de ? 'En el otro equipo abre Prenzao, toca «Conectar con otro equipo» y escanea.' : undefined}>
+      {!de ? <><h2 className="sub">¿Para quién es?</h2><Renglon t="Para el equipo" sub="Vende, cocina y lleva. Puede decir qué se acabó, pero no cambia precios ni la carta" onClick={() => void pedir('equipo')} /><Renglon t="Para un dueño" sub="Además cambia precios, la carta, la página y los equipos" onClick={() => void pedir('dueno')} /></>
+        : <><div className="qr">{img && quedan ? <img src={img} alt="Código para conectar" /> : img ? 'Este código ya venció' : 'Preparando el código'}</div>
+          <p className="apunte">{quedan ? `Sirve una sola vez y vence en ${plural(quedan, 'minuto', 'minutos')}. Si alguien le toma una foto, después no le sirve.` : 'Pide otro para seguir.'}</p>
+          <div className="acc3">{quedan > 0 && <Boton tono="suave" onClick={() => void compartir(codigo)}>Enviar el código escrito</Boton>}<Boton tono="suave" onClick={() => void pedir(de)}>Otro código</Boton></div></>}
     </Hoja>
   );
 }

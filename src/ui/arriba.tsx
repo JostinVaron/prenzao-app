@@ -11,6 +11,7 @@ import { sonar } from '../nucleo/sonido';
 import { motor, useEsperan, useSincro, type Esperando } from '../nucleo/sync/estado';
 import type { Pedido } from '../nucleo/tipos';
 import { asignar, useSueltos } from '../nucleo/cobros';
+import { Reconectar } from './escaner';
 import { deQuien } from './pedido';
 import { PUNTO } from '../nucleo/web';
 import { avisar, Boton, Campo, CampoPlata, Fichas, Fila, Grupo, Hoja, Precio, Renglon } from './kit';
@@ -74,15 +75,17 @@ export function Arriba({ cocina }: { cocina?: boolean } = {}) {
   const deben = useTabla('orders').filter((x) => x.devol?.estado === 'pendiente' && !x.deleted && (x.sede === sede.id || manda)).sort((a, b) => a.updatedAt - b.updatedAt);
   const [dv, setDv] = useState<string | null>(null);
   const pagos = useSueltos(), pg = pagos[0];
-  const [cual, setCual] = useState(false);
+  const [cual, setCual] = useState(false), [rep, setRep] = useState(false);
   const todos = useTabla('orders').filter((x) => !x.deleted && x.status !== 'cancelado' && saldo(x) > 0 && ahora - x.createdAt < 12 * 3600_000).sort((a, b) => Number(pg?.dudas.includes(b.id)) - Number(pg?.dudas.includes(a.id)) || Number(saldo(b) === pg?.valor) - Number(saldo(a) === pg?.valor) || b.createdAt - a.createdAt);
   return (
     <>
       {p ? <button type="button" className="arriba" data-g="web" onClick={() => { toque.tap(); porAceptar.length > 1 ? setLista(true) : setVer(p.id); }}><b className="pr">{porAceptar.length > 1 ? porAceptar.length : et(p)}</b><span>{porAceptar.length > 1 ? 'pedidos de la página' : `${de(p)}, ${dinero(p.total)}`}<small>{p.payStatus === 'pagado' && p.status === 'preparando' ? `Ya está pago. ${p.customer?.name ? limpiar(p.customer.name) : 'Entró a la cocina'}` : p.para && p.para > ahora ? `Para cuando abran, a las ${hora(p.para)}` : hace(p.createdAt, ahora) === 'ahora' ? 'Acaba de llegar' : `Espera desde hace ${hace(p.createdAt, ahora)}`}</small></span><em>Ver</em></button>
+        : st.sinPase ? <button type="button" className="arriba sin" onClick={() => { toque.tap(); setRep(true); }}><span>Este equipo quedó desconectado de los demás<small>Escanea un código nuevo. No se pierde nada de lo que hay aquí</small></span><em>Conectar</em></button>
         : sin ? <div className="arriba sin" role="status"><span>Sin internet. Sigue trabajando{st.pendientes > 1 ? `: ${st.pendientes} cambios salen al volver` : ''}.</span></div> : null}
       {pg && <button type="button" className="arriba pago" onClick={() => { toque.tap(); setCual(true); }}><b className="pr">{dinero(pg.valor)}</b><span>Entró un pago<small>{pg.dudas.length > 1 ? 'Hay varios pedidos de ese valor' : 'Ningún pedido espera ese valor'}</small></span><em>Ver</em></button>}
       {dicen.length > 0 && <button type="button" className="arriba mira" onClick={() => { toque.tap(); setMira(dicen[0]); }}><b className="pr">{dinero(dicen[0].valor)}</b><span>{limpiar(dicen[0].quien || dicen[0].nombre)} dice que pagó<small>Mira la cuenta{dicen.length > 1 ? `. Y ${dicen.length - 1} más` : ''}</small></span><em>Revisar</em></button>}
       {!p && !pg && !dicen.length && cajero && deben.length > 0 && <button type="button" className="arriba mira" onClick={() => { toque.tap(); setDv(deben[0].id); }}><b className="pr">{dinero(deben[0].devol!.monto)}</b><span>Falta devolver{deben.length > 1 ? `, y ${deben.length - 1} más` : ''}<small>{limpiar(deben[0].customer?.name ?? et(deben[0]))}</small></span><em>Devolver</em></button>}
+      <Hoja abierta={rep && !!st.sinPase} cerrar={() => setRep(false)} titulo="Conectar este equipo"><ol className="pasos-l"><li>En el celular del dueño: Negocio, Ajustes, Equipos conectados.</li><li>Toca «Conectar otro». Sale un código que dura diez minutos.</li><li>Escanéalo con la cámara de este equipo, o cópialo y pégalo aquí.</li></ol><Reconectar listo={() => setRep(false)} /></Hoja>
       <Mirar e={mira} cerrar={() => setMira(null)} />
       <Pendiente o={deben.find((x) => x.id === dv) ?? null} n={dv ? et(deben.find((x) => x.id === dv)!) : ''} cerrar={() => setDv(null)} />
       <Hoja abierta={cual && !!pg} cerrar={() => setCual(false)} tono="naranja" titulo={pg ? `¿De quién son los ${dinero(pg.valor)}?` : ''} sub={pg ? `${pg.app}, ${hora(pg.at)}. ${pg.texto}` : ''}>{todos.slice(0, 30).map((x) => <Renglon key={x.id} num={et(x)} t={deQuien(x)} sub={x.items.map((i) => `${i.qty} ${i.name}`).join(', ')} v={dinero(saldo(x))} onClick={() => { setCual(false); void asignar(pg!, x.id); toque.success(); }} />)}<Renglon t="No es de un pedido" sub="Se quita este aviso" onClick={() => { setCual(false); void asignar(pg!); }} /></Hoja>

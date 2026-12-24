@@ -13,8 +13,8 @@ export const PUNTO: Record<number, string> = { 1: 'Mesa 1', 2: 'Mesa 2', 3: 'Mes
 export const punto = typeof location === 'undefined' ? 0 : (() => { const m = location.pathname.match(/^\/([1-6])\/?$/); return m ? Number(m[1]) : 0; })();
 
 export const plata = (n: number) => `$${Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g, '.')}`;
-/** En minúscula, menos las siglas. */
-export const bajo = (s: string) => s.toLowerCase().replace(/\bbbq\b/g, 'BBQ');
+/** En minúscula, menos las siglas y los nombres propios. */
+export const bajo = (s: string) => s.toLowerCase().replace(/\bbbq\b|\bbimbo\b|\bpostob[oó]n\b|\bcoca-cola\b|\bprenzao\b/g, (x) => (x === 'bbq' ? 'BBQ' : x.replace(/(^|-)./g, (y) => y.toUpperCase())));
 export const frase = (l: string[]) => { const s = bajo(l.join(', ')); return s[0].toUpperCase() + s.slice(1); };
 export const h12 = (s = '') => { const [h, m] = s.split(':').map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
 const g = <T,>(k: string, d: T): T => { try { return { v: JSON.parse(localStorage.getItem(k) ?? 'null') ?? d }.v; } catch { return d; } };
@@ -49,12 +49,18 @@ export function useMenu(puesto?: Menu, vieja = true) {
     if (!puesto || vieja) void traer();
     const t = setInterval(() => { if (!document.hidden) void traer(); }, 30000);
     const v = () => { if (!document.hidden) void traer(); };
+    // el dueño cambia un precio y se ve aquí en ese momento; si la conexión no abre, queda la vuelta de cada 30 segundos
+    let w: WebSocket | null = null, r: ReturnType<typeof setTimeout>, n = 0;
+    const oir = () => { if (!vivo || document.hidden || !navigator.onLine) return; try { w = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/carta`); w.onopen = () => { n = 0; }; w.onmessage = (e) => { if (e.data === 'carta') setTimeout(() => void traer(), Math.random() * 400); }; w.onclose = () => { w = null; if (vivo) r = setTimeout(oir, Math.min(60_000, 2000 * 2 ** n++)); }; } catch { /* sin conexión viva */ } };
+    const v2 = () => { if (!document.hidden && !w) { clearTimeout(r); oir(); } };
+    r = setTimeout(oir, 2500); document.addEventListener('visibilitychange', v2); addEventListener('online', v2);
     document.addEventListener('visibilitychange', v);
-    return () => { vivo = false; clearInterval(t); document.removeEventListener('visibilitychange', v); };
+    return () => { vivo = false; clearInterval(t); clearTimeout(r); w?.close(); document.removeEventListener('visibilitychange', v); document.removeEventListener('visibilitychange', v2); removeEventListener('online', v2); };
   }, []);
   return m;
 }
 export const radicar = (x: { nombre: string; contacto: string; tipo: string; texto: string; sede: string }) => pedirJson<{ radicado: string; at: number }>('/api/pqr', { method: 'POST', body: JSON.stringify(x) });
+export const consultarPqr = (consulta: string, contacto: string) => pedirJson<{ radicado: string; at: number; tipo: string; respuesta?: string; respAt?: number }>('/api/pqr', { method: 'POST', body: JSON.stringify({ consulta, contacto }) });
 /** Manda el pedido. Si la red falla a la mitad, reintenta con la misma marca: nunca se duplica. */
 export async function mandar(x: PedidoNuevo): Promise<Seguimiento> {
   for (let i = 0; ; i++) {

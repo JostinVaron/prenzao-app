@@ -8,9 +8,12 @@ import { useAhora, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
 import { anotarEnPedido, avanzar, CANAL, devolver, marcarVisto } from '../nucleo/pedidos';
 import { pantallaEncendida, toque } from '../nucleo/plataforma';
 import { sonar, useTimbreBloqueado } from '../nucleo/sonido';
+import { corto } from '../nucleo/redaccion';
 import type { Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { avisar, Boton, Campo, Fichas, Hoja, Pantalla, Renglon, useRuta, Vacio } from '../ui/kit';
 import { Pan } from '../ui/hecho';
+import { destino } from '../ui/nav';
+import { Inventario } from './Inventario';
 import { queLleva } from '../ui/pedido';
 
 // Qué está en la plancha y qué ya está hecho. Es de esta pantalla y sobrevive si la app se cierra.
@@ -25,7 +28,8 @@ const ponerFase = (o: Pedido, i: R, e?: Fase['e']) => { const k = `${o.id}/${i.i
 type Vista = 'uno' | 'todos' | 'tandas';
 
 export function Cocina({ puestos }: { puestos: () => void }) {
-  const { r, dir, ir, volver } = useRuta<{ v: 'plancha' | 'acabo' | 'salieron' }>({ v: 'plancha' });
+  const { r, dir, ir, volver } = useRuta<{ v: 'plancha' | 'acabo' | 'salieron' | 'inventario' }>({ v: 'plancha' });
+  useEffect(() => { if (destino('cocina')?.v === 'inventario') ir({ v: 'inventario' }); }, []);
   const [vista, setVista] = useState<Vista>(() => (localStorage.getItem('pz.cocina') as Vista) || 'uno');
   const n = useNegocio();
   const ahora = useAhora();
@@ -75,6 +79,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
   const p = { tono: 'espresso' as const, dir, nombre: r.v };
 
   if (r.v === 'acabo') return <SeAcabo base={p} volver={volver} />;
+  if (r.v === 'inventario') return <Pantalla {...p} tono="ajo" titulo="Inventario" volver={volver} volverT="Cocina" ayuda="inventario"><Inventario dueno={false} /></Pantalla>;
   if (r.v === 'salieron') return <Salieron base={p} volver={volver} hoy={hoy} et={et} />;
   const Vistas = <div className="vistas" data-g="vistas" role="group" aria-label="Cómo ver los pedidos">{([['uno', 'Uno'], ['todos', 'Todos'], ['tandas', 'Tandas']] as [Vista, string][]).map(([v, t]) => <button type="button" key={v} aria-pressed={vista === v} onClick={() => { toque.tap(); setVista(v); localStorage.setItem('pz.cocina', v); }}>{t}</button>)}</div>;
   const Plato = (x: Pedido, i: R, primero: boolean) => {
@@ -86,7 +91,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
       </div>
     );
   };
-  const Herramientas = <div className="acc3"><Boton tono="espresso" onClick={() => ir({ v: 'acabo' })}>Se acabó</Boton><Boton tono="espresso" onClick={() => ir({ v: 'salieron' })}>Ya salieron</Boton></div>;
+  const Herramientas = <div className="acc3"><Boton tono="espresso" onClick={() => ir({ v: 'acabo' })}>Se acabó</Boton><Boton tono="espresso" onClick={() => ir({ v: 'salieron' })}>Ya salieron</Boton><Boton tono="espresso" onClick={() => ir({ v: 'inventario' })}>Inventario</Boton></div>;
   const siguen = cocina.filter((x) => x.id !== o?.id);
   const todoHecho = !!o && o.items.every((i) => fase(o, i)?.e === 'hecho');
   const cambio = o?.cambios && o.log.some((e) => e.status === 'cambio' && e.detail !== 'Datos del pedido' && ahora - e.at < 5 * 60000);
@@ -94,7 +99,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
   return (
     <div style={{ height: '100%' }} onPointerDown={visto}>
       <Pantalla {...p} titulo="Cocina" volver={puestos} volverT="Puestos" fondo="var(--espresso)" sangre extra={Vistas} ayuda="cocina">
-        {!o ? <div className="vacio claro"><span className="pr">Todo salió</span><p>{mudo ? 'Toca la pantalla una vez para prender el timbre.' : 'Cuando entre un pedido suena el timbre.'}{promedio > 0 && ` Hoy salen en ${promedio} min en promedio.`}</p><div className="acc3"><Boton tono="suave" onClick={() => ir({ v: 'acabo' })}>Se acabó</Boton><Boton tono="suave" onClick={() => ir({ v: 'salieron' })}>Ya salieron</Boton></div></div>
+        {!o ? <div className="vacio claro"><span className="pr">Todo salió</span><p>{mudo ? 'Toca la pantalla una vez para prender el timbre.' : 'Cuando entre un pedido suena el timbre.'}{promedio > 0 && ` Hoy salen en ${promedio} min en promedio.`}</p><div className="acc3"><Boton tono="suave" onClick={() => ir({ v: 'acabo' })}>Se acabó</Boton><Boton tono="suave" onClick={() => ir({ v: 'salieron' })}>Ya salieron</Boton><Boton tono="suave" onClick={() => ir({ v: 'inventario' })}>Inventario</Boton></div></div>
           : vista === 'tandas' ? <Tandas cocina={cocina} et={et} pintar={pintar} pie={Herramientas} />
           : vista === 'todos' ? (
             <div className="todos">
@@ -123,7 +128,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
               <h2>{!siguen.length ? 'No sigue nadie' : siguen.length === 1 ? 'Sigue' : `Siguen ${siguen.length}`}{siguen.length > 0 && <span className="solo-cel">: {siguen.slice(0, 4).map(et).join(', ')}</span>}</h2>
               {siguen.map((x) => <Renglon key={x.id} num={et(x)} t={!vistos.has(llave(x)) ? 'Nuevo' : quedan(x).t} sub={queLleva(x)} onClick={() => setFoco(x.id)} />)}
               {mudo && <div className="ojo">Toca la pantalla para prender el timbre.</div>}
-            </div><div className="sig-pie"><button type="button" data-g="acabo" onClick={() => ir({ v: 'acabo' })}>Se acabó</button><button type="button" onClick={() => ir({ v: 'salieron' })}>Ya salieron</button></div></aside>
+            </div><div className="sig-pie"><button type="button" data-g="acabo" onClick={() => ir({ v: 'acabo' })}>Se acabó</button><button type="button" onClick={() => ir({ v: 'salieron' })}>Ya salieron</button><button type="button" onClick={() => ir({ v: 'inventario' })}>Inventario</button></div></aside>
           </div>
         )}
       </Pantalla>
@@ -208,11 +213,10 @@ export function SeAcabo({ base, volver, volverT = 'Cocina' }: { base: Base; volv
   const carta = useCarta().filter((p) => visibleEn(p, sede.id));
   const ings = useMemo(() => {
     const comida = carta.filter((p) => p.category !== EXTRAS && p.category !== 'bebidas');
-    const m = new Map<string, string>();
-    for (const p of comida) for (const i of ingredientesDe(p)) if (!m.has(llano(i))) m.set(llano(i), i);
-    const k = [...m.keys()], veces = (x: string) => comida.filter((p) => ingredientesDe(p).some((i) => llano(i) === x)).length;
-    // al menú le faltan comas («carne artesanal Tocineta»): lo raro que contiene a otro ingrediente se cuenta en ese otro
-    return k.filter((x) => veces(x) > 2 || !k.some((y) => y !== x && x.includes(y))).map((x) => ({ n: m.get(x)!, l: comida.filter((p) => llano(p.description).includes(x)) })).sort((a, b) => b.l.length - a.l.length || (a.n < b.n ? -1 : 1));
+    const m = new Map<string, { n: string; l: Producto[]; no: string[] }>();
+    // se agrupa por el nombre de cocina: «Jugosa carne desmechada» y «carne desmechada» son la misma
+    for (const p of comida) for (const i of ingredientesDe(p)) { const c = corto(i), k = llano(c), x = m.get(k); if (!x) m.set(k, { n: c, l: [p], no: [] }); else if (!x.l.includes(p)) x.l.push(p); }
+    return [...m.values()].sort((a, b) => b.l.length - a.l.length || (a.n < b.n ? -1 : 1));
   }, [carta]);
   return (
     <Pantalla {...base} titulo="¿Qué se acabó?" volver={volver} volverT={volverT}>

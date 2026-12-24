@@ -4,7 +4,7 @@ import type { Seguimiento } from '../src/tipos';
 import { hacer, plata, PUNTO, useSeguir, type Menu, type Sede } from './datos';
 import { desfase, Pagar, useTic } from './Pago';
 import { avanceDe, EnOla, ultimo } from './Barra';
-import { Boton, GotaS, Logo, Prensado, vibra } from './piezas';
+import { Boton, Escena, GotaS, Logo, Prensado, vibra } from './piezas';
 import { Hueco, tel, wa, type Ir } from './Sitio';
 
 const DICE: Record<string, [string, string]> = { nuevo: ['Pago recibido', 'Ya entra a la cocina.'], preparando: ['En la plancha', ''], listo: ['¡Ya está listo!', ''], enviado: ['Va en camino', 'Ten el celular cerca por si te llaman.'], entregado: ['¡Buen provecho!', 'Gracias por pedir en Prenzao.'], cancelado: ['No pudimos hacerlo', ''], vencido: ['Se venció el tiempo', 'No alcanzamos a ver tu pago.'], porpagar: ['Falta tu pago', ''] };
@@ -35,10 +35,10 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
   return (
     <main class={`seguir e-${s.estado}`}>
       {fiesta && <div class="fiesta" role="status"><Prensado c="enorme">{plata(s.total)}</Prensado><h1>¡Pago recibido!</h1></div>}
-      <div class="seg-a"><span class="seg-ll" style={{ transform: `translate3d(0,${(['listo', 'enviado'].includes(s.estado) ? 0 : 1 - v) * 100}%,0)` }} />
+      <div class="seg-a"><span class="seg-ll" style={{ transform: s.estado === 'preparando' ? `scaleX(${Math.max(.03, v)})` : `translate3d(0,${(['listo', 'enviado'].includes(s.estado) ? 0 : 1 - v) * 100}%,0)` }} />
         <p class="seg-n">Pedido <b>W{s.numero}</b></p><h1 aria-live="polite">{titulo}</h1>
         {s.estado === 'enviado' ? <EnOla c="enorme" /> : <Prensado c="enorme" quieto={['entregado', 'cancelado'].includes(s.estado)}>{s.estado === 'preparando' ? (quedan > 1 ? `${quedan}` : <GotaS c="late" />) : `W${s.numero}`}</Prensado>}
-        <p class="seg-d">{cuerpo}</p></div>
+        <p class="seg-d">{cuerpo}</p>{s.estado === 'preparando' && <Escena c="plancha-k" n="plancha" w={1400} h={621} a={[760, 1400]} m="(min-width: 56rem) 40rem, 100vw" alt="" />}</div>
       <div class="seg-b">
         {espera && ya - s.at > 180_000 && sede?.whatsapp && <div class="aviso"><b>Se están demorando en contestar.</b> Llámalos al <a href={`tel:+57${sede.whatsapp.replace(/\D/g, '').slice(-10)}`}>{tel(sede.whatsapp)}</a>.</div>}
         {debe && !enCaja && !['cancelado', 'entregado'].includes(s.estado) && <div class="aviso">Pagas <b>{plata(s.total)}</b> en efectivo {s.canal === 'domicilio' ? 'cuando te llegue' : 'cuando lo recojas'}.</div>}

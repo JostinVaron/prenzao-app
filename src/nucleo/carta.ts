@@ -1,4 +1,5 @@
 import MENU from '../marca/menu.json';
+import { ingredientes } from './redaccion';
 import type { Producto } from './tipos';
 
 export const CATEGORIAS: { id: string; nombre: string; corto?: string; uno: string; cocina: boolean }[] = [
@@ -48,6 +49,6 @@ export function agotadoEn(p: Producto, sede: string | undefined, dia: string) {
 export const visibleEn = (p: Producto, sede?: string) => p.active && !p.deleted && !(sede && p.porSede?.[sede]?.oculto) && precioEn(p, sede) > 0;
 
 
-/** Ingredientes sueltos de un plato, tal como están en el menú: «Pollo, Tomate, Salsa de ajo.» → 3 */
-export const ingredientesDe = (p: Pick<Producto, 'description'>) => p.description.replace(/\.\s*$/, '').replace(/verduras cebolla y pimenton/i, 'cebolla con pimentón').split(/,| y (?=[a-záéíóú])/i).map((x) => x.trim().replace(/^(deliciosa|delicioso|jugosa|jugoso)\s+/i, '')).filter((x) => x.length > 2 && x.length < 90).map((x) => x[0].toUpperCase() + x.slice(1));
-export const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Ingredientes sueltos de un plato, ya corregidos: «Pollo, Tomate, Salsa de ajo.» → 3 */
+export const ingredientesDe = (p: Pick<Producto, 'description' | 'ing'>) => p.ing ?? ingredientes(p.description);
+export { llano } from './texto';

@@ -5,6 +5,7 @@ import { titulo } from './titulos';
 import { Barra } from './Barra';
 import { acabado, EXTRAS, h12, memoria, plata, punto as puntoUrl, PUNTO, useMenu, valor, vende, type Linea, type Menu, type Sede } from './datos';
 import { Lineas, Pedido, type Canal } from './Pedido';
+import { Imprimir } from './Imprimir';
 import { Recibo, Seguir } from './Seguir';
 import { Boton, Logo, Trazos, useTrampa, vibra } from './piezas';
 import { A, Ayuda, estadoSede, Hueco, Inicio, Pie, Privacidad, Tarjeta, Terminos, type Ir } from './Sitio';
@@ -43,6 +44,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   useEffect(() => { document.documentElement.classList.toggle('grande', letra); memoria.poner('pz.letra', letra); }, [letra]);
   const repetir = (l: Linea[], sede?: string) => { vibra(20); if (sede && !punto) setSede(sede); setLineas(l.map((x) => ({ ...x, k: crypto.randomUUID() }))); setGolpe(golpe + 1); };
   const hecho = (x: Seguimiento) => { memoria.poner('pz.ultimo', { id: x.id, at: Date.now(), sede: s.id, l: vivas }); memoria.poner('pz.siempre', { sede: s.id, l: vivas }); setLineas([]); ir(`/seguir/${x.id}`); };
+  if (ruta === '/imprimir') return <><Trazos /><Imprimir m={m} /></>;
   return (
     <>
       <Trazos />
@@ -60,7 +62,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
         : rec ? <Recibo id={rec} m={m} ir={ir} />
         : enCarta ? <Carta m={m} s={s} lineas={vivas} setLineas={setLineas} abrir={abrir} ir={ir} total={total} repetir={repetir} />
         : paso > 0 ? <Pedido m={m} s={s} paso={paso} punto={punto} canal={canal} setCanal={setCanal} setSede={setSede} lineas={vivas} setLineas={setLineas} ir={ir} cambiar={(l) => abrir(m.platos.find((x) => x.id === l.id)!, l)} hecho={hecho} />
-        : ruta === '/ayuda' ? <Ayuda m={m} ir={ir} /> : ruta === '/terminos' ? <Terminos /> : ruta === '/datos' ? <Privacidad m={m} />
+        : ruta === '/ayuda' ? <Ayuda m={m} ir={ir} /> : ruta === '/terminos' ? <Terminos m={m} /> : ruta === '/datos' ? <Privacidad m={m} />
         : ruta !== '/' ? <Hueco g="404" t="Esa página no existe" d="Puede que el enlace esté viejo o mal escrito."><div class="fila"><Boton c="g" onClick={() => ir('/carta')}>Ver la carta</Boton><Boton c="g claro" onClick={() => ir('/')}>Ir al inicio</Boton></div></Hueco>
         : <Inicio m={m} ir={ir} sede={s} abrir={(p, sin) => abrir(p, undefined, sin)} pedir={(c) => { setCanal(c); setElige({ luego: '/carta' }); }} />}
       {!seg && !rec && !paso && <Pie m={m} ir={ir} />}

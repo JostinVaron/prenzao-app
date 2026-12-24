@@ -1,5 +1,5 @@
 // Ayuda de cada pantalla y lecciones guiadas. En palabras de todos los días.
-export type Tema = 'puestos' | 'caja' | 'cuenta' | 'cobrar' | 'plata' | 'cocina' | 'domicilios' | 'negocio' | 'whatsapp' | 'entregar';
+export type Tema = 'puestos' | 'caja' | 'cuenta' | 'cobrar' | 'plata' | 'cocina' | 'domicilios' | 'negocio' | 'whatsapp' | 'entregar' | 'inventario';
 export type Leccion = 'caja' | 'cocina' | 'domicilios' | 'plata';
 
 export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string, string][] }> = {
@@ -52,7 +52,15 @@ export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string
     ['No me abren', 'Toca No lo pude entregar. Queda anotado y vuelve a la lista.'],
     ['¿Y la plata que recibí?', 'Al volver toca Entregar en caja y dásela a quien esté cobrando.'],
   ] },
+  inventario: { titulo: 'El inventario', l: [
+    ['¿Cómo sabe cuánto hay?', 'Empieza en tu último conteo, suma lo que llegó y resta lo que lleva cada plato que entró a la cocina. Si cambias o cancelas un pedido, se corrige solo.'],
+    ['¿Cada cuánto cuento?', 'Una vez por semana basta. Cuando lo que ves no coincide con la cuenta, escribe lo que ves: así aprende cuánto se gasta de verdad.'],
+    ['¿Cómo sabe cuándo se acaba?', 'Mira cuánto se ha vendido cada día de la semana y a qué horas. Con cinco días de ventas ya avisa; mientras más días, más exacto.'],
+    ['Llegó un pedido del proveedor', 'Toca el insumo y después Llegó. Si no lo anotas, la app cree que se está acabando.'],
+    ['Dice que se gasta más que la receta', 'Se está sirviendo de más, se está dañando o falta anotar algo. Pesa tres platos y compara.'],
+  ] },
   negocio: { titulo: 'El negocio', l: [
+    ['¿Cómo cambio un plato?', 'La carta, la categoría y el plato. Ahí cambias precio, ingredientes, la frase y los alérgenos. Al guardar, la página cambia en ese momento.'],
     ['¿Quién entra aquí?', 'Solo los dueños.'],
     ['¿Dónde veo quién hizo qué?', 'En Registro: entradas, devoluciones, descuentos y permisos.'],
     ['Se perdió un celular', 'Ajustes, Equipos conectados, «Sacar» al lado de ese celular. Se borra solo apenas tenga internet.'],

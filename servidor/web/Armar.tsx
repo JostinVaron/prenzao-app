@@ -35,11 +35,12 @@ export function Armar({ m, sede, plato, linea, sinYa = [], cerrar, listo }: { si
         <div class="arm-s"><div class="arm-f"><div class="arm-r"><Foto id={plato.foto} pronto grande alt={plato.nombre} /></div>{dePrensa && <><Pan /><Pan aba /></>}<i class="humo" /><i class="humo b" /></div>
           {combo && <div class="arm-c"><Foto id={COMBO} pronto /></div>}</div>
         <div class="arm-o">
-          <h2>{plato.nombre}</h2><p class="pre">{plata(plato.precio[sede])}</p>
+          <h2>{plato.nombre}</h2><p class="pre">{plata(plato.precio[sede])}</p>{plato.frase && <p class="antoja">{plato.frase}</p>}
           {ing.length > 0 ? <fieldset class="arma-l"><legend>Ármalo a tu gusto</legend><p class="gris">Toca lo que no quieras y lo quitamos.</p><Letras l={ing} sin={sin} alTocar={quitar} cierra={fase !== 'arma'} /></fieldset>
             : <p class="aviso">Para saber qué lleva, o si tienes alergias, pregúntanos antes de pedir.</p>}
           {extras.length > 0 && <fieldset><legend>Acompáñalo</legend>{extras.map((x) => <button type="button" key={x.id} class="mas" aria-pressed={ex.includes(x.id)} onClick={() => poner(x.id)}><Foto id={x.foto} pronto /><span><b>{x.id === COMBO ? 'En combo' : x.corto}</b><small>{x.id === COMBO ? 'Papas y gaseosa' : 'Porción adicional'}</small></span><em>+{plata(x.precio[sede])}</em><i class="marca" /></button>)}</fieldset>}
           <label class="campo"><span>¿Algo más para la cocina?</span><input maxLength={80} placeholder="Ejemplo: partido a la mitad" value={nota} onInput={(e) => setNota(e.currentTarget.value)} /></label>
+          {!!plato.alerg?.length && <p class="alerg"><b>Contiene {bajo(plato.alerg.join(', '))}.</b> Se hace en una plancha donde también pasan otros alimentos.</p>}
           {sin.length > 0 && <p class="gris">Va sin {bajo(sin.join(', '))}.</p>}
         </div>
         <footer class="arm-p"><div class="cuanto"><button type="button" aria-label="Uno menos" disabled={qty < 2} onClick={() => setQty(qty - 1)}>−</button><output>{qty}</output><button type="button" aria-label="Uno más" disabled={qty > 19} onClick={() => { vibra(8); setQty(qty + 1); }}>+</button></div><Boton c="g" onClick={prensar}><span>{linea ? 'Guardar' : dePrensa ? 'Prénzalo' : 'Agregar'}</span><b>{plata(total)}</b></Boton></footer>

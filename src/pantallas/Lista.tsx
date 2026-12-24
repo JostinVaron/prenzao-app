@@ -11,6 +11,7 @@ import { motor, useSincro } from '../nucleo/sync/estado';
 import type { Sede } from '../nucleo/tipos';
 import { APK, SITIO } from '../nucleo/ambiente';
 import { Reparto } from '../ui/reparto';
+import { conMando } from '../ui/mando';
 import { leerQR, qrValido } from '../nucleo/qr';
 import { avisar, Boton, Campo, Enlace, Hoja, Interruptor, Renglon } from '../ui/kit';
 
@@ -26,7 +27,7 @@ const mirar = async () => {
   if (e.estado) pag = e.estado;
   oyen.forEach((f) => f());
 };
-function useLista(): Cosa[] {
+export function useLista(): Cosa[] {
   const [, sube] = useState(0);
   const st = useSincro(), n = useNegocio(), sede = useSede(), carta = useCarta(), turnos = useTabla('turnos');
   useEffect(() => { const f = () => sube((x) => x + 1); oyen.add(f); void mirar(); const v = () => { if (!document.hidden) void mirar(); }; document.addEventListener('visibilitychange', v); return () => { oyen.delete(f); document.removeEventListener('visibilitychange', v); }; }, [st.conexion]);
@@ -85,6 +86,7 @@ function Datos({ k, cerrar }: { k: string | null; cerrar: () => void }) {
   useEffect(() => { if (k) setV(Object.fromEntries(n.sedes.map((s) => [s.id, { llave: s.llave?.valor ?? '', nombre: s.llave?.nombre ?? '', s, qr: s.llave?.qr }]))); }, [k]);
   const pon = (id: string, x: object) => setV({ ...v, [id]: { ...v[id], ...x } });
   const guardar = async () => {
+    if (!conMando()) return;
     for (const s of n.sedes) { const x = v[s.id]; if (x) await guardarSede(s.id, k === 'llave' ? { llave: x.llave.trim() ? { ...s.llave, valor: x.llave.trim(), nombre: x.nombre.trim() || undefined, qr: x.qr } : undefined } : { domicilio: x.s.domicilio, gratisMin: x.s.gratisMin, maxMin: x.s.maxMin, lat: x.s.lat, lng: x.s.lng }); }
     toque.success(); avisar('Guardado. Ya sale en prenzao.com'); cerrar();
   };
@@ -134,7 +136,7 @@ function SiFalla({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) 
   const n = useNegocio();
   return (
     <Hoja abierta={abierta} cerrar={cerrar} titulo="Si algo falla" tono="naranja">
-      {n.sedes.map((s) => <Interruptor key={s.id} on={s.web !== false} poner={(web) => { void guardarSede(s.id, { web }); avisar(web ? `${s.nombre} recibe pedidos` : `${s.nombre} en pausa. La página ya no recibe`); }} sub={s.web !== false ? 'Recibe pedidos de la página' : 'En pausa'}>{`Página de ${s.nombre}`}</Interruptor>)}
+      {n.sedes.map((s) => <Interruptor key={s.id} on={s.web !== false} poner={(web) => { if (!conMando()) return; void guardarSede(s.id, { web }); avisar(web ? `${s.nombre} recibe pedidos` : `${s.nombre} en pausa. La página ya no recibe`); }} sub={s.web !== false ? 'Recibe pedidos de la página' : 'En pausa'}>{`Página de ${s.nombre}`}</Interruptor>)}
       <dl className="dudas">{FALLA.map(([t, l]) => <div key={t}><dt>{t}</dt><dd><ol>{l.map((x) => <li key={x}>{x}</li>)}</ol></dd></div>)}</dl>
     </Hoja>
   );

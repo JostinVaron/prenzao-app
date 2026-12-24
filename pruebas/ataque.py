@@ -37,7 +37,7 @@ async def main():
         l=[pide(ip=f'7.7.7.{i}',cel='3050000000',pago='efectivo')[0] for i in range(4)]; ok(l.count(201)==1,f'en efectivo, un celular deja uno solo sin confirmar: {l}'); l=[pide(ip='6.6.6.6',cel=f'30600000{i:02}',pago='efectivo')[0] for i in range(8)]; ok(l.count(201)<=4,f'y una conexión, máximo cuatro: {l}')
         mn=json.dumps(http('/api/menu')[1]); ok('@prenzao123' not in mn and 'Jostin' not in mn and '@prenzao123' not in http('/')[1],'ni la llave ni el nombre del titular salen en público')
         x1=pide(ip='5.5.5.1',cel='3070000001')[1]; x2=pide(ip='5.5.5.2',cel='3070000002')[1]; tx=f"Recibiste ${x1['total']} de PEDRO"; av('d1',tx); x3=pide(ip='5.5.5.3',cel='3070000003')[1]; ok(x3['total']!=x1['total'],'un valor recién pagado no se reusa'); av('d2',tx); ok(sum(1 for z in (x1,x2,x3) if http('/api/pedido/'+z['id'])[1].get('pagado'))==1,'el mismo aviso con otro número no paga un segundo pedido')
-        ok(http(ru.split('?')[0],crudo=b'x'*3_000_000,hd=A)[0] in (400,413),'un envío gigante se corta'); ok(http('/api/pedido',crudo=b'{"idem":')[0] in (400,500),'basura no la tumba'); ok(http('/api/vivo')[0]==200,'y sigue viva')
+        ok(http(ru.replace('?timbre','?x'),crudo=b'x'*3_000_000,hd=A)[0] in (400,413),'un envío gigante se corta'); ok(http('/api/pedido',crudo=b'{"idem":')[0] in (400,500),'basura no la tumba'); ok(http('/api/vivo')[0]==200,'y sigue viva')
         for x in ('/../../etc/passwd','/.env','/wrangler.jsonc','/api/%2e%2e/','/.git/config'): s,r,_=http(x); ok(s in (200,404) and 'root:' not in str(r) and 'ACTIVACION' not in str(r) and '[core]' not in str(r),f'{x} no muestra nada')
         await b.close()
     print(len(M),'fallas',M)

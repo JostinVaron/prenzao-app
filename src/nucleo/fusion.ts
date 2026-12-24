@@ -2,7 +2,7 @@
 // llegan exactamente al mismo estado. Nadie pisa lo del otro.
 import { estadoPago } from './cuentas';
 import { hlcMax } from './hlc';
-import type { Estado, Jornada, Movimiento, NombreTabla, Pago, Pedido, PorSede, Producto, Sinc, Suceso, Turno } from './tipos';
+import type { Estado, Jornada, Movimiento, NombreTabla, Pago, Pedido, Persona, PorSede, Producto, Sinc, Suceso, Turno } from './tipos';
 
 const RANGO: Record<Estado, number> = { nuevo: 0, preparando: 1, listo: 2, enviado: 3, entregado: 4, cancelado: 5 };
 
@@ -59,6 +59,22 @@ export function fusionar<T extends Sinc>(tabla: NombreTabla, a: T | undefined, b
   return out;
 }
 
+/**
+ * Lo que manda un equipo sin mando no cambia precios, ingredientes, permisos ni los ajustes del negocio, ni aunque alguien altere su app.
+ * Sí puede decir que algo se acabó, crear su PIN y anotar inventario. `corrige`: lo que llegó no se aceptó completo y hay que devolver lo bueno.
+ */
+export function limitar<T extends Sinc>(t: NombreTabla, a: T | undefined, b: T): { r: T; corrige: boolean } {
+  if (!a || (t !== 'products' && t !== 'config' && t !== 'people')) return { r: b, corrige: false };
+  let r: T = a;
+  if (t === 'products') {
+    const pa = a as unknown as Producto, pb = b as unknown as Producto, por: Record<string, PorSede> = { ...pa.porSede };
+    for (const [s, x] of Object.entries(pb.porSede ?? {})) if ((x._h ?? '') > (por[s]?._h ?? '')) por[s] = { ...por[s], agotado: x.agotado, _h: x._h };
+    r = { ...a, porSede: por };
+  } else if (t === 'people') { const x = a as unknown as Persona; r = { ...b, owner: x.owner, rol: x.rol, active: x.active, name: x.name }; }
+  const sin = (x: T) => ({ ...x, _hlc: '', updatedAt: 0 });
+  return igual(sin(r), sin(b)) ? { r: b, corrige: false } : { r, corrige: true };
+}
+
 function union<X extends { at: number }>(a: X[] = [], b: X[] = [], id: (x: X) => string, mezcla: (p: X, q: X) => X = (p) => p): X[] {
   const m = new Map<string, X>();
   for (const x of [...a, ...b]) {
@@ -84,7 +100,9 @@ function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   const out: Pedido = { ...gana(a, b, a._hlc, b._hlc) };
   // Contenido: gana la última edición, aunque el otro equipo haya cambiado el estado
   const parte = (o: Pedido) => Object.fromEntries(CONTENIDO.map((k) => [k, o[k]]));
-  Object.assign(out, gana(parte(a), parte(b), a._c ?? '', b._c ?? ''));
+  const ca = a._c ?? '', cb = b._c ?? '';
+  // misma edición, pero uno perdió los datos del cliente (cambió la llave del teléfono): vale el que los tiene
+  Object.assign(out, ca === cb && !a.customer !== !b.customer ? parte(a.customer ? a : b) : gana(parte(a), parte(b), ca, cb));
   // Estado: avanza siempre; solo una devolución a propósito (_s) lo regresa
   const sa = a._s ?? 0, sb = b._s ?? 0;
   const e = sa !== sb ? (sb > sa ? b : a) : RANGO[a.status] !== RANGO[b.status] ? (RANGO[b.status] > RANGO[a.status] ? b : a) : a.statusAt !== b.statusAt ? (b.statusAt < a.statusAt ? b : a) : (b.cancelReason ?? '') > (a.cancelReason ?? '') ? b : a;
@@ -109,6 +127,7 @@ function fusionarPedido(a: Pedido, b: Pedido): Pedido {
   out.updatedAt = Math.max(a.updatedAt ?? 0, b.updatedAt ?? 0);
   out.lastNudgeAt = Math.max(a.lastNudgeAt ?? 0, b.lastNudgeAt ?? 0) || undefined;
   out._hlc = hlcMax(a._hlc, b._hlc);
+  if (a.olvidado || b.olvidado) { out.olvidado = 1; out.customer = (a.olvidado ? a : b).customer; }
   if (a.deleted || b.deleted) out.deleted = 1;
   return out;
 }

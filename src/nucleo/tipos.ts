@@ -56,8 +56,12 @@ export interface Producto extends Sinc {
   category: string;
   price: number; // 0 = falta definir precio
   description: string;
+  ing?: string[]; // ingredientes sueltos, como los ve el cliente. Sin esto se leen de description
+  frase?: string; // una línea que antoja
+  alerg?: string[]; // alérgenos confirmados por quien cocina
   porConfirmar?: boolean; // la carta y el menú de noviembre no coinciden
   receta?: string; // cómo se hace, en palabras de quien cocina
+  gasta?: { i: string; n: number }[]; // qué insumos usa y cuánto, en la unidad de cada uno
   minutos?: number; // minutos en la plancha; la cocina avisa al cumplirse
   foto?: string;
   sort: number;
@@ -121,6 +125,7 @@ export interface Pedido extends Sinc {
   cancelReason?: string;
   // --- plata
   payments: Pago[];
+  olvidado?: 1; // pasó el tiempo de guardar los datos de quien pidió
   payStatus: 'pagado' | 'pendiente';
   pagaCon?: { metodo?: Metodo; cuenta?: string; billete?: number }; // lo que dijo el cliente
   source?: 'caja' | 'whatsapp' | 'link' | 'web';
@@ -198,8 +203,36 @@ export interface Registro extends Sinc {
   autorizo?: string;
   sede?: string;
   equipo?: string;
-  tipo: 'entrada' | 'autorizacion' | 'cancelacion' | 'devolucion' | 'descuento' | 'precio' | 'caja' | 'persona' | 'seguridad';
+  tipo: 'entrada' | 'autorizacion' | 'cancelacion' | 'devolucion' | 'descuento' | 'precio' | 'caja' | 'persona' | 'seguridad' | 'carta' | 'inventario';
   detalle: string;
+  antes?: string; // cómo estaba, para poder volver atrás
+}
+
+/** Algo que se compra y se gasta: pan, queso, bolsas. */
+export interface Insumo extends Sinc {
+  nombre: string;
+  unidad: 'g' | 'ml' | 'und';
+  paquete?: { nombre: string; trae: number; precio?: number }; // cómo se compra: «Bolsa» trae 1.000 g
+  proveedor?: string;
+  entrega?: number; // días que tarda en llegar
+  cubre?: number; // para cuántos días se pide
+  dura?: number; // días que dura fresco
+  minimo?: Record<string, number>; // por sede: aviso fijo mientras aprende
+  porPedido?: Canal[]; // se gasta uno por pedido, no por plato: la bolsa
+  sort: number;
+  active: boolean;
+}
+/** Todo lo que entra o sale sin ser una venta. Las ventas no se anotan aquí: se deducen de los pedidos. */
+export interface MovInv extends Sinc {
+  at: number;
+  sede: string;
+  insumo: string;
+  tipo: 'conteo' | 'compra' | 'merma' | 'traslado';
+  n: number;
+  a?: string; // traslado: a cuál sede
+  costo?: number;
+  by?: string;
+  nota?: string;
 }
 
 export interface Cliente extends Sinc {
@@ -231,6 +264,7 @@ export interface Negocio extends Sinc {
   dayCutoffHour: number;
   prepTargetMin: number;
   oficial?: number; // desde cuándo se vende de verdad. Sin esto, la app y la página dicen «Ensayo»
+  legal?: { nombre?: string; nit?: string; direccion?: string; correo?: string; telefono?: string }; // quién responde: lo exige el artículo 50 de la Ley 1480
   pagaPrimero?: boolean; // false = se puede cocinar sin haber cobrado
 }
 
@@ -263,6 +297,8 @@ export interface Tablas {
   config: Negocio;
   registro: Registro;
   jornadas: Jornada;
+  insumos: Insumo;
+  movs: MovInv;
 }
 export type NombreTabla = keyof Tablas;
-export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config', 'registro', 'jornadas'];
+export const TABLAS: NombreTabla[] = ['products', 'orders', 'expenses', 'turnos', 'people', 'customers', 'devices', 'config', 'registro', 'jornadas', 'insumos', 'movs'];

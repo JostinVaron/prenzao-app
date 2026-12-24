@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
-import { h12, plata, radicar, type Menu, type Sede } from './datos';
+import { consultarPqr, frase, h12, plata, radicar, type Menu, type Sede } from './datos';
 import { GRATIS_MIN } from '../../src/nucleo/cerca';
 import { Cinta } from './Barra';
 import { Corte, Arma, Combo, Pasos, Torre } from './Torre';
@@ -32,7 +32,7 @@ export function Inicio({ m, ir, pedir, abrir, sede }: { m: Menu; ir: Ir; pedir: 
   );
 }
 export function Tarjeta({ p, precio, abrir, lleva = 0, ag, dice }: { dice?: boolean; p: PlatoWeb; precio: number; abrir: () => void; lleva?: number; ag?: boolean }) {
-  return <button type="button" class={`tarj c-${p.cat} ${ag ? 'ag' : ''}`} disabled={ag} onClick={abrir} aria-label={`${p.nombre}, ${ag ? 'agotado por hoy' : plata(precio)}`}><span class="tarj-f"><Foto id={p.foto} /></span><b>{p.corto}</b>{dice && p.ing && <small>{p.ing.filter((x) => !/^pan\b/i.test(x)).join(', ')}</small>}<span class="tarj-p"><em>{ag ? 'Agotado hoy' : plata(precio)}</em>{!ag && <i class={lleva ? 'n' : ''}>{lleva || '+'}</i>}</span></button>;
+  return <button type="button" class={`tarj c-${p.cat} ${ag ? 'ag' : ''}`} disabled={ag} onClick={abrir} aria-label={`${p.nombre}, ${ag ? 'agotado por hoy' : plata(precio)}`}><span class="tarj-f"><Foto id={p.foto} /></span><b>{p.corto}</b>{p.frase ? <small>{p.frase}</small> : dice && p.ing && <small>{frase(p.ing.filter((x) => !/^pan\b/i.test(x)))}</small>}<span class="tarj-p"><em>{ag ? 'Agotado hoy' : plata(precio)}</em>{!ag && <i class={lleva ? 'n' : ''}>{lleva || '+'}</i>}</span></button>;
 }
 /** Cada sede ocupa todo el ancho: el nombre es el aviso y el color dice si está abierta. */
 export const Sedes = ({ m }: { m: Menu }) => (
@@ -73,31 +73,48 @@ export function Ayuda({ m, ir }: { m: Menu; ir: Ir }) {
           <label class="campo"><span>Tu celular o correo, para responderte</span><input required minLength={7} maxLength={80} value={d.contacto} onInput={poner('contacto')} /></label>
           <label class="campo"><span>¿Qué pasó?</span><textarea required minLength={10} maxLength={1500} rows={5} value={d.texto} onInput={poner('texto')} /></label>
           {e && <p role="alert">{e}</p>}<Boton c="g" type="submit">Enviar</Boton></form>}
+      <Consulta />
       <p>También puedes acudir a la <a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a>, la autoridad que protege a los consumidores.</p>
       <p><A a="/carta" ir={ir}>Volver a la carta</A></p></div></main>
   );
 }
+/** En qué va una petición que ya se puso. */
+function Consulta() {
+  const [d, setD] = useState({ n: '', c: '' }), [r, setR] = useState<Awaited<ReturnType<typeof consultarPqr>> | null>(null), [e, setE] = useState('');
+  const dia = (t: number) => new Date(t).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'long' });
+  return <details class="ya-puse"><summary>Ya puse una y quiero saber en qué va</summary>
+    <form onSubmit={async (x) => { x.preventDefault(); setE(''); setR(null); try { setR(await consultarPqr(d.n.trim(), d.c.trim())); } catch (y) { setE((y as Error).message); } }}>
+      <label class="campo"><span>Tu número, empieza por P</span><input required minLength={9} maxLength={20} autocapitalize="characters" autocomplete="off" value={d.n} onInput={(x) => setD({ ...d, n: x.currentTarget.value })} /></label>
+      <label class="campo"><span>El celular o correo que dejaste</span><input required minLength={7} maxLength={80} value={d.c} onInput={(x) => setD({ ...d, c: x.currentTarget.value })} /></label>
+      {e && <p role="alert">{e}</p>}{r && <div class="caja" role="status"><p><b>{r.respuesta ? `La respondimos el ${dia(r.respAt!)}.` : 'La estamos revisando.'}</b></p><p>{r.respuesta ?? `La recibimos el ${dia(r.at)}. Te respondemos en máximo 15 días hábiles.`}</p></div>}
+      <Boton c="g claro" type="submit">Consultar</Boton></form></details>;
+}
+/** Quién vende. Lo escribe el dueño en la app; mientras falte algo se dice lo que sí hay, sin inventar. */
+const Quien = ({ m }: { m: Menu }) => { const l = m.legal; return <p>{l?.nombre ? <><b>{l.nombre}</b>{l.nit && `, NIT ${l.nit}`}. Nombre comercial: Prenzao. </> : 'Prenzao, comidas rápidas en Bogotá. '}{l?.direccion ? `Notificaciones: ${l.direccion}, Bogotá. ` : `${m.sedes.map((s) => `${s.nombre}: ${s.direccion}`).join('. ')}. `}{l?.correo && <>Correo: <a href={`mailto:${l.correo}`}>{l.correo}</a>. </>}Teléfono: {l?.telefono ? tel(l.telefono) || l.telefono : m.sedes.map((s) => tel(s.whatsapp)).join(' y ')}.</p>; };
 const Corto = ({ l }: { l: string[] }) => <ul class="corto">{l.map((x) => <li key={x}>{x}</li>)}</ul>;
 /** Cuando no hay nada: los panes abiertos y en medio lo que hay que decir. */
 export const Hueco = ({ g, t, d, children, vivo }: { g: ComponentChildren; t: string; d?: string; children?: ComponentChildren; vivo?: boolean }) => <main class="hueco"><Prensado c="enorme" quieto={!vivo}>{g}</Prensado><h1>{t}</h1>{d && <p>{d}</p>}{children}</main>;
-export const Terminos = () => (
+export const Terminos = ({ m }: { m: Menu }) => (
   <main class="texto"><h1>Términos del servicio</h1><p>Aplican a los pedidos que haces en prenzao.com. Última actualización: 24 de diciembre de 2026.</p>
     <Corto l={['Ves el total antes de pagar y no hay recargo por pedir en la página.', 'Puedes cancelar mientras no hayamos empezado a cocinar.', 'Si no podemos hacer tu pedido, te devolvemos todo el mismo día.']} />
-    <h2>Tu pedido</h2><p>Si pagas por Bre-B o en la caja, lo preparamos apenas recibimos el pago; si no lo pagas a tiempo se vence y no te cobramos nada. Si pagas en efectivo al recoger o al recibir, queda en firme cuando la sede lo confirma. Si no podemos prepararlo, te decimos por qué y te devolvemos todo el mismo día.</p>
+    <h2>Quién vende</h2><Quien m={m} />
+    <h2>Tu pedido</h2><p>Si pagas por Bre-B o en la caja, lo preparamos apenas recibimos el pago; si no lo pagas a tiempo se vence y no te cobramos nada. Antes de pagar ves en cuánto estaría listo, y en la página de tu pedido, cómo va. Si pagas en efectivo al recoger o al recibir, queda en firme cuando la sede lo confirma. Si no podemos prepararlo, te decimos por qué y te devolvemos todo el mismo día.</p>
     <h2>Precios</h2><p>Están en pesos colombianos. Son los mismos de la carta del local: pedir por la página no tiene recargo. Ves el total antes de pagar, con el domicilio si aplica. Al pagar por Bre-B, el valor puede bajar unos pesos para reconocer tu pago; nunca sube.</p>
     <h2>Imágenes</h2><p>Son de referencia. El plato puede variar en su presentación.</p>
-    <h2>Cambios, cancelaciones y retracto</h2><p>Puedes cambiar o cancelar mientras no hayamos empezado a prepararlo. Por ser alimentos preparados al momento, después de eso no aplica el derecho de retracto. Si algo llegó mal, incompleto o en mal estado, escríbenos y lo solucionamos.</p>
+    <h2>Cambios, cancelaciones y retracto</h2><p>Puedes cambiar o cancelar mientras no hayamos empezado a prepararlo, y te devolvemos el valor completo por el medio que prefieras. La ley nos da 15 días calendario; lo hacemos el mismo día. Por ser alimentos preparados al momento, después de eso no aplica el derecho de retracto. Si algo llegó mal, incompleto o en mal estado, escríbenos y lo solucionamos.</p>
+    <h2>Alérgenos</h2><p>En cada plato decimos los que lleva. En la cocina se manejan gluten, leche, huevo, soya y otros alimentos en la misma plancha: no podemos asegurar que un plato esté libre de trazas.</p>
     <h2>Pagos</h2><p>Cuando pagas por Bre-B, el pago se hace en la aplicación de tu banco. Prenzao no recibe ni guarda claves ni datos de tarjetas. Las devoluciones se hacen el mismo día, por transferencia o en efectivo.</p>
-    <h2>Reclamos</h2><p>Los recibimos en la página de Ayuda, con número y fecha. También puedes acudir a la <a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a>.</p></main>
+    <h2>Reclamos</h2><p>Los recibimos en la página de Ayuda, con número y fecha, y ahí mismo ves en qué van. También puedes acudir a la <a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a>.</p></main>
 );
 export const Privacidad = ({ m }: { m: Menu }) => (
   <main class="texto"><h1>Tratamiento de datos personales</h1><p>Cómo usamos tu información, según la Ley 1581 de 2012. Última actualización: 24 de diciembre de 2026.</p>
     <Corto l={['Pedimos lo justo para entregarte: nombre, celular y dirección.', 'No vendemos tus datos ni te mandamos publicidad de otros.', 'Los borramos del servidor a los siete días.']} />
+    <h2>Quién responde por tus datos</h2><Quien m={m} />
     <h2>Qué datos pedimos</h2><p>Tu nombre. Si es para llevar o a domicilio, tu celular. Si es a domicilio, tu dirección y, solo si tocas «Usar mi ubicación», el punto donde estás, para saber qué tan lejos quedas. Y lo que pediste.</p>
     <h2>Para qué</h2><p>Para preparar, entregar y cobrar tu pedido, reconocer tu pago con el nombre que muestra el banco, avisarte cómo va, atender reclamos y reconocerte cuando vuelvas a pedir. No los vendemos ni los usamos para publicidad de terceros.</p>
     <h2>Dónde quedan</h2><p>En los equipos de Prenzao y en un servidor contratado con Cloudflare, que puede estar fuera de Colombia. También quedan en tu propio navegador, para no pedírtelos otra vez. Si no pagas el pedido, borramos tus datos del servidor en pocas horas; si lo pagas, a los siete días.</p>
     <h2>Tus derechos</h2><p>Puedes conocer, corregir o pedir que borremos tus datos, y retirar tu autorización. Hazlo en la página de Ayuda, con el tipo «Mis datos personales», o por WhatsApp: {m.sedes.map((s) => `${s.nombre} ${tel(s.whatsapp)}`).join(', ')}.</p></main>
 );
 export const Pie = ({ m, ir }: { m: Menu; ir: Ir }) => (
-  <footer class="pie"><div class="ancho"><Logo /><nav aria-label="Prenzao"><b>Prenzao</b><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A></nav><nav aria-label="Ayuda"><b>Ayuda</b><A a="/ayuda" ir={ir}>Preguntas frecuentes</A><A a="/ayuda#pqr" ir={ir}>Peticiones y quejas</A><a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a></nav><nav aria-label="Legal"><b>Legal</b><A a="/terminos" ir={ir}>Términos</A><A a="/datos" ir={ir}>Datos personales</A></nav><nav aria-label="Contacto"><b>Contacto</b>{m.sedes.map((s) => <a key={s.id} href={wa(s.whatsapp)}>{s.nombre} {tel(s.whatsapp).replace(/ /g, '\u00a0')}</a>)}</nav></div><p class="ancho">Prenzao, Bogotá. Imágenes de referencia.</p></footer>
+  <footer class="pie"><div class="ancho"><Logo /><nav aria-label="Prenzao"><b>Prenzao</b><A a="/carta" ir={ir}>Carta</A><A a="/#sedes" ir={ir}>Sedes</A><A a="/#como" ir={ir}>Cómo pedir</A></nav><nav aria-label="Ayuda"><b>Ayuda</b><A a="/ayuda" ir={ir}>Preguntas frecuentes</A><A a="/ayuda#pqr" ir={ir}>Peticiones y quejas</A><a href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a></nav><nav aria-label="Legal"><b>Legal</b><A a="/terminos" ir={ir}>Términos</A><A a="/datos" ir={ir}>Datos personales</A></nav><nav aria-label="Contacto"><b>Contacto</b>{m.sedes.map((s) => <a key={s.id} href={wa(s.whatsapp)}>{s.nombre} {tel(s.whatsapp).replace(/ /g, '\u00a0')}</a>)}</nav></div><p class="ancho">{m.legal?.nombre ? `Prenzao es una marca de ${m.legal.nombre}${m.legal.nit ? `, NIT ${m.legal.nit}` : ''}. ` : 'Prenzao, Bogotá. '}Imágenes de referencia.</p></footer>
 );

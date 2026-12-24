@@ -14,13 +14,16 @@ import { pagina } from './pagina';
 import { Puerta } from './puerta';
 import { ESPERA, olvidar, salaPublica } from './sala-publica';
 import { anotarTx, wompi, type Tx } from './wompi';
+import { pensar, type Pregunta } from './ia';
 import type { EstadoWeb, MenuWeb, PedidoNuevo, Seguimiento } from './tipos';
 
 
 
 type Poner = { k: 'poner'; n: number; d: string; base: number; c: string; pub?: { id: string; estado: EstadoWeb; domicilio: number | null; total: number; min?: number; pagado?: boolean; motivo?: string; visto?: boolean; devol?: Seguimiento['devol'] } };
 type AvisoBanco = { id: string; texto: string; at: number; app?: string };
-type Adj = { t: 'equipo'; id: string; sede: string; todo?: boolean; al?: boolean } | { t: 'cliente'; id: string };
+type Adj = { t: 'equipo'; id: string; sede: string; todo?: boolean; al?: boolean; nivel: number } | { t: 'cliente'; id: string } | { t: 'carta' };
+/** Lo que un equipo puede hacer en el servidor. DUENO: cambiar la carta que ve el público, sacar o meter equipos y conectar la página. */
+const EQUIPO = 1, DUENO = 2;
 const PAGINA = 200;
 const PAGAR_MS = 15 * 60_000, TARDE_MS = 2 * 3600_000; // plazo para pagar, y hasta cuándo se le reconoce un pago que llegó tarde
 const llanoS = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -42,8 +45,11 @@ export class Sala extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS espera(id TEXT PRIMARY KEY, at INTEGER NOT NULL, valor INTEGER NOT NULL, ip TEXT NOT NULL, c TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS contado(id TEXT PRIMARY KEY, at INTEGER NOT NULL, ip TEXT NOT NULL, cel TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS fuera(id TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS equipos(id TEXT PRIMARY KEY, ficha TEXT NOT NULL, nivel INTEGER NOT NULL, nombre TEXT NOT NULL, alta INTEGER NOT NULL, por TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS pases(h TEXT PRIMARY KEY, nivel INTEGER NOT NULL, vence INTEGER NOT NULL, por TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS freno(k TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS falla(k TEXT PRIMARY KEY, de TEXT NOT NULL, v TEXT NOT NULL, msg TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL, desde INTEGER NOT NULL) WITHOUT ROWID;`);
+    if (!this.sql.exec("SELECT 1 FROM sqlite_master WHERE name='reg' AND sql LIKE '%nivel%'").toArray().length) this.sql.exec('ALTER TABLE reg ADD COLUMN nivel INTEGER');
     void ctx.blockConcurrencyWhile(async () => { if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3600_000); });
     this.seq = (this.sql.exec('SELECT MAX(seq) m FROM reg').one().m as number) ?? 0;
     this.epoca = this.leer('epoca') ?? '';
@@ -68,13 +74,42 @@ export class Sala extends DurableObject<Env> {
     this.anotar('epoca', this.epoca);
     return true;
   }
-  esMia(clave: string) { return this.autorizado(clave); }
+  /**
+   * La clave del negocio sola ya no abre: cada equipo tiene además su propia ficha.
+   * Un equipo nuevo necesita un pase de un solo uso, que dura diez minutos y lo da un equipo del dueño.
+   * Quien se copie el código después no entra, y a quien se saca no le sirve volver a escribirlo.
+   */
+  private async entra(entrada: string, eq: string, ip: string, pase = '', nombre = ''): Promise<number> {
+    const [clave, ficha = ''] = entrada.split('.');
+    if (!(await this.autorizado(clave, ip)) || !eq) return 0;
+    const f = ficha ? await sha(ficha) : '', y = this.sql.exec('SELECT ficha,nivel FROM equipos WHERE id=?', eq).toArray()[0];
+    if (y) return y.ficha === f ? (y.nivel as number) : 0;
+    if (!/^[A-Za-z0-9_-]{40,50}$/.test(ficha)) return 0;
+    if (frenar(this.sql, this.env, `alta:${ip}`, 12, 3600_000)) return 0;
+    const ya = Date.now(), alta = (nivel: number, por: string) => { this.sql.exec('INSERT INTO equipos(id,ficha,nivel,nombre,alta,por) VALUES(?,?,?,?,?,?)', eq, f, nivel, nombre.replace(/[<>\u0000-\u001f]/g, ' ').slice(0, 40), ya, por); return nivel; };
+    if (!this.sql.exec('SELECT 1 FROM equipos LIMIT 1').toArray().length) { if (this.seq > 0) this.anotar('mudanza', String(ya + 7 * 86400_000)); return alta(DUENO, 'primero'); }
+    if (pase) {
+      const h = await sha(pase), p = this.sql.exec('SELECT nivel,vence,por FROM pases WHERE h=?', h).toArray()[0];
+      this.sql.exec('DELETE FROM pases WHERE h=? OR vence<?', h, ya);
+      if (p && (p.vence as number) > ya) return alta(p.nivel as number, p.por as string);
+    }
+    // los equipos que ya estaban conectados antes de que existieran las fichas tienen una semana para sacar la suya
+    if (ya < Number(this.leer('mudanza') ?? 0)) return alta(EQUIPO, 'mudanza');
+    return 0;
+  }
+  async nivel(entrada: string, eq: string) { return this.entra(entrada, eq, ''); }
+  private cuantosDuenos() { return this.sql.exec('SELECT COUNT(*) c FROM equipos WHERE nivel>=?', DUENO).one().c as number; }
 
   async fetch(req: Request): Promise<Response> {
     const u = new URL(req.url);
     const cliente = u.searchParams.get('seguir');
     if (req.headers.get('upgrade') === 'websocket') {
       const par = new WebSocketPair();
+      if (u.searchParams.has('carta')) { // un celular mirando la carta: se le avisa apenas cambie algo
+        if (this.ctx.getWebSockets('carta').length >= 1500) return mal('Lleno', 503);
+        this.ctx.acceptWebSocket(par[1], ['carta']); par[1].serializeAttachment({ t: 'carta' } satisfies Adj);
+        return new Response(null, { status: 101, webSocket: par[0] });
+      }
       if (cliente) {
         if (!this.ver(cliente)) return mal('Ese pedido no existe', 404);
         if (this.ctx.getWebSockets(`c:${cliente}`).length > 12) return mal('Demasiadas pantallas abiertas', 429);
@@ -84,32 +119,58 @@ export class Sala extends DurableObject<Env> {
         return new Response(null, { status: 101, webSocket: par[0] });
       }
       // la clave viaja como subprotocolo: así no queda escrita en ninguna dirección
-      const clave = (req.headers.get('sec-websocket-protocol') ?? '').split(',').map((x) => x.trim())[1] ?? '';
+      const [, clave = '', pase = ''] = (req.headers.get('sec-websocket-protocol') ?? '').split(',').map((x) => x.trim());
       const ip = req.headers.get('cf-connecting-ip') ?? '';
-      if (!(await this.autorizado(clave, ip))) return mal('Sin permiso', 401);
       const id = (u.searchParams.get('eq') ?? '').slice(0, 64), sede = (u.searchParams.get('sede') ?? '').slice(0, 24);
+      if (!(await this.autorizado(clave.split('.')[0], ip))) return mal('Sin permiso', 401);
       if (this.sacado(id)) { par[1].accept(); par[1].close(4003, 'fuera'); return new Response(null, { status: 101, webSocket: par[0], headers: { 'sec-websocket-protocol': 'pz' } }); }
+      const nivel = await this.entra(clave, id, ip, pase, u.searchParams.get('nom') ?? '');
+      if (!nivel) { par[1].accept(); par[1].close(4004, 'pase'); return new Response(null, { status: 101, webSocket: par[0], headers: { 'sec-websocket-protocol': 'pz' } }); }
       this.ctx.acceptWebSocket(par[1], ['equipo', `e:${id}`]);
-      par[1].serializeAttachment({ t: 'equipo', id, sede, todo: u.searchParams.get('todo') === '1' } satisfies Adj);
+      par[1].serializeAttachment({ t: 'equipo', nivel, id, sede, todo: u.searchParams.get('todo') === '1' } satisfies Adj);
       // si el mismo equipo dejó una conexión vieja colgada, se suelta
       for (const w of this.ctx.getWebSockets(`e:${id}`)) if (w !== par[1]) try { w.close(4000, 'otra'); } catch { /* ya cerrada */ }
       return new Response(null, { status: 101, webSocket: par[0], headers: { 'sec-websocket-protocol': 'pz' } });
     }
     // Camino de respaldo por HTTP, para redes que no dejan pasar conexiones en vivo
-    if (!(await this.autorizado((req.headers.get('authorization') ?? '').replace('Bearer ', ''), req.headers.get('cf-connecting-ip') ?? ''))) return mal('Sin permiso', 401);
-    if (this.sacado((u.searchParams.get('eq') ?? '').slice(0, 64))) return json({ fuera: true }, 403);
+    const entrada = (req.headers.get('authorization') ?? '').replace('Bearer ', ''), ip = req.headers.get('cf-connecting-ip') ?? '', eq = (u.searchParams.get('eq') ?? '').slice(0, 64);
+    if (!(await this.autorizado(entrada.split('.')[0], ip))) return mal('Sin permiso', 401);
+    if (this.sacado(eq)) return json({ fuera: true }, 403);
+    const nivel = await this.entra(entrada, eq, ip, req.headers.get('x-pase') ?? '', u.searchParams.get('nom') ?? '');
+    if (!nivel) return json({ pase: true, error: 'Este equipo necesita un código nuevo' }, 401);
+    const manda = nivel >= DUENO, no = () => mal('Eso solo se hace desde un equipo del dueño', 403);
+    if (u.searchParams.has('equipos')) return json({ nivel, l: this.sql.exec('SELECT id,nivel,nombre,alta,por FROM equipos ORDER BY alta').toArray() });
+    if (u.searchParams.has('pase')) {
+      if (!manda) return no();
+      const { h, nivel: n } = await cuerpo<{ h: string; nivel: number }>(req, 300);
+      if (!/^[a-f0-9]{64}$/.test(h ?? '')) return mal('Inválido');
+      this.sql.exec('DELETE FROM pases WHERE vence<?', Date.now()); this.sql.exec('INSERT OR REPLACE INTO pases(h,nivel,vence,por) VALUES(?,?,?,?)', h, n === DUENO ? DUENO : EQUIPO, Date.now() + 10 * 60_000, eq);
+      return json({ ok: true, vence: Date.now() + 10 * 60_000 });
+    }
+    if (u.searchParams.has('mando')) {
+      if (!manda) return no();
+      const { id, nivel: n } = await cuerpo<{ id: string; nivel: number }>(req, 300);
+      if (n !== DUENO && String(id) !== eq && this.cuantosDuenos() < 2) { const s = this.sql.exec('SELECT nivel FROM equipos WHERE id=?', String(id)).toArray()[0]; if (s?.nivel === DUENO) return mal('Tiene que quedar al menos un equipo del dueño', 409); }
+      if (String(id) === eq) return mal('Desde este mismo equipo no se puede', 409);
+      this.sql.exec('UPDATE equipos SET nivel=? WHERE id=?', n === DUENO ? DUENO : EQUIPO, String(id)); for (const w of this.ctx.getWebSockets(`e:${String(id)}`)) { const a = w.deserializeAttachment() as Extract<Adj, { t: 'equipo' }>; w.serializeAttachment({ ...a, nivel: n === DUENO ? DUENO : EQUIPO }); }
+      return json({ ok: true });
+    }
+    if (u.searchParams.has('ia')) {
+      if (frenar(this.sql, this.env, `ia:${eq}`, 40, 3600_000) || frenar(this.sql, this.env, 'ia', 300, 86400_000)) return mal('Por hoy se acabaron las preguntas a la IA', 429);
+      const r = await pensar(this.env, await cuerpo<Pregunta>(req, 16_000)); return r ? json({ r }) : mal('La IA no contesta ahora', 503);
+    }
     if (u.searchParams.has('timbre')) { this.latido(u); return json({ l: this.porAceptar(), alerta: this.alerta() }); }
     if (u.searchParams.has('salud')) return json(this.salud());
-    if (u.searchParams.has('sacar')) { const { id } = await cuerpo<{ id: string }>(req, 500); this.sacar(String(id ?? '').slice(0, 64)); return json({ ok: true }); }
+    if (u.searchParams.has('sacar')) { if (!manda) return no(); const { id } = await cuerpo<{ id: string }>(req, 500); this.sacar(String(id ?? '').slice(0, 64)); return json({ ok: true }); }
     if (Number(req.headers.get('content-length') ?? 0) > 2_000_000) return mal('Demasiado grande', 413);
     if (u.searchParams.has('aviso')) return json(this.aviso(await cuerpo<AvisoBanco>(req)));
     if (u.searchParams.has('resolver')) return json(this.resolver(await cuerpo<{ id: string; si: boolean; by?: string }>(req)));
     const b = await cuerpo<{ desde: number; epoca?: string; poner?: Poner[]; menu?: MenuWeb; sede?: string }>(req, 2_000_000);
     this.latido(u);
-    const r = (b.poner ?? []).slice(0, 100).map((p) => this.poner(p));
-    if (b.menu) this.ponerMenu(b.menu);
+    const r = (b.poner ?? []).slice(0, 100).map((p) => this.poner(p, nivel));
+    if (b.menu) this.ponerMenu(b.menu, nivel);
     const desde = b.epoca === this.epoca ? b.desde : 0;
-    const f = this.sql.exec('SELECT d,seq,c FROM reg WHERE seq>? ORDER BY seq LIMIT ?', desde, PAGINA).toArray().map((x) => [x.d, x.seq, x.c]);
+    const f = this.sql.exec('SELECT d,seq,c,nivel FROM reg WHERE seq>? ORDER BY seq LIMIT ?', desde, PAGINA).toArray().map((x) => [x.d, x.seq, x.c, x.nivel]);
     return json({ epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', r, f, fin: f.length < PAGINA, esperan: this.esperan() });
   }
 
@@ -118,7 +179,7 @@ export class Sala extends DurableObject<Env> {
   /** Se perdió un celular: apenas se conecte, borra lo que tiene y queda por fuera. Los demás siguen trabajando. */
   private sacar(id: string) {
     if (!id) return;
-    this.sql.exec('INSERT OR REPLACE INTO fuera(id,at) VALUES(?,?)', id, Date.now());
+    this.sql.exec('INSERT OR REPLACE INTO fuera(id,at) VALUES(?,?)', id, Date.now()); this.sql.exec('DELETE FROM equipos WHERE id=?', id);
     this.pulsos.delete(id); this.anotar('pulsos', JSON.stringify([...this.pulsos]));
     for (const w of this.ctx.getWebSockets(`e:${id}`)) try { w.close(4003, 'fuera'); } catch { /* ya cerrada */ }
   }
@@ -144,16 +205,16 @@ export class Sala extends DurableObject<Env> {
     if (a?.t !== 'equipo' || typeof msg !== 'string' || msg.length > 900_000) return;
     let m: any;
     try { m = JSON.parse(msg); } catch { return; }
-    if (m.k === 'poner') return ws.send(JSON.stringify(this.poner(m, ws)));
-    if (m.k === 'menu') return this.ponerMenu(m.menu);
+    if (m.k === 'poner') return ws.send(JSON.stringify(this.poner(m, a.nivel, ws)));
+    if (m.k === 'menu') { this.ponerMenu(m.menu, a.nivel); return ws.send(JSON.stringify({ k: 'menuok', v: this.menu?.v ?? '' })); }
     if (m.k === 'hola') {
       ws.serializeAttachment({ ...a, al: true });
       const desde = m.epoca === this.epoca ? Number(m.desde) || 0 : 0;
-      ws.send(JSON.stringify({ k: 'hola', epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', hora: Date.now(), desde }));
+      ws.send(JSON.stringify({ k: 'hola', epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', hora: Date.now(), desde, nivel: a.nivel }));
       for (let s = desde; ;) {
-        const f = this.sql.exec('SELECT d,seq,c FROM reg WHERE seq>? ORDER BY seq LIMIT ?', s, PAGINA).toArray();
+        const f = this.sql.exec('SELECT d,seq,c,nivel FROM reg WHERE seq>? ORDER BY seq LIMIT ?', s, PAGINA).toArray();
         const fin = f.length < PAGINA;
-        ws.send(JSON.stringify({ k: 'lote', f: f.map((x) => [x.d, x.seq, x.c]), fin }));
+        ws.send(JSON.stringify({ k: 'lote', f: f.map((x) => [x.d, x.seq, x.c, x.nivel]), fin }));
         if (fin) { ws.send(JSON.stringify({ k: 'esperan', l: this.esperan() })); this.hayCocina(); return; }
         s = f[f.length - 1].seq as number;
       }
@@ -162,26 +223,37 @@ export class Sala extends DurableObject<Env> {
   webSocketClose(ws: WebSocket, code: number) { try { ws.close(code === 1006 ? 1000 : code); } catch { /* ya cerrada */ } }
   webSocketError() { /* el equipo vuelve a conectarse solo */ }
 
-  private poner(m: Poner, de?: WebSocket) {
+  /** El servidor no puede leer lo que guarda, pero sí sabe quién lo mandó: con cada registro viaja el mando del equipo que lo escribió. */
+  private poner(m: Poner, nivel: number, de?: WebSocket) {
     if (typeof m.d !== 'string' || typeof m.c !== 'string' || m.d.length > 80 || /^[wg]\//.test(m.d)) return { k: 'mal', n: m.n, d: m.d };
-    const cur = this.sql.exec('SELECT seq,c FROM reg WHERE d=?', m.d).toArray()[0];
+    const cur = this.sql.exec('SELECT seq,c,nivel FROM reg WHERE d=?', m.d).toArray()[0];
     if (cur && cur.c === m.c) return { k: 'ok', n: m.n, d: m.d, seq: cur.seq }; // reintento de algo que ya había llegado
-    if (cur && cur.seq !== m.base) return { k: 'no', n: m.n, d: m.d, seq: cur.seq, c: cur.c };
-    const seq = this.escribir(m.d, m.c, de);
+    if (cur && cur.seq !== m.base) return { k: 'no', n: m.n, d: m.d, seq: cur.seq, c: cur.c, nivel: cur.nivel };
+    const seq = this.escribir(m.d, m.c, de, nivel);
     if (m.pub) this.publicarEstado(m.pub);
     return { k: 'ok', n: m.n, d: m.d, seq };
   }
-  private escribir(d: string, c: string, de?: WebSocket) {
+  private escribir(d: string, c: string, de?: WebSocket, nivel: number | null = null) {
     const seq = ++this.seq;
-    this.sql.exec('INSERT INTO reg(d,seq,c) VALUES(?,?,?) ON CONFLICT(d) DO UPDATE SET seq=excluded.seq,c=excluded.c', d, seq, c);
-    const t = JSON.stringify({ k: 'f', f: [d, seq, c] });
+    this.sql.exec('INSERT INTO reg(d,seq,c,nivel) VALUES(?,?,?,?) ON CONFLICT(d) DO UPDATE SET seq=excluded.seq,c=excluded.c,nivel=excluded.nivel', d, seq, c, nivel);
+    const t = JSON.stringify({ k: 'f', f: [d, seq, c, nivel] });
     for (const w of this.ctx.getWebSockets('equipo')) if (w !== de && (w.deserializeAttachment() as { al?: boolean })?.al) try { w.send(t); } catch { /* se pondrá al día al volver */ }
     return seq;
   }
-  private ponerMenu(m: MenuWeb) {
-    if (!m || typeof m.v !== 'string' || !Array.isArray(m.platos) || m.platos.length > 400 || (this.menu && m.v <= this.menu.v)) return;
-    this.menu = m;
-    this.anotar('menu', JSON.stringify(m));
+  /**
+   * La carta que ve el público. Precios, nombres e ingredientes solo los cambia un equipo del dueño.
+   * Cualquier equipo puede decir que algo se acabó o que ya volvió: eso no espera al dueño.
+   */
+  private ponerMenu(m: MenuWeb, nivel: number) {
+    if (!m || typeof m.v !== 'string' || !Array.isArray(m.platos) || !Array.isArray(m.sedes) || m.platos.length > 400) return;
+    if (nivel >= DUENO || !this.leer('menu')) { if (this.menu && this.leer('menu') && m.v <= this.menu.v) return; this.menu = m; }
+    else {
+      const ag = new Map(m.platos.map((p) => [p.id, p.ag])), y = this.menu!;
+      if (y.platos.every((p) => !ag.has(p.id) || JSON.stringify(p.ag ?? {}) === JSON.stringify(ag.get(p.id) ?? {}))) return;
+      this.menu = { ...y, platos: y.platos.map((p) => (ag.has(p.id) ? { ...p, ag: ag.get(p.id) } : p)) }; // la versión no sube: la del dueño siempre entra después
+    }
+    this.anotar('menu', JSON.stringify(this.menu));
+    for (const w of this.ctx.getWebSockets('carta')) try { w.send('carta'); } catch { /* se fue */ }
   }
 
   // ------------------------------------------------------------------ página de pedidos
@@ -415,7 +487,7 @@ export class Sala extends DurableObject<Env> {
       const extras = [];
       for (const e of (i.extras ?? []).slice(0, 6)) { const y = buscar(e); if (!y) return { error: 'Un adicional se acabó. Quítalo para seguir', status: 409 }; extras.push({ productId: y.id, name: y.nombre, price: y.precio[s.id] }); }
       const sin = (i.sin ?? []).filter((q) => x.ing?.includes(q)).slice(0, 12);
-      const note = [...sin.map((q) => `Sin ${q.toLowerCase()}`), t(i.nota, 80)].filter(Boolean).join(', ');
+      const note = [...sin.map((q) => `Sin ${(x.ingc?.[x.ing!.indexOf(q)] ?? q).toLowerCase()}`), t(i.nota, 80)].filter(Boolean).join(', ');
       items.push({ id: `r${items.length}`, productId: x.id, name: x.nombre, price: x.precio[s.id], qty, note: note || undefined, extras: extras.length ? extras : undefined });
     }
     const valor = (r: any) => (r.price + (r.extras ?? []).reduce((a: number, e: any) => a + e.price, 0)) * r.qty;
@@ -485,9 +557,12 @@ async function api(req: Request, env: Env, u: URL): Promise<Response> {
       if (m) return await env.SALA.getByName(m[1]).fetch(req);
       if (u.pathname === '/api/vivo') return json({ ok: true, hora: Date.now() });
       if (u.pathname === '/api/puerta' && req.method === 'POST') {
-        const b = await cuerpo<{ sala: string; clave: string; codigo?: string; nueva?: string; pqr?: 1 }>(req, 2000);
-        if (!/^[a-f0-9]{32}$/.test(b.sala ?? '') || !(await env.SALA.getByName(b.sala).esMia(b.clave ?? ''))) return mal('Sin permiso', 401);
+        const b = await cuerpo<{ sala: string; clave: string; eq: string; codigo?: string; nueva?: string; pqr?: 1; resp?: { radicado: string; texto: string } }>(req, 9000);
+        const nivel = /^[a-f0-9]{32}$/.test(b.sala ?? '') ? await env.SALA.getByName(b.sala).nivel(String(b.clave ?? ''), String(b.eq ?? '').slice(0, 64)) : 0;
+        if (!nivel) return mal('Sin permiso', 401);
+        if (nivel < 2 && (b.pqr || b.resp || b.nueva || b.codigo !== undefined)) return mal('Eso solo se hace desde un equipo del dueño', 403);
         const p = env.PUERTA.getByName('principal');
+        if (b.resp) { const t = String(b.resp.texto ?? '').replace(/[\u0000-\u0009\u000b-\u001f<>]/g, ' ').trim().slice(0, 3000); return t.length > 4 && (await p.ver()) === b.sala && (await p.responder(String(b.resp.radicado), t)) ? json({ ok: true }) : mal('No se pudo guardar'); }
         if (b.pqr) return json({ l: (await p.ver()) === b.sala ? await p.peticiones() : [] });
         if (b.nueva) { if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido'); await p.pasar(b.sala, b.nueva); olvidar(); return json({ ok: true }); }
         if (b.codigo === undefined) { const s = await p.ver(); return json({ estado: !s ? 'libre' : s === b.sala ? 'mia' : 'ocupada', esperan: s ? undefined : (await env.SALA.getByName(ESPERA).entregar()).l.length }); }
@@ -498,6 +573,7 @@ async function api(req: Request, env: Env, u: URL): Promise<Response> {
       }
       if (u.pathname === '/api/pqr' && req.method === 'POST') {
         const b = await cuerpo(req, 9000), t = (k: string, n: number) => String(b[k] ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+        if (b.consulta) { const v = await env.PUERTA.getByName('principal').seguirla(t('consulta', 24), t('contacto', 80), req.headers.get('cf-connecting-ip') ?? 'x'); return v === 'mucho' ? mal('Has consultado muchas veces. Intenta más tarde', 429) : v ? json(v) : mal('No encontramos ese número con ese celular o correo', 404); }
         const x = { nombre: t('nombre', 60), contacto: t('contacto', 80), tipo: t('tipo', 20), texto: t('texto', 1500), sede: t('sede', 24) };
         if (!x.nombre || x.contacto.length < 7 || x.texto.length < 10) return mal('Faltan datos');
         const r = await env.PUERTA.getByName('principal').radicar(x, req.headers.get('cf-connecting-ip') ?? 'x');
@@ -505,6 +581,7 @@ async function api(req: Request, env: Env, u: URL): Promise<Response> {
       }
       const s = await salaPublica(env);
       if (u.pathname === '/api/falla' && req.method === 'POST') { const b = await cuerpo<{ de: string; v: string; msg: string }>(req, 2000); await s.falla({ de: String(b.de), v: String(b.v), msg: String(b.msg) }, req.headers.get('cf-connecting-ip') ?? 'x'); return json({ ok: true }); }
+      if (u.pathname === '/api/carta' && req.headers.get('upgrade') === 'websocket') { u.searchParams.set('carta', '1'); return await s.fetch(new Request(u, req)); }
       if (u.pathname === '/api/menu') { const v = await s.verMenu(); return v ? json({ ...v, pasarela: !!wompi(env) }) : mal('Aún no recibimos pedidos por aquí', 503); }
       if (u.pathname === '/api/pedido' && req.method === 'POST') {
         const r = await s.pedir(await cuerpo<PedidoNuevo>(req), req.headers.get('cf-connecting-ip') ?? 'x');

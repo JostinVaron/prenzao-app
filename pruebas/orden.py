@@ -2,7 +2,7 @@
 import asyncio, json, sys, time, uuid, urllib.request, urllib.error
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.async_api import async_playwright
-from siembra import equipo, SRV, APP
+from siembra import equipo, unir, SRV, APP
 M=[]
 def ok(c,m): print('OK   ' if c else 'FALLA',m); c or M.append(m)
 def http(u,d=None,hd={},crudo=None):
@@ -25,8 +25,8 @@ async def main():
         # fallas
         http('/api/falla',{'de':'web','v':'x','msg':'TypeError: prueba 3001234567 laura@correo.com'}); s=await p.evaluate("pz.motor.salud()"); ok(s and s['fallas'] and '3001234567' not in s['fallas'][0]['msg'] and '@' not in s['fallas'][0]['msg'],f"la falla se ve en Salud y sin datos de nadie: {s['fallas'][0]['msg'] if s else None}"); await p.evaluate("setTimeout(()=>{throw new Error('Falla de prueba')},0)"); await p.wait_for_timeout(900); s=await p.evaluate("pz.motor.salud()"); ok(any('Falla de prueba' in f['msg'] and f['de']=='app' for f in s['fallas']),'una falla de la app se reporta sola')
         # sacar un equipo
-        cod=await p.evaluate("pz.motor.codigo()"); c2=await b.new_context(viewport={'width':390,'height':780},service_workers='block'); await c2.add_init_script(f"localStorage.setItem('prenzao.servidor','{SRV}')"); q=await c2.new_page(); await q.goto(APP); await q.wait_for_function('window.pz')
-        sec=cod.split('.')[1]; await q.evaluate("async s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4));await pz.motor.unirse(Uint8Array.from(b,c=>c.charCodeAt(0)),'P')}",sec); await q.wait_for_function("pz.estado().conexion==='enVivo'"); await q.wait_for_timeout(1200); n=await q.evaluate("pz.mem.orders.todos().length"); ok(n>=3,f'el segundo equipo se une y trae {n} pedidos')
+        c2=await b.new_context(viewport={'width':390,'height':780},service_workers='block'); await c2.add_init_script(f"localStorage.setItem('prenzao.servidor','{SRV}')"); q=await c2.new_page(); await q.goto(APP); await q.wait_for_function('window.pz')
+        await unir(p,q); await q.wait_for_function("pz.estado().conexion==='enVivo'"); await q.wait_for_timeout(1200); n=await q.evaluate("pz.mem.orders.todos().length"); ok(n>=3,f'el segundo equipo se une y trae {n} pedidos')
         eq=await q.evaluate("(async()=>(await pz.db.table('kv').get('device')).value.deviceId)()"); ok(await p.evaluate(f"pz.motor.sacar('{eq}')"),'se saca desde el otro celular'); await q.wait_for_timeout(2500); await q.wait_for_function('window.pz'); k=await q.evaluate("(async()=>({l:pz.mem.orders.todos().length,s:(await pz.db.table('kv').get('sync'))?.value?.secret,o:pz.estado().vinculado}))()"); ok(k['l']==0 and not k['s'],f'y se borra solo: {k}')
         ok(await p.evaluate("pz.estado().conexion")=='enVivo','el que lo sacó sigue trabajando')
         # el cliente no pierde lo que escribía, y el teclado no se sale
@@ -39,4 +39,4 @@ async def main():
         await w.route('**/api/pqr',lambda r:r.abort()); await w.goto(SRV+'/ayuda'); await w.wait_for_timeout(500); r=await w.evaluate("(async()=>{const f=document.querySelector('form');for(const e of f.querySelectorAll('input,textarea,select')){if(e.type==='radio'||e.type==='checkbox'){if(!e.checked)e.click();continue}if(e.tagName==='SELECT')continue;const d=Object.getOwnPropertyDescriptor(e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value');d.set.call(e,e.type==='email'?'a@b.co':e.type==='tel'?'3001234567':'Prueba de texto largo');e.dispatchEvent(new Event('input',{bubbles:true}))}f.requestSubmit();await new Promise(r=>setTimeout(r,900));return document.body.innerText})()"); ok('No hay conexión' in r and 'fetch' not in r,'sin señal, el error sale en español')
         await b.close()
     print(len(M),'fallas',M)
-asyncio.run(main())
+if __name__=='__main__': asyncio.run(main())

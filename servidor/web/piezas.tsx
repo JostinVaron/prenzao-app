@@ -63,3 +63,8 @@ export const GotaS = ({ c }: { c?: string }) => <svg class={c} viewBox="0 0 128 
 export const Llena = ({ t, max = 99 }: { t: string; max?: number }) => <span class="llena" style={{ '--em': Math.max(mide(t), 96 / max) }}>{t}</span>;
 /** El logo como sistema: lo que importa va entre los dos panes y los panes lo prensan. */
 export const Prensado = ({ children, quieto, c = '' }: { children: ComponentChildren; quieto?: boolean; c?: string }) => <span class={`pz ${quieto ? '' : 'va-pz'} ${c}`}><Pan /><span class="pz-m">{children}</span><Pan aba /></span>;
+
+/** Una de las fotos aprobadas, en el tamaño que el celular necesita. */
+export const Escena = ({ n, w, h, a, alt, m = '100vw', c }: { n: string; w: number; h: number; a: [number, number]; alt: string; m?: string; c?: string }) => (
+  <picture class={c}><source type="image/avif" srcset={`/sitio/${n}-${a[0]}.avif ${a[0]}w, /sitio/${n}-${a[1]}.avif ${a[1]}w`} sizes={m} /><img src={`/sitio/${n}-${a[0]}.webp`} srcset={`/sitio/${n}-${a[0]}.webp ${a[0]}w, /sitio/${n}-${a[1]}.webp ${a[1]}w`} sizes={m} width={w} height={h} loading="lazy" decoding="async" alt={alt} /></picture>
+);

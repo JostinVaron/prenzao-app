@@ -4,6 +4,7 @@ import { CATEGORIAS, ingredientesDe, precioEn, prenzaos } from './carta';
 import { estadoPago, saldo, sinPagar } from './cuentas';
 import { mem, verNegocio } from './datos';
 import { SEMILLA } from './carta';
+import { corto } from './redaccion';
 import type { Canal, Pedido, Renglon } from './tipos';
 
 export interface CrudoWeb { id: string; sede: string; numero: number; dia: string; at: number; para?: number; canal: Canal; punto?: number; items: Renglon[]; subtotal: number; domicilio: number | null; nombre: string; celular?: string; direccion?: string; nota?: string; pago: 'efectivo' | 'transferencia' | 'llave' | 'pasarela'; billete?: number; lugar?: { lat: number; lng: number }; aPie?: number; cerca?: boolean; ajuste?: number; pagadoAt?: number; min?: number; pagos?: { id: string; monto: number; cuenta: string; at: number; by?: string }[] }
@@ -44,7 +45,7 @@ export function menuPublico(): MenuWeb {
   const ps = mem.products.todos().filter((p) => p.active && !p.deleted).sort((a, b) => a.sort - b.sort);
   const v = [n._hlc ?? SEMILLA, ...mem.products.todos().map((p) => p._hlc ?? SEMILLA)].sort().pop()!;
   return {
-    v: `6:${v}`, corte: n.dayCutoffHour, oficial: !!n.oficial,
+    v: `6:${v}`, corte: n.dayCutoffHour, oficial: !!n.oficial, legal: n.legal,
     sedes: n.sedes.map((s) => ({ id: s.id, nombre: s.nombre, direccion: s.direccion, whatsapp: s.whatsapp, canales: s.canales, abre: s.abre, cierra: s.cierra, web: s.web !== false, domicilio: s.domicilio, gratisMin: s.gratisMin, maxMin: s.maxMin, lat: s.lat, lng: s.lng, pagos: s.pagos, minimo: s.minimo, prep: n.prepTargetMin, llave: s.llave?.valor ? s.llave : undefined })),
     cats: CATEGORIAS.map((c) => ({ id: c.id, nombre: c.nombre })),
     platos: ps.map((p) => ({
@@ -52,7 +53,8 @@ export function menuPublico(): MenuWeb {
       precio: Object.fromEntries(n.sedes.filter((s) => !p.porSede?.[s.id]?.oculto && precioEn(p, s.id) > 0).map((s) => [s.id, precioEn(p, s.id)])),
       ag: Object.fromEntries(n.sedes.filter((s) => p.porSede?.[s.id]?.agotado).map((s) => [s.id, p.porSede![s.id].agotado!])),
       // un plato sin revisar no muestra ingredientes: hay riesgo de alergias
-      ing: p.porConfirmar ? undefined : ingredientesDe(p),
+      ...(p.porConfirmar ? {} : (() => { const ing = ingredientesDe(p), c = ing.map(corto); return { ing, ingc: c.some((x, i) => x !== ing[i]) ? c : undefined, alerg: p.alerg?.length ? p.alerg : undefined }; })()),
+      frase: p.frase || undefined,
     })).filter((p) => Object.keys(p.precio).length),
   };
 }

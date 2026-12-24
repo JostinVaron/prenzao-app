@@ -5,6 +5,7 @@ const T: Record<string, [string, string]> = {
   '/carta': ['Carta y precios | Prenzao', 'Todos los prenzaos, hamburguesas, hot dogs, salchipapas, patacones y bebidas, con su precio. Ármalo a tu gusto y pídelo.'],
   '/ayuda': ['Ayuda, peticiones y quejas | Prenzao', 'Cómo pagar, cuánto vale el domicilio, cómo cancelar y cómo ponernos una queja con número y fecha.'],
   '/terminos': ['Términos del servicio | Prenzao', 'Cómo funcionan los pedidos, los pagos, las cancelaciones y las devoluciones en Prenzao.'],
+  '/imprimir': ['La carta para imprimir | Prenzao', D],
   '/datos': ['Tratamiento de datos personales | Prenzao', 'Qué datos te pedimos, para qué los usamos y cuándo los borramos.'],
   '/pedido': ['Mi pedido | Prenzao', D], '/seguir': ['Tu pedido en vivo | Prenzao', D], '/recibo': ['Tu recibo | Prenzao', D],
 };

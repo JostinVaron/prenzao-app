@@ -17,9 +17,11 @@ export interface PlatoWeb {
   precio: Record<string, number>; // por sede; si no está, no se vende ahí
   ag?: Record<string, string>; // agotado: 'siempre' o el día
   ing?: string[]; // solo si el dueño ya los confirmó
+  ingc?: string[]; // los mismos, con el nombre corto que lee la cocina
+  frase?: string; alerg?: string[];
 }
 export type Modo = 'pruebas' | 'ensayo' | 'oficial';
-export interface MenuWeb { pasarela?: boolean; oficial?: boolean; modo?: Modo; v: string; corte: number; sedes: SedeWeb[]; cats: { id: string; nombre: string }[]; platos: PlatoWeb[] }
+export interface MenuWeb { pasarela?: boolean; oficial?: boolean; modo?: Modo; v: string; corte: number; legal?: { nombre?: string; nit?: string; direccion?: string; correo?: string; telefono?: string }; sedes: SedeWeb[]; cats: { id: string; nombre: string }[]; platos: PlatoWeb[] }
 export interface ItemWeb { id: string; qty: number; sin?: string[]; extras?: string[]; nota?: string }
 export interface PedidoNuevo {
   idem: string; sede: string; punto?: number; canal: 'aqui' | 'llevar' | 'domicilio'; items: ItemWeb[];

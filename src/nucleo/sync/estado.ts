@@ -3,7 +3,7 @@ import { db, PRACTICA, sinDisco } from '../datos';
 
 /** enVivo: conexión directa. respaldo: consulta cada pocos segundos. sin: no hay internet. */
 export type Conexion = 'enVivo' | 'respaldo' | 'sin';
-export interface EstadoSincro { vinculado: boolean; conexion: Conexion; desde?: number; pendientes: number; ultimo?: number; listo: boolean; recibidos: number; demora?: number; relojMalo?: boolean }
+export interface EstadoSincro { vinculado: boolean; conexion: Conexion; desde?: number; pendientes: number; ultimo?: number; listo: boolean; recibidos: number; demora?: number; relojMalo?: boolean; nivel?: number; /** la clave ya no basta: hay que escanear un código nuevo */ sinPase?: boolean; menuV?: string }
 let e: EstadoSincro = { vinculado: false, conexion: 'sin', pendientes: 0, listo: false, recibidos: 0 };
 const oy = new Set<() => void>();
 export const verSincro = () => e;

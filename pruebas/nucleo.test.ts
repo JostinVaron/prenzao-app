@@ -1,3 +1,5 @@
+import { limitar } from '../src/nucleo/fusion';
+import { corto } from '../src/nucleo/redaccion';
 import { describe, expect, it } from 'vitest';
 import { envio } from '../src/nucleo/cerca';
 import { billetesProbables, cuentaCaja, estadoPago, etiquetas, saldo, totalDe } from '../src/nucleo/cuentas';
@@ -170,7 +172,7 @@ describe('quién entra y qué puede', () => {
 });
 
 describe('ingredientes', () => {
-  it('separa por comas y por «y», sin adjetivos', () => expect(ingredientesDe({ description: 'Jugoso pollo desmechado, piña en trozos, queso mozzarella y salsa de ajo.' })).toEqual(['Pollo desmechado', 'Piña en trozos', 'Queso mozzarella', 'Salsa de ajo']));
+  it('separa por comas y por «y»; en la cocina se lee el nombre corto', () => expect(ingredientesDe({ description: 'Jugoso pollo desmechado, piña en trozos, queso mozzarella y salsa de ajo.' }).map(corto)).toEqual(['Pollo desmechado', 'Piña en trozos', 'Queso mozzarella', 'Salsa de ajo']));
   it('buscar no depende de tildes', () => expect(llano('Champiñón')).toBe('champinon'));
 });
 
@@ -191,4 +193,21 @@ describe('domicilio por cercanía', () => {
 });
 describe('se llaman prenzaos', () => {
   it('corrige los nombres guardados y no toca lo demás', () => { expect([prenzaos('Prenzado Mixto'), prenzaos('Los prenzados'), prenzaos('Pan prensado')]).toEqual(['Prenzao Mixto', 'Los prenzaos', 'Pan prensado']); expect(CARTA.some((p) => /prenzad/i.test(p.name))).toBe(false); });
+});
+
+describe('un equipo sin mando', () => {
+  const a = { id: 'x', name: 'Prenzao Mixto', short: 'Mixto', category: 'prenzados', price: 17000, description: 'Queso', sort: 1, active: true, porSede: { tunal: { price: 18000, _h: '1' } }, _hlc: '5' } as never;
+  it('puede decir que algo se acabó', () => {
+    const b = { ...(a as object), porSede: { tunal: { price: 18000, agotado: '2026-12-24', _h: '6' } }, _hlc: '6' } as never;
+    expect(limitar('products', a, b)).toEqual({ r: b, corrige: false });
+  });
+  it('no cambia el precio, y lo que sí podía decir se conserva', () => {
+    const b = { ...(a as object), price: 100, porSede: { tunal: { price: 100, agotado: '2026-12-24', _h: '6' } }, _hlc: '6' } as never;
+    expect(limitar('products', a, b)).toEqual({ r: { ...(a as object), porSede: { tunal: { price: 18000, agotado: '2026-12-24', _h: '6' } } }, corrige: true });
+  });
+  it('no se vuelve dueño', () => {
+    const p1 = { id: 'p', name: 'Laura', rol: 'equipo', active: true, _hlc: '1' } as never, p2 = { id: 'p', name: 'Laura', rol: 'dueno', owner: true, pinHash: 'h', active: true, _hlc: '2' } as never;
+    const x = limitar('people', p1, p2) as { r: { rol: string; owner?: boolean; pinHash?: string }; corrige: boolean };
+    expect(x.corrige).toBe(true); expect(x.r.rol).toBe('equipo'); expect(x.r.owner).toBeUndefined(); expect(x.r.pinHash).toBe('h');
+  });
 });
