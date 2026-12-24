@@ -18,6 +18,7 @@ import { avisar } from '../ui/kit';
 import { conMando } from '../ui/mando';
 import { irA, type Destino } from '../ui/nav';
 import { calcular, cifra } from './calculo';
+import { dia, num, periodo, semana, SEM, txt, ultimo, type Args } from './fechas';
 import { buscarAyuda, cual, type Saber } from './saber';
 import type { Velo } from './velo';
 
@@ -30,73 +31,11 @@ export interface Hecho {
   d: string; // lo que lee la IA
   ver?: Tarjeta;
 }
-type Args = Record<string, unknown>;
-const txt = (x: unknown) => (typeof x === 'string' || typeof x === 'number' ? String(x).trim() : ''),
-  num = (x: unknown) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() ? calcular(x) : undefined);
-const SEM = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-export const semana = (d: string) => {
-  const [y, m, x] = d.split('-').map(Number);
-  return SEM[new Date(Date.UTC(y, m - 1, x)).getUTCDay()];
-};
 const conDia = (d: string) => `${semana(d)} ${d}`;
 export const esDueno = (s: Saber) => rolDe(s.yo) === 'dueno';
 const vivos = (l: Pedido[]) => l.filter((o) => !o.deleted && o.status !== 'cancelado' && o.status !== 'nuevo');
 const suma = (l: Pedido[]) => l.reduce((a, o) => a + o.total, 0);
 
-function dia(x: unknown, hoy: string, si = hoy): string {
-  const t = llano(txt(x));
-  if (!t) return si;
-  if (t === 'hoy') return hoy;
-  if (t === 'ayer') return moverDia(hoy, -1);
-  if (t === 'manana') return moverDia(hoy, 1);
-  const q = SEM.findIndex((s) => llano(s) === t);
-  if (q >= 0) for (let i = 0; i < 7; i++) if (semana(moverDia(hoy, i)) === SEM[q]) return moverDia(hoy, i);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
-  throw new Error('Esa fecha no se entiende. Usa hoy, ayer o AAAA-MM-DD');
-}
-/** Los periodos los resuelve la app: a la IA se le enredan los calendarios. */
-export function periodo(a: Args, s: Pick<Saber, 'dia'>): [string, string] {
-  const h = s.dia,
-    p = llano(txt(a.periodo)).replace(/\s/g, '_'),
-    q = SEM.indexOf(semana(h)),
-    lunes = moverDia(h, -((q + 6) % 7));
-  switch (p) {
-    case 'hoy':
-      return [h, h];
-    case 'ayer':
-      return [moverDia(h, -1), moverDia(h, -1)];
-    case 'esta_semana':
-      return [lunes, h];
-    case 'semana_pasada':
-      return [moverDia(lunes, -7), moverDia(lunes, -1)];
-    case 'este_mes':
-      return [`${h.slice(0, 8)}01`, h];
-    case 'mes_pasado': {
-      const f = moverDia(`${h.slice(0, 8)}01`, -1);
-      return [`${f.slice(0, 8)}01`, f];
-    }
-    case 'ultimos_7':
-    case 'ultimos_30':
-    case 'ultimos_56':
-      return [moverDia(h, 1 - Number(p.slice(8))), h];
-  }
-  const d = SEM.find((x) => llano(x) === p);
-  if (d) {
-    const u = d === semana(h) ? h : ultimo(d, h);
-    return [u, u];
-  }
-  let x = dia(a.desde, h),
-    y = dia(a.hasta, h, a.desde ? dia(a.desde, h) : h);
-  if (x > y) [x, y] = [y, x];
-  if (moverDia(x, 400) < y) x = moverDia(y, -400);
-  return [x, y];
-}
-/** El último día ya cerrado que cayó en ese día de la semana. */
-export const ultimo = (q: string, hoy: string) => {
-  let d = moverDia(hoy, -1);
-  while (semana(d) !== q) d = moverDia(d, -1);
-  return d;
-};
 const nombreRango = (d: string, h: string) => (d === h ? `el ${conDia(d)}` : `del ${conDia(d)} al ${conDia(h)}`);
 
 // ------------------------------------------------------------------ lo que se le cuenta a la IA de un pedido

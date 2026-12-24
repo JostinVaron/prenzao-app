@@ -6,8 +6,9 @@ import { dinero, hora, moverDia, plural } from '../nucleo/formato';
 import { horasDe } from './horario';
 import { cifra, sinRespaldo, soloCuenta } from './calculo';
 import { pensar, type Turno } from './pedir';
+import { semana } from './fechas';
 import type { Saber } from './saber';
-import { cuenta, etiquetar, contar, esDueno, plan, planDe, semana, usar, type Tarjeta } from './usar';
+import { cuenta, etiquetar, contar, esDueno, plan, planDe, usar, type Tarjeta } from './usar';
 import type { Velo } from './velo';
 
 export interface Dicho {

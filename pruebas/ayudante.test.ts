@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calcular, sinRespaldo, soloCuenta } from '../src/ia/calculo';
 import { hayAfan, planear } from '../src/nucleo/plancha';
-import { periodo } from '../src/ia/usar';
+import { periodo } from '../src/ia/fechas';
 import { Velo } from '../src/ia/velo';
 import type { Pedido, Producto } from '../src/nucleo/tipos';
 
