@@ -1,5 +1,5 @@
 import { limitar } from '../src/nucleo/fusion';
-import { corto } from '../src/nucleo/redaccion';
+import { corto, presentar, verdad } from '../src/nucleo/redaccion';
 import { describe, expect, it } from 'vitest';
 import { envio } from '../src/nucleo/cerca';
 import { billetesProbables, cuentaCaja, estadoPago, etiquetas, saldo, totalDe } from '../src/nucleo/cuentas';
@@ -343,5 +343,31 @@ describe('un equipo sin mando', () => {
     expect(x.r.rol).toBe('equipo');
     expect(x.r.owner).toBeUndefined();
     expect(x.r.pinHash).toBe('h');
+  });
+});
+
+describe('lo que propone la IA', () => {
+  const mixto = ['Jugosa carne desmechada', 'Pollo desmechado', 'Queso mozzarella', 'Lechuga', 'Tomate', 'Salsa de ajo'];
+  it('bota lo que no es verdad en la plancha', () => {
+    for (const x of [
+      'Pollo jugoso y lechuga fresca junto a tomate dorado.',
+      'Pollo asado al carbón con mozzarella derretida.',
+      'Tocineta ahumada y pollo jugoso.',
+      'Lechuga derretida sobre carne jugosa.',
+      'Carne a fuego lento y salsa de ajo cremosa.',
+    ])
+      expect(verdad(x, mixto, 'Prenzao Mixto'), x).toBe(false);
+  });
+  it('deja pasar lo que sí', () => {
+    for (const x of [
+      'Carne jugosa y pollo desmechado con mozzarella derretida.',
+      'Mozzarella derretida, carne jugosa y salsa de ajo cremosa.',
+      'Lechuga crujiente, tomate fresco y carne desmechada.',
+    ])
+      expect(verdad(x, mixto, 'Prenzao Mixto'), x).toBe(true);
+  });
+  it('y lo que propone la app sola también pasa, en los 28 platos', () => {
+    for (const p of CARTA)
+      for (const x of presentar(ingredientesDe(p), p.category)) expect(verdad(x, ingredientesDe(p), p.name), `${p.name}: ${x}`).toBe(true);
   });
 });

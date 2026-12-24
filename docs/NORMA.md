@@ -143,7 +143,7 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 | 81 | Un solo sitio para cambiar precio, ingredientes y frase; de ahí salen la caja, la cocina, la página, Google y el papel | P `carta` |
 | 82 | Corrige tildes, comas y mayúsculas solo | P `carta` |
 | 83 | No publica ingredientes sin confirmar | P |
-| 84 | Lo que es un dato («asado», «ahumado») se pregunta antes de escribirlo | P |
+| 84 | Lo que es un dato («asado», «ahumado») se pregunta antes de escribirlo, y si la IA propone algo que no es verdad se bota sola: 8 de 32 frases el 24 de diciembre | M |
 | 85 | Se puede volver a como estaba | P `carta` |
 | 86 | Alérgenos en cada plato, confirmados por una persona | P `carta` |
 | 87 | El inventario descuenta con cada pedido y se corrige si se cancela | P `insumos` |

@@ -2273,14 +2273,22 @@ button.arriba:active {
   position: sticky;
   top: 0;
   height: 100%;
+  container: arte / size;
   color: var(--papel);
   display: grid;
-  place-items: start center;
-  padding: calc(var(--sat) + 12%) 1.5rem 1.5rem;
-  background: #17110c url('/fotos/mesa.webp') 50% 100% / cover no-repeat;
+  place-items: center;
+  padding: var(--sat) 1.5rem 0;
+  background: var(--naranja);
 }
-.inicio .arte svg {
-  filter: drop-shadow(0 0.25rem 1rem rgb(0 0 0 / 0.4));
+/* La foto solo sale donde cabe entera con el logo encima de lo oscuro: el logo nunca tapa la comida.
+   En mesa.webp la comida empieza al 38,7 % de arriba, o sea a 0,817 veces el ancho contando desde abajo. */
+@container arte (min-height: 540px) and (max-aspect-ratio: 86 / 100) {
+  .inicio .arte::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #17110c url('/fotos/mesa.webp') 50% 100% / cover no-repeat;
+  }
 }
 .todo > .cuerpo > .inicio .arte {
   height: 100%;
@@ -2341,21 +2349,10 @@ button.arriba:active {
   }
   .inicio .arte {
     position: relative;
-    height: 13rem !important;
-    place-items: center;
-    padding: calc(var(--sat) + 0.5rem) 1rem 0.5rem;
-    background-size: cover;
-    background-position: 50% 78%;
-  }
-  .inicio .arte::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: rgb(23 17 12 / 0.42);
+    height: calc(8.5rem + var(--sat)) !important;
   }
   .inicio .arte svg {
-    position: relative;
-    height: 7rem;
+    height: 5.75rem;
     width: auto;
   }
   .inicio .cont {
@@ -2833,7 +2830,7 @@ button.arriba:active {
     grid-auto-rows: minmax(15rem, 1fr);
   }
   .inicio .arte {
-    height: 32dvh !important;
+    height: 24dvh !important;
   }
   .inicio .arte svg {
     height: 9.5rem !important;
@@ -4668,5 +4665,28 @@ body:has(.ensayo) .encima > * {
     -webkit-line-clamp: 2;
     font-size: clamp(1.1875rem, 5.4vw, 1.5rem);
     line-height: 1.05;
+  }
+}
+@container arte (min-height: 540px) and (max-aspect-ratio: 86 / 100) {
+  .inicio .arte svg {
+    position: absolute;
+    top: calc(var(--sat) + 1.5rem);
+    height: min(13rem, calc(100cqh - 81.7cqw - var(--sat) - 2.75rem)) !important;
+    width: auto;
+  }
+}
+/* Tab A11 acostada: la prensa cabe entera debajo del letrero */
+@media (orientation: landscape) and (max-height: 640px) {
+  .a-pre {
+    padding-bottom: 0.625rem;
+    gap: 0.1875rem;
+  }
+  .a-pre svg {
+    width: min(56%, 7.5rem);
+  }
+  .a-pre b {
+    font-size: 2.125rem;
+    line-height: 1.5rem;
+    height: 1.5rem;
   }
 }

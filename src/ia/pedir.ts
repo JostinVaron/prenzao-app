@@ -1,5 +1,5 @@
 // Hablar con la IA del servidor. Va por la misma puerta que los equipos: sin credencial no contesta.
-import { bajar, frase } from '../nucleo/redaccion';
+import { bajar, frase, verdad } from '../nucleo/redaccion';
 import { PRACTICA } from '../nucleo/datos';
 import { motor } from '../nucleo/sync/estado';
 import { llano } from '../nucleo/texto';
@@ -63,7 +63,13 @@ export async function masIdeas(nombre: string, ing: string[], cat: string, vuelt
     )
     .filter((x) => {
       const k = llano(x);
-      return x.length >= 20 && x.length <= 95 && !PROHIBIDO.test(x) && COMIDA.every((c) => !new RegExp(`\\b${c}`).test(k) || tiene.includes(c));
+      return (
+        x.length >= 20 &&
+        x.length <= 95 &&
+        !PROHIBIDO.test(x) &&
+        verdad(x, ing, nombre) &&
+        COMIDA.every((c) => !new RegExp(`\\b${c}`).test(k) || tiene.includes(c))
+      );
     })
     .map((x) => frase(x))
     .slice(0, 4);

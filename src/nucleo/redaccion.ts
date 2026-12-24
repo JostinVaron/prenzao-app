@@ -383,3 +383,28 @@ export function completar(t: string, usados: string[]): string[] {
     .sort((a, b) => a.length - b.length)
     .slice(0, 4);
 }
+
+// A qué comida le cabe cada palabra. Con «tiene» va si el plato ya lo dice: es una preparación, no un gusto.
+const CABE: [RegExp, RegExp | 'tiene'][] = [
+  [/dorad/, /jamon|chorizo|salchicha|tocineta|seitan|champinon|papa|pan\b|patacon|tajada/],
+  [/crocan|crujien/, /tocineta|papa|patacon|lechuga|ripio|cebolla|pan\b/],
+  [/derretid|fundid|se estira/, /queso|mozzarella|cheddar/],
+  [/jugos/, /carne|res\b|pollo|pechuga|pernil|cerdo|pina|tomate|salchicha|chorizo/],
+  [/cremos/, /salsa|guacamole|queso|mozzarella|cheddar|ajo\b/],
+  [/dulce/, /pina|teriyaki|cebolla|maiz|maduro|platano|bbq/],
+  [/picant|\bpica/, /jalapeno|mexican/],
+  [/brillant/, /teriyaki|bbq|salsa/],
+  [/fresc/, /lechuga|tomate|vegetal|cebolla|guacamole|pina|limon/],
+  [/ahumad|asad|frit|salteado|caramelizad|horne|parrilla|carbon|plancha|marinad|fuego|desmechad|desmenuzad|rallad|molid/, 'tiene'],
+];
+const COMIDAS = new RegExp(CABE.flatMap(([, a]) => (a === 'tiene' ? [] : a.source)).join('|'));
+/** Lo que escribe la IA solo pasa si cada palabra le cabe a la comida que acompaña: un «tomate dorado» no existe en la plancha. */
+export function verdad(texto: string, ing: string[], nom = ''): boolean {
+  const todo = llano(`${ing.join(' , ')} , ${nom}`),
+    trozos: string[] = [];
+  for (const x of llano(texto).split(/[,.;:]|\b(?:y|e|con(?! su\b)|junto a|sobre|en|entre|mas|bajo|bañad[oa]s?)\b/))
+    // «papas a la francesa, doradas y crocantes»: lo que no nombra comida describe a la anterior
+    if (trozos.length && !COMIDAS.test(x)) trozos[trozos.length - 1] += ` ${x}`;
+    else trozos.push(x);
+  return trozos.every((x) => CABE.every(([w, a]) => !w.test(x) || (a === 'tiene' ? todo.includes(x.match(w)![0]) : a.test(x))));
+}
