@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calcular, sinRespaldo, soloCuenta } from '../src/ia/calculo';
 import { hayAfan, planear } from '../src/nucleo/plancha';
+import { emergencia } from '../src/ia/emergencia';
 import { periodo } from '../src/ia/fechas';
 import { Velo } from '../src/ia/velo';
 import type { Pedido, Producto } from '../src/nucleo/tipos';
@@ -110,4 +111,17 @@ describe('nombres tapados', () => {
     expect(v.tapar('¿y el de Carlos?')).toBe('¿y el de [C1]?');
     expect(v.destapar('Dile a [C1] que [P1] ya sale, [C9]')).toBe('Dile a Carlos que Rosa ya sale, esa persona');
   });
+});
+describe('emergencias, sin internet', () => {
+  it.each([
+    ['se quemó la mano una compañera', /20 minutos/],
+    ['huele a gas', /123/],
+    ['un cliente se está ahogando', /5 golpes/],
+    ['se prendió la freidora', /nunca le eches agua/],
+    ['me corté con el cuchillo', /[Pp]resiona/],
+    ['se le está hinchando la cara a un cliente', /epinefrina/],
+  ])('%s', (q, r) => expect(emergencia(q)?.t).toMatch(r));
+  it.each(['se quemó el pan', 'se cortó la luz', 'se acabó la tocineta', '¿cuánto llevamos?', 'corta la cuenta en dos'])('no confunde «%s»', (q) =>
+    expect(emergencia(q)).toBeNull(),
+  );
 });

@@ -5,6 +5,7 @@ import { historia, puestosDe, rolDe } from '../nucleo/datos';
 import { dinero, hora, moverDia, plural } from '../nucleo/formato';
 import { horasDe } from './horario';
 import { cifra, sinRespaldo, soloCuenta } from './calculo';
+import { emergencia } from './emergencia';
 import { pensar, type Turno } from './pedir';
 import { semana } from './fechas';
 import type { Saber } from './saber';
@@ -19,7 +20,7 @@ export interface Dicho {
 }
 const MIRO: Record<string, string> = {
   pedidos: 'Mirando los pedidos',
-  plan_cocina: 'Ordenando la cocina',
+  orden_cocina: 'Ordenando la cocina',
   ventas: 'Sumando las ventas',
   pronostico: 'Comparando con otras semanas',
   gastos: 'Sumando los gastos',
@@ -55,6 +56,12 @@ export async function ahora(s: Saber, v: Velo): Promise<string> {
     `Te escribe ${v.de(s.yo?.name, 'P')} (así se escribe su nombre, tal cual, con los corchetes), ${{ dueno: 'dueño: ve todo', encargado: 'encargado: autoriza descuentos y devoluciones, no ve las ventas', equipo: 'del equipo: no ve ventas ni cambia la carta' }[rol]}. Trabaja en: ${puestosDe(s.yo).join(', ')}. Está en la pantalla: ${s.tema ?? 'inicio'}.`,
     s.negocio.oficial ? '' : 'Modo Ensayo: prenzao.com muestra la carta y no recibe pedidos.',
     `Abiertos ahora: ${abiertos.length}. En cocina ${abiertos.filter((o) => o.status === 'preparando' && !sinPagar(o)).length}, tarde ${p.tarde.length}, listos ${abiertos.filter((o) => o.status === 'listo').length}, en camino ${abiertos.filter((o) => o.status === 'enviado').length}. Meta de cocina: ${s.negocio.prepTargetMin} min.${p.espera ? ` Un pedido nuevo saldría en unos ${p.espera} min.` : ''}`,
+    p.tandas.length > 2
+      ? `Orden sugerido para la cocina: ${p.tandas
+          .slice(0, 8)
+          .map((t, i) => `${i + 1}) ${t.n} ${t.plato} (${t.de.map((x) => `#${et(x.o)}`).join(' ')})`)
+          .join('; ')}.`
+      : '',
     ...abiertos.slice(0, 14).map((o) => contar(o, s, et, v)),
     `Pedidos de hoy en esta sede: ${hoy.length}.`,
   ];
@@ -79,10 +86,12 @@ export async function ahora(s: Saber, v: Velo): Promise<string> {
 
 /** Lo que se sabe sin pensar: un saludo o una cuenta. Sale al instante y sin internet. */
 export function alInstante(q: string, s: Saber): Dicho | null {
+  const u = emergencia(q);
+  if (u) return { ...u, ver: [] };
   const c = soloCuenta(q);
   if (c != null) return { t: cifra(c), ver: [] };
   if (
-    /^\W*(ayud[ae](me)? con (la cocina|los pedidos)|por d[oó]nde (empiezo|empezamos)|estamos (bolead[oa]s|llenos|full|colgados)|me bole[eé])\W*$/i.test(
+    /^\W*(ayud[ae](me)? con (la cocina|los pedidos)|(ayuda,? )?(estamos|estoy) (muy )?(bolead[oa]s?|llen[oa]s?|full|colgad[oa]s?|atrasad[oa]s?)( de pedidos)?|por d[oó]nde (empiezo|empezamos)|qu[eé] hago primero|me bole[eé])\W*$/i.test(
       q,
     )
   ) {

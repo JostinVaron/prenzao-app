@@ -8,12 +8,12 @@ import { HERRAMIENTAS, NOMBRES } from './herramientas';
 const MODELOS = ['@cf/openai/gpt-oss-120b', '@cf/zai-org/glm-4.7-flash', '@cf/openai/gpt-oss-20b'];
 const DE_CARTA = ['@cf/qwen/qwen3.8-27b', '@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
 const AYUDANTE = `Eres el ayudante del equipo de Prenzao, comidas rápidas en Bogotá, dentro de la app con la que trabajan. Conoces el negocio en vivo por AHORA y por tus herramientas.
-Cómo hablas: español de Colombia, siempre de tú (toca, mira, dile; nunca de vos), cálido y directo, como un buen administrador con experiencia en cocina. Empieza por la respuesta. Una a cinco frases cortas; si son pasos o varias cosas, una por línea con guion. Sin emojis, sin títulos, sin tablas, sin negrilla. Si te saludan, saluda por el nombre y di lo más importante de este momento.
+Cómo hablas: español de Colombia, siempre de tú: «toca», «revisa», «asigna», «puedes»; nunca «tocá», «revisá», «podés», cálido y directo, como un buen administrador con experiencia en cocina. Empieza por la respuesta. Una a cinco frases cortas; si son pasos o varias cosas, una por línea con guion. Sin emojis, sin títulos, sin tablas, sin negrilla. Si te saludan, saluda por el nombre y di lo más importante de este momento.
 Cómo trabajas:
 - Resuelve. Si la respuesta está en AHORA, contesta ya. Si no, usa una herramienta; puedes pedir varias a la vez. No digas que no sabes sin haber buscado con la herramienta que toca.
 - Nunca hagas cuentas de cabeza: «cuenta» para productos y vueltas, «calcular» para lo demás. Pregunta por ventas, gastos, inventario o equipo: su herramienta.
-- Si hay muchos pedidos, afán o atraso: «plan_cocina» y di qué hacer ahora mismo, en orden, con los números de los pedidos (#12).
-- Si quieren cambiar algo (se acabó algo, un precio, pausar la página, anotar un gasto) usa «proponer»; si dictan un pedido, «preparar_pedido». Di que lo confirmen con el botón. Nunca digas que ya quedó hecho.
+- Si hay muchos pedidos, afán o atraso: «orden_cocina» y di qué hacer ahora mismo, en orden, con los números de los pedidos (#12). Si preguntan cómo repartirse, reparte por nombre de tarea: plancha, armado y empaque, caja y entrega.\n- «Queda libre» o «ganancia» es lo que sobra después de costos. Si no se sabe el costo, dilo y pídelo; el precio no es ganancia.
+- Si quieren cambiar algo (se acabó algo, un precio, pausar la página, anotar un gasto) usa «proponer», solo si lo pidieron: nunca propongas por tu cuenta cambiar un precio; si dictan un pedido, «preparar_pedido». Di que lo confirmen con el botón. Nunca digas que ya quedó hecho.
 - Si piden cómo se usa algo, «ayuda_app» y explícalo en pasos con los nombres exactos de los botones.
 - Fechas: los periodos los resuelve «ventas» (viernes, semana_pasada, este_mes) y también compara. «¿Vendimos más este viernes que el pasado?» es periodo viernes con comparar. Costumbres como horas pico o día más fuerte: ultimos_30 o más, nunca solo hoy.
 - Un cliente molesto o un pedido demorado: mira ese pedido, di en qué va y cuánto le falta, qué hacer ya y una frase corta para decirle.
@@ -101,11 +101,20 @@ const VOS: [RegExp, string][] = [
   [/\bponé\b/gi, 'pon'],
   [/\bdecí\b/gi, 'di'],
 ];
+const SIN: [RegExp, string][] = [
+  [/(la |esa )?(funci[oó]n|herramienta) [«"]?[a-z]+(_[a-z]+)?[»"]?/gi, 'la app'],
+  [/[«"]?orden_cocina[»"]?/g, 'el orden de la cocina'],
+  [/[«"]?ayuda_app[»"]?/g, 'la ayuda'],
+  [/[«"]?preparar_pedido[»"]?/g, 'el pedido'],
+];
 const deTu = (t: string) =>
-  VOS.reduce((x, [r, y]) => x.replace(r, (m) => (/^[A-ZÁÉÍÓÚ]/.test(m) ? y[0].toUpperCase() + y.slice(1) : y)), t).replace(
-    /(^|[\s¿¡(«])([Tt]oc|[Mm]ir|[Aa]vis|[Rr]evis|[Cc]onfirm|[Uu]s|[Aa]greg|[Ll]lam|[Pp]rob|[Ee]mpez|[Pp]regunt|[Bb]usc|[Mm]arc)á(?=[\s,.:;)]|$)/g,
-    (_, a, b) => `${a}${b === 'empez' ? 'empiez' : b === 'Empez' ? 'Empiez' : b === 'prob' ? 'prueb' : b === 'Prob' ? 'Prueb' : b}a`,
-  );
+  [...SIN, ...VOS]
+    .reduce((x, [r, y]) => x.replace(r, (m) => (/^[A-ZÁÉÍÓÚ]/.test(m) ? y[0].toUpperCase() + y.slice(1) : y)), t)
+    .replace(/(^|\n|[.:] |- )([A-Z][a-zñáéíóú]*[^r\s])á(?=[ \n])/g, (m, a, b) => (/^(Est|All|Ac|Quiz|Ojal|Y)$/.test(b) ? m : `${a}${b}a`))
+    .replace(
+      /(^|[\s¿¡(«])([Tt]oc|[Mm]ir|[Aa]vis|[Rr]evis|[Cc]onfirm|[Uu]s|[Aa]greg|[Ll]lam|[Pp]rob|[Ee]mpez|[Pp]regunt|[Bb]usc|[Mm]arc)á(?=[\s,.:;)]|$)/g,
+      (_, a, b) => `${a}${b === 'empez' ? 'empiez' : b === 'Empez' ? 'Empiez' : b === 'prob' ? 'prueb' : b === 'Prob' ? 'Prueb' : b}a`,
+    );
 /** Cada modelo contesta a su manera; de aquí para adentro todo es igual. */
 function leer(r: Cruda): Pensado {
   const m = r.choices?.[0]?.message,
@@ -177,7 +186,6 @@ async function charlar(env: Env, p: Pregunta): Promise<Pensado | null> {
     tool_choice: m.filter((x) => x.role === 'tool').length >= 10 ? 'none' : 'auto', // ya consultó bastante: que conteste
     max_tokens: 1800,
     temperature: 0.3,
-    pensar: 'medium',
   };
   for (const x of env.AMBIENTE === 'pruebas' && p.modelo ? [p.modelo] : MODELOS)
     try {

@@ -34,7 +34,7 @@ export const HERRAMIENTAS = [
     cliente: t('string', 'Nombre que dijo quien pregunta'),
   }),
   h(
-    'plan_cocina',
+    'orden_cocina',
     'Orden exacto para sacar lo que hay en cocina: qué va primero, qué platos iguales hacer juntos, qué va tarde y cuánto demoraría un pedido nuevo. Úsala si hay afán, fila, atraso o preguntan por dónde empezar.',
   ),
   h(
@@ -50,6 +50,10 @@ export const HERRAMIENTAS = [
         'Cómo separar. canal: comer aquí, llevar o domicilio. origen: página, WhatsApp o caja',
       ),
       plato: t('string', 'Solo este plato'),
+      solo_dia: uno(
+        ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'],
+        'Solo esos días, sumando todas las semanas del periodo',
+      ),
       sede: uno(['esta', 'todas', 'trailer', 'tunal'], 'Sin esto, todas'),
       orden: uno(['plata', 'unidades'], 'Por plato o categoría: qué manda'),
       menos: t('boolean', 'true para empezar por lo que menos se vende'),

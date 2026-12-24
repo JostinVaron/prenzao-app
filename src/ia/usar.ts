@@ -5,7 +5,7 @@ import { cuentaCaja, etiquetas, masVendidos, pagado, pagosVivos, saldo, sinPagar
 import { anotar, guardar, guardarSede, historia, mem, mutar, puestosDe, rolDe, uid, verAjustes } from '../nucleo/datos';
 import { dinero, hora, horaCorta, moverDia, plural } from '../nucleo/formato';
 import { hlcNow } from '../nucleo/hlc';
-import { cantidad, decir, enPaquetes, modelo } from '../nucleo/inventario';
+import { cantidad, costo, decir, enPaquetes, modelo } from '../nucleo/inventario';
 import { enHoras, minutosDe } from '../nucleo/jornada';
 import { leerWhatsApp } from '../nucleo/lector';
 import { anotarEnPedido, avanzar, cambiarMinutos, CANAL, devolver, ESTADO } from '../nucleo/pedidos';
@@ -115,8 +115,11 @@ async function ventas(a: Args, s: Saber): Promise<Hecho> {
   const todas = await historia('orders', d, h),
     sd = txt(a.sede),
     sede = sd === 'esta' ? s.sede.id : ['trailer', 'tunal'].includes(sd) ? sd : '';
-  let l = vivos(todas).filter((o) => !sede || o.sede === sede);
-  const donde = sede ? ` en ${s.negocio.sedes.find((x) => x.id === sede)?.nombre}` : ' en las dos sedes';
+  const qd = SEM.find((x) => llano(x) === llano(txt(a.solo_dia)));
+  let l = vivos(todas).filter((o) => (!sede || o.sede === sede) && (!qd || semana(o.dayKey) === qd));
+  const donde =
+    (qd ? `, solo los ${qd}${/o$/.test(qd) ? 's' : ''}` : '') +
+    (sede ? ` en ${s.negocio.sedes.find((x) => x.id === sede)?.nombre}` : ' en las dos sedes');
   const pq = txt(a.plato),
     plato = pq ? cual(pq, s.carta, (p) => p.name, ['prenzao', 'hamburguesa']) : undefined;
   if (pq && !plato) return { d: `No hay un plato parecido a «${pq}» en la carta.` };
@@ -224,7 +227,7 @@ async function ventas(a: Args, s: Saber): Promise<Hecho> {
       .slice(0, tope)
       .map(
         ([k, x]) =>
-          `${k}: ${dinero(x.v)}, ${x.n} ${que}, ${cifra(Math.round((x.v / base) * 1000) / 10)}%${nd?.get(k) ? `, promedio ${dinero(Math.round(x.v / nd.get(k)!))} en ${plural(nd.get(k)!, 'día', 'días')}` : ''}`,
+          `${k}: ${dinero(x.v)}, ${x.n} ${que}, ${cifra(Math.round((x.v / base) * 1000) / 10)}%${por === 'hora' && dias > 1 ? `, unos ${cifra(Math.round((x.n / dias) * 10) / 10)} pedidos por día en esa hora` : ''}${nd?.get(k) ? `, promedio ${dinero(Math.round(x.v / nd.get(k)!))} en ${plural(nd.get(k)!, 'día', 'días')}` : ''}`,
       )
       .join('; ')}.`,
     ver:
@@ -356,8 +359,11 @@ export function cuenta(a: Args, s: Saber): Hecho {
   ]
     .filter(Boolean)
     .join(' ');
+  const ins = new Map(mem.insumos.todos().map((i) => [i.id, i])),
+    cs = l.items.map((r) => costo(mem.products.m.get(r.productId)!, ins)),
+    gana = cs.every((c) => c != null) ? total - l.items.reduce((x, r, i) => x + cs[i]! * r.qty, 0) : undefined;
   return {
-    d: `Precios de ${s.sede.nombre}. ${l.items.map((r) => `${r.qty} ${r.name} a ${dinero(r.price)} = ${dinero(r.price * r.qty)}${r.sure ? '' : ' (no es seguro que se refiera a este)'}`).join('; ')}.${des ? ` Descuento ${dinero(des)}; lo autoriza un dueño o encargado.` : ''}${dom ? ` Domicilio ${dinero(dom)}.` : ''} Total ${dinero(total)}. ${pie}`,
+    d: `Precios de ${s.sede.nombre}. ${l.items.map((r) => `${r.qty} ${r.name} a ${dinero(r.price)} = ${dinero(r.price * r.qty)}${r.sure ? '' : ' (no es seguro que se refiera a este)'}`).join('; ')}.${des ? ` Descuento ${dinero(des)}; lo autoriza un dueño o encargado.` : ''}${dom ? ` Domicilio ${dinero(dom)}.` : ''} Total ${dinero(total)}. ${pie}${esDueno(s) ? (gana != null ? ` Después de los ingredientes quedan ${dinero(Math.round(gana))}, sin contar gas, sueldos ni arriendo.` : ' Eso es lo que paga el cliente, no la ganancia: la app no sabe cuánto cuestan los ingredientes porque falta ponerlos en Negocio, Inventario.') : ''}`,
     ver: { k: 'cuenta', l: f, total: ['Total', dinero(total)], pie: pie || undefined },
   };
 }
@@ -690,7 +696,7 @@ export async function usar(n: string, a: Args, s: Saber, v: Velo): Promise<Hecho
     switch (n) {
       case 'pedidos':
         return pedidos(x, s, v);
-      case 'plan_cocina':
+      case 'orden_cocina':
         return plan(s);
       case 'ventas':
         return await ventas(x, s);
