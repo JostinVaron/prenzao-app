@@ -54,12 +54,42 @@ function dia(x: unknown, hoy: string, si = hoy): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
   throw new Error('Esa fecha no se entiende. Usa hoy, ayer o AAAA-MM-DD');
 }
-function rango(a: Args, s: Saber): [string, string] {
-  let d = dia(a.desde, s.dia),
-    h = dia(a.hasta, s.dia, s.dia);
-  if (d > h) [d, h] = [h, d];
-  if (moverDia(d, 400) < h) d = moverDia(h, -400);
-  return [d, h];
+/** Los periodos los resuelve la app: a la IA se le enredan los calendarios. */
+export function periodo(a: Args, s: Pick<Saber, 'dia'>): [string, string] {
+  const h = s.dia,
+    p = llano(txt(a.periodo)).replace(/\s/g, '_'),
+    q = SEM.indexOf(semana(h)),
+    lunes = moverDia(h, -((q + 6) % 7));
+  switch (p) {
+    case 'hoy':
+      return [h, h];
+    case 'ayer':
+      return [moverDia(h, -1), moverDia(h, -1)];
+    case 'esta_semana':
+      return [lunes, h];
+    case 'semana_pasada':
+      return [moverDia(lunes, -7), moverDia(lunes, -1)];
+    case 'este_mes':
+      return [`${h.slice(0, 8)}01`, h];
+    case 'mes_pasado': {
+      const f = moverDia(`${h.slice(0, 8)}01`, -1);
+      return [`${f.slice(0, 8)}01`, f];
+    }
+    case 'ultimos_7':
+    case 'ultimos_30':
+    case 'ultimos_56':
+      return [moverDia(h, 1 - Number(p.slice(8))), h];
+  }
+  const d = SEM.find((x) => llano(x) === p);
+  if (d) {
+    const u = d === semana(h) ? h : ultimo(d, h);
+    return [u, u];
+  }
+  let x = dia(a.desde, h),
+    y = dia(a.hasta, h, a.desde ? dia(a.desde, h) : h);
+  if (x > y) [x, y] = [y, x];
+  if (moverDia(x, 400) < y) x = moverDia(y, -400);
+  return [x, y];
 }
 /** El último día ya cerrado que cayó en ese día de la semana. */
 export const ultimo = (q: string, hoy: string) => {
@@ -137,7 +167,7 @@ La persona ya ve este orden en pantalla: no lo repitas completo, di qué hacer p
 
 async function ventas(a: Args, s: Saber): Promise<Hecho> {
   if (!esDueno(s)) return { d: 'Las ventas solo las ven los dueños. Esta persona no puede verlas.' };
-  const [d, h0] = rango(a, s),
+  const [d, h0] = periodo(a, s),
     h = h0 > s.dia ? s.dia : h0;
   if (d > s.dia)
     return {
@@ -162,9 +192,43 @@ async function ventas(a: Args, s: Saber): Promise<Hecho> {
   const canc = todas.filter((o) => o.status === 'cancelado' && (!sede || o.sede === sede)).length,
     dias = new Set(l.map((o) => o.dayKey)).size;
   if (!l.length) return { d: `Sin ventas ${nombreRango(d, h)}${donde}${plato ? ` de ${plato.name}` : ''}.` };
-  const cab = `${plato ? `${plato.name}: ${unid} unidades, ${dinero(total)}, en ${plural(l.length, 'pedido', 'pedidos')}` : `Ventas ${dinero(total)} en ${plural(l.length, 'pedido', 'pedidos')}. Promedio por pedido ${dinero(Math.round(total / l.length))}`} ${nombreRango(d, h)}${donde}. ${dias > 1 ? `Hubo ventas en ${dias} días: ${dinero(Math.round(total / dias))} por día.` : ''}${canc ? ` Cancelados, aparte: ${canc}.` : ''}`;
+  const cab0 = `${plato ? `${plato.name}: ${unid} unidades, ${dinero(total)}, en ${plural(l.length, 'pedido', 'pedidos')}` : `Ventas ${dinero(total)} en ${plural(l.length, 'pedido', 'pedidos')}. Promedio por pedido ${dinero(Math.round(total / l.length))}`} ${nombreRango(d, h)}${donde}. ${dias > 1 ? `Hubo ventas en ${dias} días: ${dinero(Math.round(total / dias))} por día.` : ''}${canc ? ` Cancelados, aparte: ${canc}.` : ''}`;
+  let cab = cab0,
+    barras: Tarjeta | undefined;
+  if (a.comparar === true || a.comparar === 'true') {
+    const largo = Math.round((Date.parse(h) - Date.parse(d)) / 86400_000) + 1,
+      salto = /mes/.test(txt(a.periodo)) ? largo : Math.ceil(largo / 7) * 7,
+      [d1, h1] = [moverDia(d, -salto), moverDia(h, -salto)],
+      ahora = new Date(),
+      corte = h === s.dia ? ahora.getHours() * 60 + ahora.getMinutes() : 0,
+      antes = vivos(await historia('orders', d1, h1)).filter((o) => {
+        if (sede && o.sede !== sede) return false;
+        if (corte && o.dayKey === h1) {
+          const f = new Date(o.createdAt);
+          if (f.getHours() * 60 + f.getMinutes() > corte && f.getHours() >= 5) return false; // hoy va a medias: se compara hasta la misma hora
+        }
+        return !plato || o.items.some((r) => r.productId === plato.id);
+      }),
+      t1 = antes.reduce(
+        (x, o) => x + (plato ? o.items.filter((r) => r.productId === plato.id).reduce((y, r) => y + r.qty * r.price, 0) : o.total),
+        0,
+      ),
+      pct = t1 ? Math.round(((total - t1) / t1) * 1000) / 10 : 0,
+      hh = corte ? ' hasta esta misma hora' : '';
+    cab += `\nContra ${nombreRango(d1, h1)}${hh}: ${dinero(t1)} en ${plural(antes.length, 'pedido', 'pedidos')}. ${t1 ? `Diferencia: ${dinero(total - t1)}, ${pct >= 0 ? 'subió' : 'bajó'} ${cifra(Math.abs(pct))}%.` : 'Ese periodo no tiene ventas para comparar.'}`;
+    const c = (x: string, y: string) => (x === y ? `${semana(x)} ${Number(x.slice(8))}` : `${Number(x.slice(8))} al ${Number(y.slice(8))}`);
+    if (t1)
+      barras = {
+        k: 'barras',
+        t: `Ventas${hh}`,
+        l: [
+          [c(d, h), total, dinero(total)],
+          [c(d1, h1), t1, dinero(t1)],
+        ],
+      };
+  }
   const por = txt(a.por);
-  if (!por) return { d: cab };
+  if (!por) return { d: cab, ver: barras };
   const m = new Map<string, { v: number; n: number }>(),
     pon = (k: string, v: number, n = 1) => {
       const x = m.get(k) ?? { v: 0, n: 0 };
@@ -277,7 +341,7 @@ async function pronostico(a: Args, s: Saber): Promise<Hecho> {
 
 async function gastos(a: Args, s: Saber): Promise<Hecho> {
   if (!esDueno(s)) return { d: 'Los gastos del negocio solo los ven los dueños.' };
-  const [d, h] = rango(a, s),
+  const [d, h] = periodo(a, s),
     g = (await historia('expenses', d, h)).filter((x) => !x.deleted),
     v = suma(vivos(await historia('orders', d, h))),
     t = g.reduce((x, y) => x + y.amount, 0),
@@ -422,7 +486,7 @@ function inventario(a: Args, s: Saber): Hecho {
   return { d: mirar.length ? `Por mirar: ${mirar.map(di).join('; ')}. Lo demás alcanza.` : 'Nada se está acabando.' };
 }
 async function equipo(a: Args, s: Saber, v: Velo): Promise<Hecho> {
-  const [d, h] = rango(a, s),
+  const [d, h] = periodo(a, s),
     ahora = Date.now(),
     m = new Map<string, number>();
   for (const j of mem.jornadas.todos())

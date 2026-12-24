@@ -6,6 +6,25 @@ const t = (type: string, description?: string, x: object = {}) => ({ type, ...(d
     type: 'function' as const,
     function: { name, description, parameters: { type: 'object', properties, required } },
   });
+const PERIODOS = [
+  'hoy',
+  'ayer',
+  'esta_semana',
+  'semana_pasada',
+  'este_mes',
+  'mes_pasado',
+  'ultimos_7',
+  'ultimos_30',
+  'ultimos_56',
+  'lunes',
+  'martes',
+  'miercoles',
+  'jueves',
+  'viernes',
+  'sabado',
+  'domingo',
+  'fechas',
+];
 const DIA = 'hoy, ayer o AAAA-MM-DD';
 
 export const HERRAMIENTAS = [
@@ -20,17 +39,22 @@ export const HERRAMIENTAS = [
   ),
   h(
     'ventas',
-    'Ventas reales sumadas por la app. Sirve para totales, comparaciones, lo más o menos vendido, horas pico, promedio por pedido y proporciones.',
+    'Ventas reales ya sumadas, con comparación contra otro periodo y su porcentaje. Sirve para totales, crecimiento, lo más o menos vendido, horas pico, promedio por pedido y proporciones. Para costumbres (a qué hora, qué día, qué plato) usa un periodo largo: ultimos_30 o ultimos_56.',
     {
-      desde: t('string', DIA),
-      hasta: t('string', DIA),
-      por: uno(['dia', 'dia_semana', 'hora', 'plato', 'categoria', 'canal', 'pago', 'sede', 'origen'], 'Cómo separar'),
+      periodo: uno(PERIODOS, 'Un día de la semana es el más reciente que ya pasó. Con «fechas» llena desde y hasta'),
+      desde: t('string', 'AAAA-MM-DD'),
+      hasta: t('string', 'AAAA-MM-DD'),
+      comparar: t('boolean', 'true: contra el periodo anterior igual (viernes con viernes; hoy con el mismo día de la semana pasada a esta hora)'),
+      por: uno(
+        ['dia', 'dia_semana', 'hora', 'plato', 'categoria', 'canal', 'pago', 'sede', 'origen'],
+        'Cómo separar. canal: comer aquí, llevar o domicilio. origen: página, WhatsApp o caja',
+      ),
       plato: t('string', 'Solo este plato'),
       sede: uno(['esta', 'todas', 'trailer', 'tunal'], 'Sin esto, todas'),
       orden: uno(['plata', 'unidades'], 'Por plato o categoría: qué manda'),
       menos: t('boolean', 'true para empezar por lo que menos se vende'),
     },
-    ['desde', 'hasta'],
+    ['periodo'],
   ),
   h('pronostico', 'Cuánto se espera vender un día, según las ventas pasadas del mismo día de la semana.', { dia: t('string', DIA + ' o mañana') }, [
     'dia',
@@ -38,8 +62,8 @@ export const HERRAMIENTAS = [
   h(
     'gastos',
     'Gastos anotados y lo que queda después de restarlos a las ventas.',
-    { desde: t('string', DIA), hasta: t('string', DIA), por: uno(['categoria', 'dia', 'sede']) },
-    ['desde', 'hasta'],
+    { periodo: uno(PERIODOS), desde: t('string', DIA), hasta: t('string', DIA), por: uno(['categoria', 'dia', 'sede']) },
+    ['periodo'],
   ),
   h('caja', 'Cuánto efectivo debe haber ahora en la caja de esta sede y de dónde sale.'),
   h(
@@ -69,7 +93,11 @@ export const HERRAMIENTAS = [
     hasta: t('number', 'Precio máximo'),
   }),
   h('inventario', 'Qué hay, cuándo se acaba, qué comprar y a quién.', { insumo: t('string', 'Uno solo. Sin esto, lo que hay que mirar') }),
-  h('equipo', 'Quién está trabajando y cuántas horas lleva cada quien.', { desde: t('string', DIA), hasta: t('string', DIA) }),
+  h('equipo', 'Quién está trabajando y cuántas horas lleva cada quien.', {
+    periodo: uno(PERIODOS),
+    desde: t('string', DIA),
+    hasta: t('string', DIA),
+  }),
   h(
     'ayuda_app',
     'Cómo se usa la app o la página, paso por paso. Úsala siempre que pregunten cómo se hace algo, dónde queda o por qué algo no sale.',

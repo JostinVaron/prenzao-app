@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { calcular, sinRespaldo, soloCuenta } from '../src/ia/calculo';
 import { hayAfan, planear } from '../src/nucleo/plancha';
+import { periodo } from '../src/ia/usar';
+import { Velo } from '../src/ia/velo';
 import type { Pedido, Producto } from '../src/nucleo/tipos';
 
 describe('calculadora', () => {
@@ -87,4 +89,25 @@ describe('orden de la cocina', () => {
     expect([p.mediana, p.cada, p.espera]).toEqual([8, 10, 20]);
   });
   it('ofrece ayuda cuando toca', () => expect([hayAfan(4, 0), hayAfan(5, 0), hayAfan(2, 2)]).toEqual([false, true, true]));
+});
+describe('periodos', () => {
+  const s = { dia: '2026-12-24' }; // jueves
+  it.each([
+    ['viernes', '2026-12-18', '2026-12-18'],
+    ['jueves', '2026-12-24', '2026-12-24'],
+    ['esta_semana', '2026-12-21', '2026-12-24'],
+    ['semana_pasada', '2026-12-14', '2026-12-20'],
+    ['mes_pasado', '2026-11-01', '2026-11-30'],
+    ['ultimos_7', '2026-12-18', '2026-12-24'],
+  ])('%s', (p, d, h) => expect(periodo({ periodo: p }, s)).toEqual([d, h]));
+  it('por fechas, aunque vengan al revés', () =>
+    expect(periodo({ periodo: 'fechas', desde: '2026-12-10', hasta: '2026-12-01' }, s)).toEqual(['2026-12-01', '2026-12-10']));
+});
+describe('nombres tapados', () => {
+  it('van con clave y vuelven', () => {
+    const v = new Velo();
+    expect([v.de('Carlos Pérez', 'C'), v.de('carlos', 'C'), v.de('Rosa', 'P')]).toEqual(['[C1]', '[C1]', '[P1]']);
+    expect(v.tapar('¿y el de Carlos?')).toBe('¿y el de [C1]?');
+    expect(v.destapar('Dile a [C1] que [P1] ya sale, [C9]')).toBe('Dile a Carlos que Rosa ya sale, esa persona');
+  });
 });
