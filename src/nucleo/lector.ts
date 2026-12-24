@@ -237,7 +237,8 @@ export function leerWhatsApp(text: string, carta: Producto[], sede?: string): Pe
   for (let k = 0; k < words.length; k++) {
     if (!['sin', 'extra'].includes(words[k]) || used[k] || !words[k + 1]) continue;
     let what = words[k + 1];
-    if (['ni', 'y'].includes(words[k + 2] ?? '') && words[k + 3] && !used[k + 3]) what += ` ${words[k + 2]} ${words[k + 3]}`;
+    if (['ni', 'y'].includes(words[k + 2] ?? '') && words[k + 3] && !used[k + 3] && !/^\d/.test(words[k + 3]) && !NUM[words[k + 3]])
+      what += ` ${words[k + 2]} ${words[k + 3]}`;
     const owner = [...spans].reverse().find((sp) => sp.end <= k);
     if (owner) owner.item.note = owner.item.note ? `${owner.item.note}, ${words[k]} ${what}` : cap(`${words[k]} ${what}`);
   }

@@ -65,3 +65,8 @@ export function periodo(a: Args, s: { dia: string }): [string, string] {
   if (moverDia(x, 400) < y) x = moverDia(y, -400);
   return [x, y];
 }
+
+const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** «2026-12-18» se lee «18 de diciembre». */
+export const fechasHumanas = (t: string) =>
+  t.replace(/\b20\d{2}-(\d{2})-(\d{2})\b/g, (x, m, d) => (MES[Number(m) - 1] ? `${Number(d)} de ${MES[Number(m) - 1]}` : x));

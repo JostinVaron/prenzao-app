@@ -12,7 +12,8 @@ import { toque } from '../nucleo/plataforma';
 import { useInventario } from '../nucleo/usoInv';
 import { Boton, Fila, Hoja } from '../ui/kit';
 import { irA } from '../ui/nav';
-import { alInstante, conversar, cuentaLocal, primero, type Dicho } from './charla';
+import { alInstante, conversar, primero, type Dicho } from './charla';
+import { delManual, sinPensar } from './directo';
 import { usePendientes } from './pendientes';
 import { buscarAyuda, responder, type Falta, type Respuesta, type Saber } from './saber';
 import { esDueno, plan, planDe, type Tarjeta } from './usar';
@@ -132,6 +133,8 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
     for (const o of s.os) if (o.dayKey === s.dia && o.customer?.name) viva.v.de(o.customer.name, 'C');
     const ya = HOLA.test(q) ? saludo(s) : alInstante(q, s);
     if (ya) return ultima({ r: ya });
+    const claro = await sinPensar(q, s, viva.v, true).catch(() => null);
+    if (claro) return ultima({ r: claro });
     const r = await conversar(
       q,
       antes,
@@ -145,15 +148,18 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
     });
     if (r) return ultima({ r });
     // sin internet, sin cupo o en práctica: lo que se puede contestar con este celular
-    const local = await responder(q, s).catch(() => null);
-    if (local) return ultima({ r: { ver: [], ...local } });
-    const c = cuentaLocal(q, s);
-    if (c) return ultima({ r: c });
+    const solo =
+      (await sinPensar(q, s, viva.v, false).catch(() => null)) ??
+      delManual(q) ??
+      (await responder(q, s)
+        .then((x) => x && { ver: [], ...x })
+        .catch(() => null));
+    if (solo) return ultima({ r: solo });
     const parecidas = buscarAyuda(q).slice(0, 2);
     ultima({
       r: {
         ver: [],
-        t: `${PRACTICA ? 'En la práctica no uso internet, así que contesto lo básico.' : navigator.onLine ? 'Ahora mismo no pude pensar esa respuesta: se acabó el cupo de hoy o el servidor no contestó.' : 'No hay internet.'}${parecidas.length ? ' Esto del manual te puede servir:' : ' Puedo decirte ventas, pedidos, carta, inventario, cuentas y cómo se usa la app.'}`,
+        t: `${PRACTICA ? 'En la práctica no uso internet, así que contesto lo básico.' : navigator.onLine ? 'Esa necesita pensarla con internet y ahora no contesta: se acabó el cupo de hoy o el servidor está ocupado.' : 'Esa necesita internet.'}${parecidas.length ? ' Esto del manual te puede servir:' : ' Mientras tanto te contesto ventas, pedidos, carta, inventario, cuentas y cómo se usa la app.'}`,
         filas: parecidas.map((x) => [x.p.replace(/^[^:]+: /, ''), x.r]),
       },
     });
@@ -177,7 +183,7 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
             autoComplete="off"
             maxLength={600}
             aria-label="Escribe tu pregunta"
-            placeholder="Pregunta, pide o dicta un pedido"
+            placeholder="Pregunta o dicta"
             value={t}
             onChange={(e) => setT(e.target.value)}
           />
@@ -231,7 +237,9 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
       ))}
       {l.length > 0 && !ocupado && (
         <div className="otras">
-          <small>Las cifras salen de la app; la explicación la escribe una IA y puede equivocarse. Con alergias o plata, confírmalo.</small>
+          {l.some((x) => x.r?.ia) && (
+            <small>Las cifras salen de la app; la explicación la escribe una IA y puede equivocarse. Con alergias o plata, confírmalo.</small>
+          )}
           <button type="button" className="enlace" onClick={() => cambiar(() => [])}>
             Empezar otra conversación
           </button>

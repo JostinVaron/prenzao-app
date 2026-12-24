@@ -90,7 +90,7 @@ export async function responder(pregunta: string, s: Saber): Promise<Respuesta |
   // si preguntan justo lo que ya está escrito en la ayuda, esa es la respuesta
   const ayuda = buscarAyuda(pregunta, s.tema);
   if (ayuda[0]?.n >= 0.99 && palabras(pregunta).length > 1) return { t: ayuda[0].r };
-  if (hay(q, 'que falta', 'que hago', 'que sigue', 'pendiente', 'por hacer', 'todo bien', 'como vamos con todo', 'que me falta'))
+  if (hay(q, 'que falta', 'que hago ahora', 'que hago$', 'que sigue', 'pendiente', 'por hacer', 'todo bien', 'como vamos con todo', 'que me falta'))
     return s.faltan.length
       ? {
           t: s.faltan.length === 1 ? 'Hay una cosa por resolver.' : `Hay ${s.faltan.length} cosas por resolver. Empieza por la primera.`,

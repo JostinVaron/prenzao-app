@@ -7,9 +7,9 @@ import { horasDe } from './horario';
 import { cifra, sinRespaldo, soloCuenta } from './calculo';
 import { emergencia } from './emergencia';
 import { pensar, type Turno } from './pedir';
-import { semana } from './fechas';
+import { fechasHumanas, semana } from './fechas';
 import type { Saber } from './saber';
-import { cuenta, etiquetar, contar, esDueno, plan, planDe, usar, type Tarjeta } from './usar';
+import { etiquetar, contar, esDueno, plan, planDe, usar, type Tarjeta } from './usar';
 import type { Velo } from './velo';
 
 export interface Dicho {
@@ -169,7 +169,7 @@ export async function conversar(
       continue;
     }
     return {
-      t: v.destapar(r.t),
+      t: fechasHumanas(v.destapar(r.t)),
       ver: ver.slice(-3),
       ia: true,
       ojo: sin.length ? `No pude comprobar ${sin.join(', ')}. Míralo antes de usarlo.` : undefined,
@@ -177,7 +177,3 @@ export async function conversar(
   }
   return null;
 }
-export const cuentaLocal = (q: string, s: Saber) => {
-  const x = cuenta({ productos: q }, s);
-  return x.ver ? { t: 'Con los precios de hoy:', ver: [x.ver] } : null;
-};

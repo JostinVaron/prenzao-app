@@ -4708,11 +4708,13 @@ body:has(.ensayo) .encima > * {
   counter-reset: p;
   padding: 0;
 }
+.resp .fi-l ol > li::before,
 .fi-l li::before {
   content: counter(p);
   position: absolute;
   left: 0;
-  font: 400 1.5rem/1.05 var(--bold);
+  top: 0.5rem;
+  font: 400 1.375rem/1.5625rem var(--bold);
   color: var(--naranja);
 }
 .fi-l li + li {

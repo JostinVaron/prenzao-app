@@ -94,6 +94,10 @@ export const MANUAL: [string, string][] = [
     'Código de activación de la página',
     'Es la clave del dueño que hace que los pedidos de prenzao.com lleguen a esta app. Se escribe una sola vez, en la entrada o en Negocio, prenzao.com. La app funciona sin él: solo dejan de llegar los pedidos hechos en la página. No se puede leer desde la app.',
   ],
+  [
+    'No suena el timbre, no me avisa cuando entra un pedido',
+    'Sube el volumen del celular y toca la pantalla una vez: Android no deja sonar nada antes del primer toque. En «Antes de abrir» toca «Probar el timbre» y revisa que «Permiso para avisar», «Suena con la app cerrada» y «Que el celular no la duerma» estén en verde. En Negocio, Ajustes, Letra y sonido, se puede poner más fuerte.',
+  ],
   // --- personas y permisos
   [
     'Agregar un empleado, roles y permisos',

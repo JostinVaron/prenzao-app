@@ -29,6 +29,7 @@ export type Tarjeta =
   | { k: 'accion'; t: string; sub?: string; b: string; fn: () => Promise<string | void> | string | void };
 export interface Hecho {
   d: string; // lo que lee la IA
+  h?: string; // lo mismo, dicho para una persona, por si la IA no está
   ver?: Tarjeta;
 }
 const conDia = (d: string) => `${semana(d)} ${d}`;
@@ -222,7 +223,32 @@ async function ventas(a: Args, s: Saber): Promise<Hecho> {
   const nd = por === 'dia_semana' ? new Map(SEM.map((q) => [q, new Set(l.filter((o) => semana(o.dayKey) === q).map((o) => o.dayKey)).size])) : null,
     tope = por === 'dia' ? 45 : 14,
     base = [...m.values()].reduce((x, y) => x + y.v, 0) || 1;
+  const ceros = unidad ? f.filter(([, x]) => !x.n).length : 0;
+  const rg = nombreRango(d, h),
+    decirlo = () => {
+      if (tiempo || por === 'dia_semana') {
+        const g = [...f].sort((x, y) => y[1].v - x[1].v),
+          u = g[g.length - 1];
+        return `${por === 'hora' ? 'La hora más fuerte es las' : 'El día más fuerte es el'} ${g[0][0]}, con ${dinero(g[0][1].v)}${g[1] ? `; después ${g[1][0]}, con ${dinero(g[1][1].v)}` : ''}. Lo más flojo: ${u[0]}, con ${dinero(u[1].v)}. Es lo vendido ${rg}.`;
+      }
+      if (!unidad)
+        return `${f
+          .slice(0, 5)
+          .map(
+            ([k, x]) =>
+              `${k}: ${plural(x.n, { pedidos: 'pedido', pagos: 'pago', unidades: 'unidad' }[que] ?? que, que)}, ${cifra(Math.round((x.v / base) * 1000) / 10)}% de la plata`,
+          )
+          .join('. ')}. Es lo vendido ${rg}.`;
+      if (a.menos === true && ceros > 1)
+        return `${ceros} productos no se vendieron ni una vez ${rg}. Entre ellos ${f
+          .filter(([, x]) => !x.n)
+          .slice(0, 5)
+          .map(([k]) => k)
+          .join(', ')}.`;
+      return `${a.menos === true ? 'Lo que menos se movió fue' : 'Lo que más se vende es'} ${f[0][0]}, con ${plural(f[0][1].n, 'unidad', 'unidades')}${f[1] ? `; después ${f[1][0]}, con ${f[1][1].n}` : ''}. Es lo vendido ${rg}.`;
+    };
   return {
+    h: decirlo(),
     d: `${cab}\nPor ${por.replace('_', ' de la ')}${f.length > tope ? ` (${tope} de ${f.length})` : ''}: ${f
       .slice(0, tope)
       .map(
@@ -261,7 +287,11 @@ async function pronostico(a: Args, s: Saber): Promise<Hecho> {
       m.set(o.dayKey, c);
     }
     if (m.size < 5) {
-      out.push(`${x.nombre}: solo hay ${plural(m.size, 'día', 'días')} con ventas; faltan ${5 - m.size} para poder calcularlo.`);
+      out.push(
+        m.size
+          ? `${x.nombre}: solo hay ${plural(m.size, 'día', 'días')} con ventas; faltan ${5 - m.size} para poder calcularlo.`
+          : `${x.nombre}: todavía no tiene ventas para calcularlo.`,
+      );
       continue;
     }
     const q = SEM.indexOf(semana(para)),
