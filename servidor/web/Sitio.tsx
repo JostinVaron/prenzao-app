@@ -448,7 +448,7 @@ export const Privacidad = ({ m }: { m: Menu }) => (
       l={[
         'Pedimos lo justo para entregarte: nombre, celular y dirección.',
         'No vendemos tus datos ni te mandamos publicidad de otros.',
-        'Los borramos del servidor a los siete días.',
+        'Se borran del servidor a los siete días y de nuestros equipos cuando ya no hacen falta.',
       ]}
     />
     <h2>Quién responde por tus datos</h2>
@@ -467,6 +467,10 @@ export const Privacidad = ({ m }: { m: Menu }) => (
     <p>
       En los equipos de Prenzao y en un servidor contratado con Cloudflare, que puede estar fuera de Colombia. También quedan en tu propio navegador,
       para no pedírtelos otra vez. Si no pagas el pedido, borramos tus datos del servidor en pocas horas; si lo pagas, a los siete días.
+    </p>
+    <p>
+      En los equipos de Prenzao, tu celular y tu dirección se borran del pedido a los 90 días. Tu nombre y tus datos de contacto quedan guardados, y
+      cerrados con llave, hasta un año después de tu última compra, para reconocerte cuando vuelvas. Si quieres que los borremos antes, pídelo.
     </p>
     <h2>Tus derechos</h2>
     <p>

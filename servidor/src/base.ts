@@ -48,7 +48,7 @@ export function origen(req: Request, env: Env): Record<string, string> {
     ...(va
       ? {
           'access-control-allow-origin': o,
-          'access-control-allow-headers': 'authorization,content-type',
+          'access-control-allow-headers': 'authorization,content-type,x-pase',
           'access-control-allow-methods': 'GET,POST,OPTIONS',
           'access-control-max-age': '86400',
         }

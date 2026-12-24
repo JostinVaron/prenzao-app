@@ -42,4 +42,11 @@ import { verEsperan, verSincro } from './nucleo/sync/estado';
   motor,
   estado: verSincro,
   ir: irA,
+  respaldo: async () => (await import('./nucleo/respaldo')).textoRespaldo(),
+  restaurar: async (t: string) => (await import('./nucleo/respaldo')).importarRespaldo(new File([t], 'r.json')),
+  copia: async () => {
+    const m = await import('./nucleo/copias');
+    await m.hacerCopia(true);
+    return m.copias();
+  },
 };

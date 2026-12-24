@@ -3,13 +3,13 @@
   npm run build && npx vite preview --port 4173 &   ·   cd servidor && npx wrangler dev --port 8787 &   ·   python3 pruebas/recorrido.py"""
 import asyncio, json, os, sys, time
 from playwright.async_api import async_playwright, Locator
-SRV = os.environ.get('SRV', 'http://localhost:8787'); URL = os.environ.get('URL_APP', 'http://localhost:4173/')
+SRV = os.environ.get('SRV', 'http://localhost:8787'); URL = os.environ.get('URL_APP', 'http://localhost:4180/')
 MAL = []
 def ok(c, m): print('OK   ' if c else 'FALLA', m); c or MAL.append(m)
 _t = Locator.tap
 async def _tap(s, **k): await s.evaluate("e=>e.scrollIntoView({block:'center'})"); await _t(s, **k)
 Locator.tap = _tap
-async def tabla(p, t): return await p.evaluate("t=>new Promise(ok=>{const r=indexedDB.open('prenzao');r.onsuccess=()=>{const d=r.result,q=d.transaction(t).objectStore(t).getAll();q.onsuccess=()=>{d.close();ok(q.result)}}})", t)
+async def tabla(p, t): return await p.evaluate("t=>pz.db.table(t).toArray()", t)
 async def btn(p, t): await p.locator('.btn:not([disabled])', has_text=t).last.tap()
 async def reng(p, t): await p.locator('.reng, .tb, .piso, .gente button.crece', has_text=t).first.tap()
 async def capa(p, t): await p.locator('.capa', has_text=t).first.tap()
@@ -31,7 +31,7 @@ async def pedido(p, items, pagar=True):
     if pagar: await p.locator('.billete', has_text='Exacto').tap()
     else: await p.locator('.ficha', has_text='Aún no paga').tap(); await btn(p, 'Dejarlo esperando')
     await p.wait_for_selector('.hecho'); n = await p.locator('.sand .num').inner_text(); await btn(p, 'Otro pedido'); await p.wait_for_selector('.tomar'); return n
-LLAVE = """async()=>{const r=await new Promise(ok=>{const q=indexedDB.open('prenzao');q.onsuccess=()=>{const g=q.result.transaction('kv').objectStore('kv').get('sync');g.onsuccess=()=>ok(g.result.value)}});const u=s=>btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');return 'PZ1.'+r.secret+'.'+u(JSON.stringify({n:'P'}))}"""
+CODIGO = "pz.motor.codigo(false)"
 def limpio(l):
     def f(v): return {k: f(w) for k, w in v.items() if w is not None and k not in ('lastNudgeAt', 'photo')} if isinstance(v, dict) else [f(w) for w in v] if isinstance(v, list) else v
     return json.dumps(sorted((f(o) for o in l), key=lambda o: o['id']), sort_keys=True)
@@ -59,7 +59,7 @@ async def main():
         h = (await tabla(a, 'people'))[0]; ok(h['pinHash'].startswith('v2$') and '2580' not in json.dumps(h) and rec not in json.dumps(h), 'ni el PIN ni el código quedan escritos')
         await puesto(a, 'Negocio'); await reng(a, 'El equipo'); await btn(a, 'Agregar persona'); await a.locator('[aria-modal] .entrada').first.fill('Cajera prueba'); await btn(a, 'Guardar'); await a.wait_for_timeout(300); await casa(a)
         await puesto(a, 'Caja'); n1 = await pedido(a, [('Prenzaos', 0)]); n2 = await pedido(a, [('Hamburguesas', 0), ('Prenzaos', 2)], False); ok((n1, n2) == ('1', '2'), 'dos pedidos, uno pago y otro por cobrar')
-        codigo = await a.evaluate(LLAVE)
+        codigo = await a.evaluate(CODIGO)
         B, q = await equipo(360, 740)
         await reng(q, 'Conectar con otro equipo'); await q.locator('.entrada').fill(codigo); await btn(q, 'Conectar'); await q.locator('.btn:not([disabled])', has_text='Seguir').tap(timeout=25000)
         await q.locator('.ficha', has_text='Express').tap(); await btn(q, 'Seguir'); await reng(q, 'Persona de prueba'); await pin(q, '1379'); ok(await q.locator('.puestos').count() == 0, 'el segundo equipo no abre con un PIN errado'); await q.wait_for_timeout(300); await pin(q, '2580'); await turno(q)
@@ -117,7 +117,7 @@ async def main():
         # otra sede no se mezcla
         await casa(q); await q.locator('.soy button').first.tap(); await reng(q, 'Tunal'); await q.wait_for_timeout(300); await puesto(q, 'Cocina'); ok(await q.locator('.reloj').count() == 0, 'Tunal no ve los pedidos de Express')
         # llave nueva
-        await puesto(a, 'Negocio'); await reng(a, 'Ajustes'); await reng(a, 'Equipos conectados'); await a.locator('.enlace', has_text='cambiar la llave').tap(); await btn(a, 'Cambiar la llave'); await a.wait_for_selector('.qr img'); ok(await a.evaluate(LLAVE) != codigo, 'llave nueva: el equipo perdido queda por fuera')
+        await puesto(a, 'Negocio'); await reng(a, 'Ajustes'); await reng(a, 'Equipos conectados'); await a.locator('.enlace', has_text='llave nueva').tap(); await btn(a, 'Cambiar la llave'); await a.wait_for_selector('.teclado'); await pin(a, '4682'); await reng(a, 'Para el equipo'); await a.wait_for_selector('.qr img'); nueva = await a.evaluate(CODIGO); ok(nueva and nueva.split('.')[1] != codigo.split('.')[1], 'llave nueva: el equipo perdido queda por fuera')
         await a.keyboard.press('Escape'); await a.wait_for_timeout(300); await casa(a); antes = len(await tabla(q, 'orders')); await puesto(a, 'Caja'); await pedido(a, [('Prenzaos', 1)]); await a.wait_for_timeout(2500); ok(len(await tabla(q, 'orders')) == antes, 'y ya no recibe pedidos nuevos')
         # abrir sin internet
         await a.evaluate('navigator.serviceWorker.ready.then(()=>1)'); await a.wait_for_timeout(1500); await A.set_offline(True); await a.reload(); await a.wait_for_selector('.pin'); await pin(a, '4682'); await a.wait_for_selector('.tomar'); ok(await a.evaluate("document.fonts.load('20px Prenzao').then(l=>l.length>0)"), 'abre sin internet, en el puesto donde estaba y con nuestra letra')

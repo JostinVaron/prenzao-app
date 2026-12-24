@@ -213,9 +213,11 @@ export function Equipos() {
           {st.conexion === 'enVivo' ? 'Conectado en vivo' : st.conexion === 'respaldo' ? 'Conexión lenta' : 'Sin conexión'}
         </Boton>
       </div>
-      <p style={{ marginTop: '1.5rem' }}>
-        <Enlace onClick={() => setVer('sacar')}>Empezar de cero con una llave nueva</Enlace>
-      </p>
+      {(mando || !srv) && (
+        <p style={{ marginTop: '1.5rem' }}>
+          <Enlace onClick={() => setVer('sacar')}>Empezar de cero con una llave nueva</Enlace>
+        </p>
+      )}
       <Hoja
         abierta={!!fuera}
         cerrar={() => setFuera(null)}
@@ -255,6 +257,7 @@ export function Equipos() {
           <Boton
             g
             onClick={async () => {
+              if (!(await pedirPermiso('Cambiar la llave del negocio', true))) return;
               await (await motor()).cambiarLlave();
               avisar('Llave nueva lista');
               setVer('qr');

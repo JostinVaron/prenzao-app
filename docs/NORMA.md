@@ -2,7 +2,7 @@
 
 Lo que sí o sí tiene que tener la app, la página y el servidor antes de vender. Versión 6.2, 24 de diciembre de 2026.
 
-Cada punto dice cómo se comprueba. **M** lo revisa una máquina en cada subida, **P** una prueba que usa la app como una persona, **A** un Android simulado, **T** falta un teléfono o una persona de verdad.
+Cada punto dice cómo se comprueba. **M** lo revisa una máquina en cada subida, **P** una prueba que usa la app como una persona, **A** un Android simulado, **R** está revisado a mano, **T** falta un teléfono o una persona de verdad.
 
 ## De dónde sale
 
@@ -24,7 +24,7 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 | 2 | El código para unir otro equipo dura diez minutos y sirve una vez | P `orden` |
 | 3 | Un equipo de cocina no cambia precios, carta, sedes ni permisos, ni alterando su app | P `carta`, M |
 | 4 | Un celular perdido se saca y se borra solo | P `orden` |
-| 5 | Siempre queda al menos un equipo del dueño | M |
+| 5 | Siempre queda al menos un equipo del dueño | R |
 | 6 | Cada persona entra con su PIN; cinco errores hacen esperar | P `recorrido` |
 | 7 | Quien no maneja plata no ve las ventas, ni preguntándole al ayudante | P `insumos` |
 | 8 | Descuentos, devoluciones y permisos piden el PIN de un dueño y quedan en el registro | P `recorrido` |
@@ -59,7 +59,7 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 | 27 | El servidor no abre direcciones que le mande un extraño | M |
 | 28 | Ninguna clave en el código; los secretos viven en GitHub y Cloudflare | M |
 | 29 | Lo del negocio llega cifrado: el servidor guarda, no lee | P `estres` |
-| 30 | Aguanta un pico: 1.625 de 1.625 envíos | P `estres` |
+| 30 | Aguanta un pico: 1.392 pedidos en 60 segundos, con el servidor apagándose a la mitad y sin perder ni repetir uno | P `estres` |
 | 31 | Pruebas y negocio van separados: dirección, app y datos | P |
 | 32 | Se puede volver a la versión anterior en minutos | `Plan_contingencia` |
 
@@ -69,11 +69,11 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 |---|---|---|
 | 33 | Se trabaja sin internet y al volver todo queda igual en todos los equipos | P `estres`, `insumos` |
 | 34 | Dos personas cambian lo mismo y ninguna pisa a la otra | M |
-| 35 | Nombre, celular y dirección quedan cerrados con llave en el disco | P `cofre`, A |
+| 35 | Nombre, celular y dirección quedan cerrados con llave en el disco, y la copia diaria también | P `cofre`, A |
 | 36 | La llave la guarda el almacén de llaves de Android | A |
 | 37 | Si el teléfono pierde la llave, no se pierde una venta | P `cofre` |
 | 38 | A los 90 días el pedido queda sin celular ni dirección; a quien no vuelve en un año se le olvida | P `cofre` |
-| 39 | Copia diaria en el equipo, y se puede restaurar | P `mudar` |
+| 39 | La copia se restaura completa en un equipo vacío | P `cofre` |
 | 40 | Android no copia los datos a otra nube | M |
 | 41 | Actualizar no borra nada | P `cofre` |
 | 42 | Queda quién hizo qué y a qué hora | P `recorrido` |
@@ -88,7 +88,7 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 | 46 | Solo https con certificados públicos y, desde Android 16, en los registros de transparencia | M |
 | 47 | Código ofuscado, firmado siempre con la misma llave | A |
 | 48 | Nadie puede mirar la app por dentro | M |
-| 49 | Pide un permiso cuando hace falta y explica para qué | P |
+| 49 | Pide un permiso cuando hace falta y explica para qué | R |
 | 50 | Probada en la Tab A11, el S25 y el celular de quien lleva domicilios | **T** |
 
 ## 6. Que cualquiera la pueda usar
@@ -101,7 +101,7 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 | 54 | Todo lo que se toca mide 44 px o más | M `tamanos` |
 | 55 | Nada se sale ni se corta en diez tamaños de pantalla | M `tamanos` |
 | 56 | Se puede usar solo con teclado y con lector de pantalla | P `orden`, M |
-| 57 | Un estado nunca se dice solo con color | M |
+| 57 | Un estado nunca se dice solo con color | R |
 | 58 | Quien no quiere movimiento no lo ve | M |
 | 59 | Un adulto mayor la usa sin ayuda | **T** |
 

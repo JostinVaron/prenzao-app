@@ -84,7 +84,7 @@ export function Salud() {
                 t={new Date(c.at).toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' })}
                 sub={`${(c.peso / 1024).toLocaleString('es-CO', { maximumFractionDigits: 0 })} KB`}
               >
-                <Boton tono="suave" onClick={() => void sacarCopia(c)}>
+                <Boton tono="suave" onClick={() => void sacarCopia(c).catch((e) => avisar((e as Error).message, 'ojo'))}>
                   Compartir
                 </Boton>
               </Renglon>

@@ -242,6 +242,10 @@ try {
     !crudo.includes('3015550000') && !crudo.includes('Secreta') && String(candado).startsWith('b1:'),
     'el cliente queda cerrado en el disco, y la llave en el almacén de Android',
   );
+  const cp = await js(
+    `(async()=>{const l=await pz.copia();const t=(await Capacitor.Plugins.Filesystem.readFile({path:'copias/'+l[0].nombre,directory:'DATA',encoding:'utf8'})).data;return [l.length,t.slice(0,3),t.includes('3015550000')]})()`,
+  );
+  ok(cp[0] >= 1 && cp[1] === 'z1:' && !cp[2], `la copia diaria también queda cerrada con llave: ${JSON.stringify(cp)}`);
   sh('shell input keyevent KEYCODE_HOME');
   await duerme(2);
   sh(`shell am kill ${P}`);

@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        grupo: ['orden prepago siempre raros mudar', 'carta cofre insumos rapido pagos ataque', 'accesible tamanos']
+        grupo: ['orden prepago siempre raros mudar', 'carta cofre insumos rapido pagos ataque', 'accesible tamanos', 'recorrido estres']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

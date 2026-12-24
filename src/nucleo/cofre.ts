@@ -36,6 +36,9 @@ export function abrir<T>(s: string): T | undefined {
     return undefined;
   }
 }
+/** Para un archivo entero, como la copia diaria. Sin llave queda como estaba: vender va primero. */
+export const sellar = (texto: string) => (llave ? cerrar(texto) : texto);
+export const romperSello = (texto: string) => (cerrado(texto) ? abrir<string>(texto) : texto);
 const cerrado = (x: unknown): x is string => typeof x === 'string' && x.startsWith('z1:');
 /** El celular es la llave primaria del cliente: en el disco queda una marca que no se puede devolver. */
 const marca = (id: unknown) => (typeof id === 'string' && !id.startsWith('t:') ? `t:${b64(hmac(sha256, llave!, te.encode(id))).slice(0, 24)}` : id);

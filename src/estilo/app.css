@@ -3294,7 +3294,7 @@ button.arriba:active {
   }
   .pie-p .enlace {
     font-size: 1.0625rem;
-    min-height: 2.75rem;
+    min-height: max(2.75rem, 44px);
   }
 }
 
@@ -4657,7 +4657,7 @@ body:has(.ensayo) .encima > * {
   min-height: 2.875rem;
 }
 .enlace {
-  min-height: 2.75rem;
+  min-height: max(2.75rem, 44px);
 }
 @media (max-width: 599px) {
   .cab h1 {

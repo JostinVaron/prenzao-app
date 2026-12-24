@@ -3,7 +3,17 @@ name: Prueba en Android
 on:
   push:
     branches: ['v1-*', pruebas]
-    paths: ['android/**', 'src/nucleo/cobros.ts', 'src/nucleo/plata.ts', 'src/nucleo/cofre.ts', 'package-lock.json', 'capacitor.config.ts', 'pruebas/android.mjs', '.github/workflows/prueba-android.yml']
+    paths:
+      [
+        'android/**',
+        'src/nucleo/cobros.ts',
+        'src/nucleo/plata.ts',
+        'src/nucleo/cofre.ts',
+        'package-lock.json',
+        'capacitor.config.ts',
+        'pruebas/android.mjs',
+        '.github/workflows/prueba-android.yml',
+      ]
   workflow_dispatch:
 jobs:
   prueba:
