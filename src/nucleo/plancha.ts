@@ -65,13 +65,17 @@ export function planear(
       .filter((s) => s.at > 0 && s.at - desdeCocina(s.o) > 30_000 && s.at - desdeCocina(s.o) < 180 * 60000),
     dur = salidas.map((s) => (s.at - desdeCocina(s.o)) / 60000).sort((a, b) => a - b),
     mediana = dur.length > 2 ? Math.round(dur[dur.length >> 1]) : undefined;
-  const ult = salidas
-      .map((s) => s.at)
-      .filter((t) => x.ahora - t < 45 * 60000)
+  // el ritmo solo se mide cuando había fila: entre dos salidas seguidas, si el segundo ya estaba esperando cuando salió el primero.
+  // Contar los ratos sin clientes haría creer que la cocina es lenta.
+  const s2 = salidas.filter((s) => x.ahora - s.at < 3 * 3600_000).sort((a, b) => a.at - b.at),
+    huecos = s2
+      .slice(1)
+      .flatMap((s, i) => (desdeCocina(s.o) <= s2[i].at ? [(s.at - s2[i].at) / 60000] : []))
+      .filter((h) => h > 0.2)
       .sort((a, b) => a - b),
-    cada = ult.length > 3 ? (ult[ult.length - 1] - ult[0]) / 60000 / (ult.length - 1) : undefined;
+    cada = huecos.length > 2 ? huecos[huecos.length >> 1] : undefined;
   const cola = cocina.length + 1,
-    espera = cada ? Math.max(mediana ?? 0, Math.round(cola * cada)) : mediana;
+    espera = cada ? Math.max(mediana ?? 0, Math.round(cola * cada)) : cocina.length < 3 ? mediana : undefined; // con fila y sin ritmo medido no se inventa
   return {
     tandas,
     tarde: orden.filter((o) => va(o) >= x.meta).map((o) => ({ o, min: Math.floor(va(o) - x.meta) })),

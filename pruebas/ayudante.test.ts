@@ -84,10 +84,21 @@ describe('orden de la cocina', () => {
     expect(p.tandas[0].de.map((d) => d.o.number)).toEqual([2, 3, 4, 5]);
     expect(p.platos).toBe(5);
   });
-  it('el tiempo de espera sale del ritmo de hoy', () => {
-    const hoy = [40, 30, 20, 10].map((m, i) => ped(90 + i, m + 8, [['mex', 1]], { log: [{ status: 'listo', at: ya - m * 60000 }] as Pedido['log'] }));
-    const p = planear([ped(1, 1, [['mex', 1]])], hoy, { ahora: ya, meta: 12, productos: prod });
-    expect([p.mediana, p.cada, p.espera]).toEqual([8, 10, 20]);
+  const salio = (n: number, entro: number, listo: number) =>
+    ped(n, entro, [['mex', 1]], { log: [{ status: 'listo', at: ya - listo * 60000 }] as Pedido['log'] });
+  it('el tiempo de espera sale del ritmo de hoy cuando había fila', () => {
+    const p = planear([ped(1, 1, [['mex', 1]])], [salio(91, 48, 40), salio(92, 45, 36), salio(93, 42, 32), salio(94, 40, 28)], {
+      ahora: ya,
+      meta: 12,
+      productos: prod,
+    });
+    expect([p.mediana, p.cada, p.espera]).toEqual([10, 4, 10]);
+  });
+  it('los ratos sin clientes no cuentan como demora', () => {
+    const hoy = [salio(91, 98, 90), salio(92, 68, 60), salio(93, 38, 30), salio(94, 18, 10)];
+    const l = [1, 2, 3, 4].map((n) => ped(n, 1, [['mex', 1]]));
+    expect(planear(l, hoy, { ahora: ya, meta: 12, productos: prod }).espera).toBeUndefined();
+    expect(planear(l.slice(0, 1), hoy, { ahora: ya, meta: 12, productos: prod }).espera).toBe(8);
   });
   it('ofrece ayuda cuando toca', () => expect([hayAfan(4, 0), hayAfan(5, 0), hayAfan(2, 2)]).toEqual([false, true, true]));
 });

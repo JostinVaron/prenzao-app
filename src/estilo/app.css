@@ -1777,16 +1777,20 @@ textarea.entrada {
   background: var(--naranja);
   color: var(--papel);
 }
-.cosa.hecho .que {
+.cosa.cocido .que {
   text-decoration: line-through;
   text-decoration-thickness: 3px;
   color: var(--tenue);
 }
-.cosa.hecho .q {
+.cosa.cocido .q {
   background: var(--verde);
   color: var(--papel);
 }
-.cosa.hecho .fase {
+.cosa.cocido .fase,
+.cosa.cocido .nota-c {
+  display: inline-block; /* el tachado es para el plato, no para lo que dice debajo */
+}
+.cosa.cocido .fase {
   color: var(--verde);
 }
 .cosa .lleva {
@@ -1946,7 +1950,7 @@ textarea.entrada {
 .todos li.plancha button {
   color: #b23f00;
 }
-.todos li.hecho button {
+.todos li.cocido button {
   color: var(--tenue);
   text-decoration: line-through;
   text-decoration-thickness: 2px;

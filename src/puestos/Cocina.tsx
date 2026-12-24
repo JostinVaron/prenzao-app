@@ -40,6 +40,8 @@ const guardarFases = () => {
 const vistos = new Set<string>();
 const llave = (o: { id: string; cambios?: number }) => `${o.id}/${o.cambios ?? 0}`;
 const fase = (o: Pedido, i: R) => fases[`${o.id}/${i.id}/${i.productId}`];
+// «hecho» es la pantalla completa de «Ya está en cocina»: un plato no puede llamarse igual
+const clase = (f?: Fase) => (f?.e === 'hecho' ? 'cocido' : (f?.e ?? ''));
 const ponerFase = (o: Pedido, i: R, e?: Fase['e']) => {
   const k = `${o.id}/${i.id}/${i.productId}`;
   if (e) fases[k] = { e, at: Date.now() };
@@ -192,7 +194,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
     const f = fase(x, i),
       m = f ? minutos(f.at, ahora) : 0;
     return (
-      <div key={i.id} className={`cosa ${f?.e ?? ''}`}>
+      <div key={i.id} className={`cosa ${clase(f)}`}>
         <button
           type="button"
           data-g={primero ? 'cosa' : undefined}
@@ -290,7 +292,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
                   {x.customer?.urgent && <span className="nota-c">Con afán</span>}
                   <ul>
                     {x.items.map((i) => (
-                      <li key={i.id} className={fase(x, i)?.e ?? ''}>
+                      <li key={i.id} className={clase(fase(x, i))}>
                         <button type="button" onClick={() => tocar(x, i)}>
                           <b>{i.qty}</b>
                           <span>
