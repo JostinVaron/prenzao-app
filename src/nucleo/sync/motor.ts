@@ -510,8 +510,7 @@ class Motor {
     const fines: { id: string; at: number }[] = [];
     const cobros: { id: string; tx: string; valor: number; metodo: string; at: number }[] = [];
     await Promise.all(
-      filas.map(async ([d, seq, c, nivel]) => {
-        this.seqs.set(d, seq);
+      filas.map(async ([d, , c, nivel]) => {
         if (d.startsWith('g/')) {
           try {
             const x = JSON.parse(c);
@@ -537,6 +536,9 @@ class Motor {
       }),
     );
     for (const [t, l] of por) this.corregir(t, await recibirLote(t, l, debil, this.cfg.todo ? (id) => this.iguales.add(`${t}/${id}`) : undefined));
+    // Solo ahora, con todo ya fusionado y guardado: si se anotara antes, un cambio de aquí saldría «al día» sin llevar lo que acababa de llegar,
+    // el servidor lo aceptaría encima y un equipo sin señal se quedaría sin lo del otro.
+    for (const [d, seq] of filas) this.seqs.set(d, seq);
     if (llaves.length) void import('../pedidos').then(({ llaveDevolucion }) => llaves.forEach((g) => void llaveDevolucion(`web-${g.id}`, g.llave)));
     if (fines.length)
       void import('../pedidos').then(({ canceladoPorCliente }) => fines.forEach((g) => void canceladoPorCliente(`web-${g.id}`, g.at)));
@@ -576,18 +578,19 @@ class Motor {
       .slice(0, cuantos);
     const out: { v: Vuelo; m: object }[] = [];
     for (const it of cola) {
+      const d = await opaqueId(this.llaves!, it.key),
+        base = this.seqs.get(d) ?? 0; // antes de leer el registro: lo que se manda nunca puede saber menos que su base
       const fila = await db.table(it.table).get(it.id);
       if (!fila) {
         await db.table('outbox').delete(it.key);
         continue;
       }
       const r = sinLocal(fila);
-      const d = await opaqueId(this.llaves!, it.key);
       const c = await seal(this.llaves!, { t: it.table, r });
       const v: Vuelo = { key: it.key, at: it.at, d, c, t0: Date.now() };
       out.push({
         v,
-        m: { k: 'poner', n: ++this.n, d, base: this.seqs.get(d) ?? 0, c, pub: it.table === 'orders' ? estadoParaWeb(fila as Pedido) : undefined },
+        m: { k: 'poner', n: ++this.n, d, base, c, pub: it.table === 'orders' ? estadoParaWeb(fila as Pedido) : undefined },
       });
     }
     return out;
@@ -640,13 +643,13 @@ class Motor {
     if (verSincro().nivel === 2) for (const id of new Set(ids)) void mutar(t, id, (c) => c);
   }
   private async aplicarUna(d: string, seq: number, c: string, nivel?: number | null) {
-    this.seqs.set(d, seq);
     try {
       const p = await open<Paquete>(this.llaves!, c);
       this.corregir(p.t, await recibirLote(p.t, [p.r], nivel === 1 ? new Set([p.r]) : undefined));
     } catch {
       /* ilegible: gana la nuestra */
     }
+    this.seqs.set(d, seq);
   }
 
   /** Respaldo: si la red bloquea conexiones en vivo, se pregunta cada 2 s por HTTP. Mismas reglas. */
