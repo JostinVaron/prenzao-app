@@ -51,7 +51,7 @@ export function Pedido({ m, s, paso, punto, canal, setCanal, setSede, lineas, se
   );
   if (paso === 2) return (
     <main class="paso"><h1>¿Cómo lo quieres?</h1>
-      {canales.map((c) => <Grande key={c} t={c === 'aqui' ? `Comer aquí, en ${PUNTO[punto]}` : c === 'llevar' ? 'Paso por él' : 'A domicilio'} d={c === 'aqui' ? 'Te lo llevamos' : c === 'llevar' ? `Lo recoges en ${s.direccion}` : s.domicilio > 0 ? `Cuesta ${plata(s.domicilio)}` : 'Sin costo de envío'} on={como === c} fn={() => setCanal(c)} />)}
+      {canales.map((c) => <Grande key={c} t={c === 'aqui' ? `Comer aquí, en la ${PUNTO[punto].toLowerCase()}` : c === 'llevar' ? 'Paso por él' : 'A domicilio'} d={c === 'aqui' ? 'Te lo llevamos' : c === 'llevar' ? `Lo recoges en ${s.direccion}` : s.domicilio > 0 ? `Cuesta ${plata(s.domicilio)}` : 'Sin costo de envío'} on={como === c} fn={() => setCanal(c)} />)}
       {!punto && m.sedes.length > 1 && <><h2>¿Desde cuál sede?</h2>{m.sedes.map((x) => <Grande key={x.id} t={x.nombre} d={`${x.direccion}. ${estadoSede(x)}`} on={x.id === s.id} fn={() => setSede(x.id)} />)}</>}
       {s.abierto && s.para && <p class="aviso">{s.nombre} abre a las {h12(s.abre)}. Pagas ahora y lo hacemos de primero cuando abramos.</p>}
       {poco && <p class="aviso">El domicilio es desde {plata(s.minimo!)}. Te faltan {plata(s.minimo! - sub)}.</p>}
