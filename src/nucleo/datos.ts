@@ -324,11 +324,19 @@ export async function mutar<K extends NombreTabla>(
 export const guardar = <K extends NombreTabla>(t: K, fila: Tablas[K]) => mutar(t, fila.id, () => fila) as Promise<Tablas[K]>;
 export const cambiar = <K extends NombreTabla>(t: K, id: string, c: Partial<Tablas[K]>) => mutar(t, id, (cur) => cur && { ...cur, ...c });
 
-/** Aplica lo que llegó de otros equipos, en una sola escritura por tabla. */
-/** Aplica lo que llegó. Devuelve los registros que venían de un equipo sin mando y no se aceptaron completos. */
-export async function recibirLote(t: NombreTabla, crudas: Sinc[], sinMando?: Set<Sinc>): Promise<string[]> {
+/** Lo que solo vive en este equipo y nunca viaja. */
+export const sinLocal = (x: Sinc) => {
+  const { photo, lastNudgeAt, ...r } = x as Sinc & { photo?: unknown; lastNudgeAt?: unknown };
+  void photo;
+  void lastNudgeAt;
+  return r;
+};
+
+/** Aplica lo que llegó de otros equipos, en una sola escritura por tabla. Devuelve los registros que venían de un equipo sin mando y no se aceptaron completos. */
+export async function recibirLote(t: NombreTabla, crudas: Sinc[], sinMando?: Set<Sinc>, yaEsta?: (id: string) => void): Promise<string[]> {
   const nuevas: Sinc[] = [],
-    corregir: string[] = [];
+    corregir: string[] = [],
+    llego = new Map<string, Sinc>();
   await db.transaction('rw', db.table(t), async () => {
     const ids = [...new Set(crudas.map((c) => c.id))],
       de = new Map(((await db.table(t).bulkGet(ids)) as (Sinc | undefined)[]).map((x, i) => [ids[i], x])),
@@ -343,9 +351,11 @@ export async function recibirLote(t: NombreTabla, crudas: Sinc[], sinMando?: Set
         if (l.corrige) corregir.push(f.id);
       }
       por.set(f.id, fusionar(t, y, f));
+      if (yaEsta) llego.set(f.id, f);
     }
     for (const [id, x] of por) {
       const l = de.get(id);
+      if (yaEsta && x && llego.has(id) && igual(sinLocal(x), llego.get(id))) yaEsta(id);
       if (x && (!l || !igual(x, l))) nuevas.push(x);
     }
     if (nuevas.length) await db.table(t).bulkPut(nuevas);

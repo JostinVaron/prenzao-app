@@ -67,7 +67,7 @@ Qué exige un sistema serio: [OWASP ASVS](https://owasp.org/www-project-applicat
 
 | # | Sí o sí | Prueba |
 |---|---|---|
-| 33 | Se trabaja sin internet y al volver todo queda igual en todos los equipos | P `estres`, `insumos` |
+| 33 | Se trabaja sin internet y al volver todo queda igual en todos los equipos. El primer pedido de un equipo recién conectado llega a los demás en menos de 2 s | P `estres`, `insumos` |
 | 34 | Dos personas cambian lo mismo y ninguna pisa a la otra | M |
 | 35 | Nombre, celular y dirección quedan cerrados con llave en el disco, y la copia diaria también | P `cofre`, A |
 | 36 | La llave la guarda el almacén de llaves de Android | A |

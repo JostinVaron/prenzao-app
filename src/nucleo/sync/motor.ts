@@ -6,7 +6,7 @@
 //  · El contenido viaja cifrado; el servidor no puede leerlo.
 import { daIgual } from '../calma';
 import { cofrePerdido } from '../cofre';
-import { db, mem, mutar, onCambioLocal, recibirLote, verAjustes } from '../datos';
+import { db, mem, mutar, onCambioLocal, recibirLote, sinLocal, verAjustes } from '../datos';
 import { SERVIDORES as DE_SIEMPRE } from '../ambiente';
 import { abrirLlave, cerrarLlave } from '../boveda';
 import { menuPublico, pedidoDeWeb, estadoParaWeb, type CrudoWeb } from '../web';
@@ -119,14 +119,21 @@ class Motor {
   }
   private llave = () => `${this.llaves!.clave}.${this.cfg.ficha}`;
 
-  /** Pone en la cola todo lo de este equipo: servidor nuevo, llave nueva o respaldo recuperado. */
+  /** Lo que el servidor acaba de mandar y aquí está igual: no hay que devolvérselo. Solo se lleva mientras se pone al día por primera vez. */
+  private iguales = new Set<string>();
+  /** Pone en la cola lo que el servidor no tiene: servidor nuevo, llave nueva o respaldo recuperado. */
   async republicar() {
     for (const t of TABLAS) {
       if (t === 'devices') continue;
       const ids = (t === 'customers' ? (await db.table(t).toArray()).map((x) => x.id) : await db.table(t).toCollection().primaryKeys()) as string[]; // el celular está cerrado: la marca del disco no sirve
       const ya = new Set((await db.table('outbox').toArray()).map((x) => x.key));
-      await db.table('outbox').bulkPut(ids.filter((id) => !ya.has(`${t}/${id}`)).map((id) => ({ key: `${t}/${id}`, table: t, id, at: 1 })));
+      await db
+        .table('outbox')
+        .bulkPut(
+          ids.filter((id) => !ya.has(`${t}/${id}`) && !this.iguales.has(`${t}/${id}`)).map((id) => ({ key: `${t}/${id}`, table: t, id, at: 1 })),
+        );
     }
+    this.iguales.clear();
     this.pronto(20);
   }
   /** Se perdió o se robaron un equipo: llave nueva. Los demás quedan por fuera hasta escanear otra vez. */
@@ -434,6 +441,7 @@ class Motor {
       if (m.epoca !== this.cfg.epoca) {
         // servidor nuevo para este equipo: se le entrega todo lo que hay aquí
         this.seqs.clear();
+        this.iguales.clear();
         this.cfg = { ...this.cfg, epoca: m.epoca, seq: 0, todo: 1 };
         await this.guardarCfg();
       }
@@ -498,7 +506,7 @@ class Motor {
         }
       }),
     );
-    for (const [t, l] of por) this.corregir(t, await recibirLote(t, l, debil));
+    for (const [t, l] of por) this.corregir(t, await recibirLote(t, l, debil, this.cfg.todo ? (id) => this.iguales.add(`${t}/${id}`) : undefined));
     if (llaves.length) void import('../pedidos').then(({ llaveDevolucion }) => llaves.forEach((g) => void llaveDevolucion(`web-${g.id}`, g.llave)));
     if (fines.length)
       void import('../pedidos').then(({ canceladoPorCliente }) => fines.forEach((g) => void canceladoPorCliente(`web-${g.id}`, g.at)));
@@ -531,10 +539,10 @@ class Motor {
   }
   private async preparar(cuantos: number): Promise<{ v: Vuelo; m: object }[]> {
     const volando = new Set([...this.vuelos.values()].map((v) => v.key));
-    // los pedidos primero: la cocina no espera a la contabilidad
+    // lo de ahora antes que lo repetido (at 1), y los pedidos primero: la cocina no espera a la contabilidad
     const cola = (await db.table('outbox').orderBy('at').reverse().limit(400).toArray())
       .filter((x) => !volando.has(x.key))
-      .sort((a, b) => Number(b.table === 'orders') - Number(a.table === 'orders') || a.at - b.at)
+      .sort((a, b) => Number(b.at > 1) - Number(a.at > 1) || Number(b.table === 'orders') - Number(a.table === 'orders') || a.at - b.at)
       .slice(0, cuantos);
     const out: { v: Vuelo; m: object }[] = [];
     for (const it of cola) {
@@ -543,9 +551,7 @@ class Motor {
         await db.table('outbox').delete(it.key);
         continue;
       }
-      const { photo, lastNudgeAt, ...r } = fila;
-      void photo;
-      void lastNudgeAt;
+      const r = sinLocal(fila);
       const d = await opaqueId(this.llaves!, it.key);
       const c = await seal(this.llaves!, { t: it.table, r });
       const v: Vuelo = { key: it.key, at: it.at, d, c, t0: Date.now() };
@@ -644,6 +650,7 @@ class Motor {
       this.entrada = this.entrada.then(async () => {
         if (r.epoca !== this.cfg.epoca) {
           this.seqs.clear();
+          this.iguales.clear();
           this.cfg = { ...this.cfg, epoca: r.epoca, seq: 0, todo: 1 };
         }
         for (const x of r.r) await this.respuesta(x);

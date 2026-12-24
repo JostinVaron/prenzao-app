@@ -106,10 +106,11 @@ async def main():
         # 3. un equipo que llega nuevo trae todo
         t = time.time(); p = await equipo(N); await p.evaluate("pz.ajustar({onboarded:true,sede:'trailer'})"); await unir(a, p)
         await p.wait_for_function(f"pz.mem.orders.m.size>={len(ids)}", timeout=30000); ok(True, f'un equipo nuevo trae los {len(ids)} pedidos en {time.time()-t:.1f} s')
+        await p.wait_for_function("pz.estado().conexion==='enVivo'"); t = time.time(); i = await p.evaluate(VENDER, 3); await a.wait_for_function('i=>pz.mem.orders.m.has(i)', arg=i, timeout=15000); t = time.time() - t; n = await p.evaluate("pz.db.table('outbox').count()"); ok(t < 2 and n < 50, f'recién conectado, su primer pedido llega a los demás en {t:.2f} s y no reenvía lo que ya está ({n} en cola)')
         # 4. respaldo: una red que bloquea las conexiones en vivo
         c = await b.new_context(service_workers='block'); await c.add_init_script(f"localStorage.setItem('prenzao.servidor','{SRV}');window.WebSocket=class{{constructor(){{this.readyState=0;setTimeout(()=>this.onerror&&this.onerror(),30)}}send(){{}}close(){{}}}}")
         p = await c.new_page(); await p.goto(APP); await p.wait_for_function('window.pz'); await p.evaluate("pz.ajustar({onboarded:true,sede:'trailer'})"); await unir(a, p)
-        await p.wait_for_function(f"pz.mem.orders.m.size>={len(ids)}", timeout=40000); i = await p.evaluate(VENDER, 5); await a.wait_for_function("i=>pz.mem.orders.m.has(i)", arg=i, timeout=15000); ok(True, 'con la conexión en vivo bloqueada también recibe y envía')
+        await p.wait_for_function(f"pz.mem.orders.m.size>={len(ids)}", timeout=40000); i = await p.evaluate(VENDER, 5); t = time.time(); await a.wait_for_function("i=>pz.mem.orders.m.has(i)", arg=i, timeout=15000); t = time.time() - t; ok(t < 6, f'con la conexión en vivo bloqueada también recibe, y envía en {t:.1f} s')
         s, r = await ahttp('/api/pedido', {'idem': str(uuid.uuid4()), 'sede': 'trailer', 'canal': 'aqui', 'items': [{'id': platos[0], 'qty': 1, 'precio': 1}], 'nombre': 'x', 'pago': 'llave'}); ok(s == 201 and r['total'] > 10000, 'el precio lo pone el servidor, no el celular del cliente')
         await b.close()
     print(f'\n{len(MAL)} fallas'); sys.exit(bool(MAL))
