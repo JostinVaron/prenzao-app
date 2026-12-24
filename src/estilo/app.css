@@ -628,6 +628,9 @@ button.reng:not([aria-pressed])::after {
   max-width: 28rem;
   color: var(--tenue);
 }
+.vacio .acc3 {
+  justify-content: center;
+}
 .vacio.claro {
   color: var(--papel);
 }
