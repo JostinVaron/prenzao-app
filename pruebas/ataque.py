@@ -42,7 +42,7 @@ async def main():
         mn=json.dumps(http('/api/menu')[1]); ok('@prenzao123' not in mn and 'Jostin' not in mn and '@prenzao123' not in http('/')[1],'ni la llave ni el nombre del titular salen en público')
         x1=pide(ip='5.5.5.1',cel='3070000001')[1]; x2=pide(ip='5.5.5.2',cel='3070000002')[1]; tx=f"Recibiste ${x1['total']} de PEDRO"; av('d1',tx); x3=pide(ip='5.5.5.3',cel='3070000003')[1]; ok(x3['total']!=x1['total'],'un valor recién pagado no se reusa'); av('d2',tx); ok(sum(1 for z in (x1,x2,x3) if http('/api/pedido/'+z['id'])[1].get('pagado'))==1,'el mismo aviso con otro número no paga un segundo pedido')
         ok(http(ru.replace('?timbre','?x'),crudo=b'x'*3_000_000,hd=A)[0] in (400,413),'un envío gigante se corta'); ok(http('/api/pedido',crudo=b'{"idem":')[0] in (400,500),'basura no la tumba'); ok(http('/api/vivo')[0]==200,'y sigue viva')
-        for x in ('/../../etc/passwd','/.env','/wrangler.jsonc','/api/%2e%2e/','/.git/config'): s,r,_=http(x); ok(s in (200,404) and 'root:' not in str(r) and 'ACTIVACION' not in str(r) and '[core]' not in str(r),f'{x} no muestra nada')
+        for x in ('/../../etc/passwd','/.env','/wrangler.jsonc','/api/%2e%2e/','/.git/config'): s,r,_=http(x); ok(s in (200,404) and 'root:x:' not in str(r) and 'ACTIVACION' not in str(r) and '[core]' not in str(r),f'{x} no muestra nada')
         await b.close()
     print(len(M),'fallas',M)
 asyncio.run(main())
