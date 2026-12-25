@@ -9,7 +9,7 @@ def ok(c,m): print('OK   ' if c else 'FALLA',m); c or M.append(m)
 async def main():
     async with async_playwright() as pw:
         b=await pw.chromium.launch(); c,p=await equipo(b,w=1333,h=800); v=lambda q,cod,sede,para='':q.evaluate("async([codigo,sede,para])=>(await pz.motor.sala('regalo',{codigo,sede,para:para||undefined}))?.estado",[cod,sede,para])
-        g=await b.new_page(); g.on('pageerror',lambda e:M.append(str(e))); await g.goto(SRV+'/?regalo=PRUEBA23'); ok('disponible' in await g.inner_text('body') and await g.inner_text('h1')=='Prueba','el QR abre la tarjeta con el nombre')
+        g=await b.new_page(); g.on('pageerror',lambda e:M.append(str(e))); await g.goto(SRV+'/?regalo=PRUEBA23'); await g.wait_for_selector('.rg'); await g.wait_for_timeout(900); await g.locator('.rg').press('Enter'); await g.wait_for_timeout(5200); ok('disponible' in await g.inner_text('body') and await g.inner_text('h1')=='Prueba','el QR abre la tarjeta con el nombre')
         await g.goto(SRV+'/?regalo=NOEXISTE'); ok('regalo está disponible' not in await g.inner_text('body') and await g.locator('.cab').count()==1,'un código inventado abre la página de siempre')
         ok(await v(p,'NOEXISTE','tunal')=='no','la caja no acepta un código inventado'); ok(await v(p,'PRUEBA23','trailer')=='otra','ni en Express')
         await adentro(p); await p.get_by_role('button',name='Caja').first.click(); await p.wait_for_selector('.tm-g'); 

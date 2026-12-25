@@ -2,6 +2,7 @@
 // Solo guarda la huella del código, nunca el código: con este archivo no se puede armar un cupón.
 import logo from '../web/marca/logo.json';
 import gota from '../web/marca/gota.json';
+import { GUION } from './destapar';
 
 const DE: Record<string, [string, 'n' | 'e' | 'd' | 'c', string]> = {
   '16feb7c97e84033f5a505f1cf6c2886e2874222ef6f8282551a90cce7a85d739': ['Abuelo', 'n', 'prenzado-de-la-casa'],
@@ -45,6 +46,10 @@ export async function tarjeta(req: Request, u: URL, usado?: (h: string) => Promi
       py = 4 + 2 * a * (1 - a) * 34;
     return `<g transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) scale(.115)"><path class="luz" style="animation-delay:${(i * 0.37).toFixed(2)}s" fill="${luces[i % 3]}" transform="translate(-64 0)" d="${gota.d}"/></g>`;
   }).join('');
+  // el regalo cerrado solo sale si todavía sirve; ya usado, la tarjeta abre derecho
+  const clave = crypto.randomUUID().replace(/-/g, ''),
+    acento = { n: '#E1A526', e: '#E65404', d: '#E65404', c: '#E1A526' }[col],
+    datos = JSON.stringify({ n, col, b, t, p, acc: acento, pan: logo.pan, gota: gota.d, logo: logo.d, vb: logo.vb });
   const html = `<!doctype html><html lang="es-CO"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="${b}"><title>Un regalo para ${n} | Prenzao</title><link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="preload" as="font" type="font/woff2" crossorigin href="/letra/Prenzao-Bold.woff2"><style>
 @font-face{font-family:Prenzao;src:url(/letra/Prenzao-Bold.woff2)}@font-face{font-family:PS;src:url(/letra/PrenzaoSans-Regular.woff2)}@font-face{font-family:PS;font-weight:700;src:url(/letra/PrenzaoSans-Bold.woff2)}
 *{box-sizing:border-box;margin:0}body{background:${b};color:${t};font:400 1.125rem/1.4 PS,Arial,sans-serif;min-height:100svh;display:flex;flex-direction:column;align-items:center;text-align:center;overflow-x:hidden}
@@ -58,15 +63,16 @@ h2{font:400 clamp(1.6rem,8vw,2.1rem)/1.08 Prenzao;color:${r}}
 .est{display:inline-block;background:${t};color:${b};font-weight:700;padding:.45rem 1.1rem;border-radius:1.2rem 1.1rem 1.25rem 1.05rem}
 a{display:block;text-decoration:none;font:400 1.35rem/1 Prenzao;padding:1.05rem 1rem;border-radius:1.5rem 1.35rem 1.55rem 1.3rem;margin-top:.7rem}a.uno{background:${p};color:${b}}a.dos{color:${t};box-shadow:inset 0 0 0 2.5px ${t}}a:focus-visible{outline:3px solid ${t};outline-offset:3px}
 .ter{text-align:left;margin-top:1.6rem;padding-top:1.2rem;border-top:2.5px solid ${t}}h3{font:400 1.35rem/1.1 Prenzao;margin-bottom:.6rem}ul{padding-left:1.15rem}li{margin-bottom:.45rem;font-size:1.0625rem}small{display:block;font-size:1rem;margin-top:1.3rem}
-@media(prefers-reduced-motion:no-preference){.ar{animation:ar .7s 1s cubic-bezier(.2,1.3,.4,1) both}.ab{animation:ab .7s 1s cubic-bezier(.2,1.3,.4,1) both}.re>*{animation:sale .45s both}.re>:nth-child(1){animation-delay:1.25s}.re>:nth-child(2){animation-delay:1.35s}.re>:nth-child(3){animation-delay:1.5s}.re>:nth-child(4){animation-delay:1.65s}.luz{animation:luz 2.6s ease-in-out infinite}}
-@keyframes ar{from{transform:translateY(var(--c,11rem))}}@keyframes ab{from{transform:translateY(calc(var(--c,11rem)*-1))}}@keyframes sale{from{opacity:0;transform:scale(.9)}}@keyframes luz{50%{opacity:.35}}
-</style></head><body><svg class="guia" viewBox="0 0 400 46" aria-hidden="true"><path d="M0 4Q66.7 38 133.4 4Q200 38 266.8 4Q333.5 38 400 4" fill="none" stroke="${t}" stroke-width="2"/>${luz}</svg>
+@media(prefers-reduced-motion:no-preference){.luz{animation:luz 2.6s ease-in-out infinite}}
+@keyframes luz{50%{opacity:.35}}
+.j,.j body{background:#241B13}.j body>*,.j main>*,.j .re>*{visibility:hidden}.rg,.j .rg{visibility:visible;position:fixed;inset:0;z-index:9;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:0}.otra{font:700 1.0625rem/1 PS;color:${t};background:none;border:0;padding:1rem;margin-top:.5rem;text-decoration:underline;text-underline-offset:.25em;cursor:pointer}
+</style>${at ? '' : `<script nonce="${clave}">document.documentElement.className='j'</script>`}</head><body><svg class="guia" viewBox="0 0 400 46" aria-hidden="true"><path d="M0 4Q66.7 38 133.4 4Q200 38 266.8 4Q333.5 38 400 4" fill="none" stroke="${t}" stroke-width="2"/>${luz}</svg>
 <svg class="logo" viewBox="0 0 ${logo.vb[0]} ${logo.vb[1]}" role="img" aria-label="Prenzao"><path fill-rule="evenodd" d="${logo.d}"/></svg>
 <main>${pan('ar')}<section class="re"><p>Feliz Navidad,</p><h1>${n}</h1><img src="/fotos/${foto}.webp" alt="" width="800" height="600"><h2>100% de regalo<br>en tu pedido</h2></section>${pan('ab')}
 <div class="cod">${at ? `<span class="est">Este regalo ya se usó. ¡Gracias por venir!</span>` : `<span class="est">Tu regalo está disponible</span><p style="margin-top:1rem">Muestra tu cupón o di este código en la caja</p><b>${cod}</b><p>Hasta $100.000, para una persona</p>`}</div>
-<a class="uno" href="/carta">Antójate con la carta</a><a class="dos" href="https://www.instagram.com/prenzaocol/" rel="noopener">Síguenos en @prenzaocol</a>
+<a class="uno" href="/carta">Antójate con la carta</a><a class="dos" href="https://www.instagram.com/prenzaocol/" rel="noopener">Síguenos en @prenzaocol</a>${at ? '' : '<button class="otra" type="button">Destapar otra vez</button>'}
 <section class="ter"><h3>Términos del regalo</h3><ul><li>El descuento máximo es de $100.000 en comida. Lo que pase de ese valor lo pagas tú.</li><li>Se puede usar desde que abra Prenzao Tunal.</li><li>Para redimirlo, presenta el cupón o su código en la caja.</li><li>Es de uso individual: para la persona del cupón, en un solo pedido.</li><li>Sirve una sola vez, con el cupón o con el código.</li><li>Vale solo en Prenzao Tunal. El domicilio se paga aparte.</li><li>No se cambia por plata. Si gastas menos, no queda saldo.</li></ul></section>
-<small>Cra 26 No. 48C-07 Sur, Local 01<br>1 pm a 10 pm<br>Imagen de referencia</small></main></body></html>`;
+<small>Cra 26 No. 48C-07 Sur, Local 01<br>1 pm a 10 pm<br>Imagen de referencia</small></main>${at ? '' : `<script nonce="${clave}">window.PZ=${datos};${GUION}</script>`}</body></html>`;
   return new Response(html, {
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -75,8 +81,7 @@ a{display:block;text-decoration:none;font:400 1.35rem/1 Prenzao;padding:1.05rem 
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
       'referrer-policy': 'no-referrer',
-      'content-security-policy':
-        "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      'content-security-policy': `default-src 'none'; script-src 'nonce-${clave}'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
       'strict-transport-security': 'max-age=31536000; includeSubDomains',
     },
   });
