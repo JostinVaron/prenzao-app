@@ -2,7 +2,7 @@
 # Todas las pruebas de punta a punta, cada una con su servidor limpio. Así corren antes de publicar en prenzao.com.
 #   bash pruebas/todo.sh            todas
 #   bash pruebas/todo.sh carta      una
-cd "$(dirname "$0")/.."; set -u
+cd "$(dirname "$0")/.."; set -u; export TZ=America/Bogota # los equipos simulados están en Bogotá, corra donde corra
 PIDS=(); trap 'rm -f "$SIGUE" 2>/dev/null; pkill -f "vite preview.*[4]180"; kill ${PIDS[@]:-} 2>/dev/null; pkill -f "wrangler.*8787" 2>/dev/null' EXIT
 VITE_PRUEBA=1 npx vite build --outDir /tmp/prenzao-prueba --emptyOutDir >/dev/null || exit 1
 (cd servidor && npx vite build >/dev/null) || exit 1
