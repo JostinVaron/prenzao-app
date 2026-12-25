@@ -2811,3 +2811,8 @@ button.donde b::after {
   hyphens: auto;
   overflow-wrap: anywhere;
 }
+/* logo, título, sedes y pie empiezan en la misma línea */
+.cab > .ancho,
+.pie > .ancho {
+  max-width: none;
+}
