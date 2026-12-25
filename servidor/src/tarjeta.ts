@@ -11,12 +11,12 @@ const DE: Record<string, [string, 'n' | 'e' | 'd' | 'c', string]> = {
   e871fa2db396b0948faf6de070952328540f042b619ac5bcf178a505b81e8b6d: ['Abuela', 'n', 'hotdog-especial'],
   c582c5ac49618b5dae28b8d1b658d83bb0eb8d0cadcc3f2a3f6c3da942422149: ['Prueba', 'n', 'prenzado-de-la-casa'],
 };
-// fondo, letra, panes, realce y luces: las mismas combinaciones del cupón impreso
+// fondo, letra, panes, realce y luces: las combinaciones del cupón, con los tonos de pantalla
 const COLOR = {
-  n: ['#E65404', '#F7F0E2', '#EFDBB4', '#30261D', ['#E1A526', '#F7F0E2', '#30261D']],
-  e: ['#30261D', '#F7F0E2', '#EFDBB4', '#E1A526', ['#E65404', '#E1A526', '#F7F0E2']],
-  d: ['#E1A526', '#30261D', '#30261D', '#30261D', ['#E65404', '#F7F0E2', '#30261D']],
-  c: ['#EFDBB4', '#30261D', '#E65404', '#30261D', ['#E65404', '#E1A526', '#006939']],
+  n: ['#E65404', '#FBEED1', '#EFDBB4', '#241B13', ['#E1A526', '#FBEED1', '#241B13']],
+  e: ['#241B13', '#FBEED1', '#EFDBB4', '#E1A526', ['#E65404', '#E1A526', '#FBEED1']],
+  d: ['#E1A526', '#241B13', '#241B13', '#241B13', ['#E65404', '#FBEED1', '#241B13']],
+  c: ['#EFDBB4', '#241B13', '#E65404', '#241B13', ['#E65404', '#E1A526', '#006939']],
 } as const;
 export const huellaDe = async (c: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`prenzao-regalo:${c}`)))]

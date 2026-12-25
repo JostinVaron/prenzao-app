@@ -1,9 +1,9 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { pedirPermiso } from '../acceso/Autorizar';
 import { Signo } from '../marca/Signo';
 import { agotadoEn, CATEGORIAS, COMBO, EXTRAS, llano, precioEn, visibleEn } from '../nucleo/carta';
 import { masVendidos, resumenItems, saldo, sinPagar, unidades, valorRenglon } from '../nucleo/cuentas';
-import { anotar, cortoId, mem, PRACTICA, useCarta, useNegocio, useSede, useTabla, verSede } from '../nucleo/datos';
+import { anotar, mem, useCarta, useNegocio, useSede, useTabla, verSede } from '../nucleo/datos';
 import { celular, dinero, hora, limpiar, plural, soloDigitos } from '../nucleo/formato';
 import { useAhora, useAncho, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
 import { leerWhatsApp } from '../nucleo/lector';
@@ -13,7 +13,7 @@ import { sonar } from '../nucleo/sonido';
 import type { Canal, Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { Cobrar, type Cobrado } from '../ui/cobrar';
 import { Mirar } from '../ui/arriba';
-import { motor, useEsperan, type Esperando } from '../nucleo/sync/estado';
+import { useEsperan, type Esperando } from '../nucleo/sync/estado';
 import { Burbuja } from '../ui/burbuja';
 import {
   aBorrador,
@@ -32,7 +32,6 @@ import {
   useEspera,
   verComanda,
 } from '../ui/comanda';
-import { Escaner } from '../ui/escaner';
 import { Foto } from '../ui/foto';
 import { Hecho } from '../ui/hecho';
 import {
@@ -61,6 +60,7 @@ type Ruta = {
   id?: string;
   hecho?: { numero: string; titulo: string; cambio: number; tono: 'naranja' | 'verde' };
 };
+const Cupon = lazy(() => import('../ui/cupon').then((m) => ({ default: m.Cupon })));
 let compartido: string | null = null;
 alCompartir((t) => {
   compartido = t;
@@ -159,7 +159,7 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
     const reg = verComanda().regalo;
     if (reg) {
       // se gasta en el servidor antes de crear el pedido: dos cajas a la vez no usan el mismo cupón
-      const x = await pedirRegalo(reg.codigo, reg.para);
+      const x = await (await import('../ui/cupon')).pedirRegalo(reg.codigo, reg.para);
       if (x?.estado !== 'sirve') {
         if (x) ponerComanda({ regalo: undefined });
         sonar('no');
@@ -751,7 +751,11 @@ function Cuenta({ cobrar, guardar, borrar, espera }: { cobrar: () => void; guard
         </Boton>
       </div>
       <Cambiar r={ed} cerrar={() => setEd(null)} />
-      <Cupon abierta={cupon} cerrar={() => setCupon(false)} />
+      {cupon && (
+        <Suspense>
+          <Cupon abierta cerrar={() => setCupon(false)} />
+        </Suspense>
+      )}
       <Otros abierta={otros} cerrar={() => setOtros(false)} />
       {datos && (
         <Datos
@@ -836,56 +840,6 @@ function Cambiar({ r, cerrar }: { r: R | null; cerrar: () => void }) {
       <Campo t="Otra indicación">
         <input className="entrada" autoComplete="off" value={libre} onChange={(e) => setLibre(e.target.value)} />
       </Campo>
-    </Hoja>
-  );
-}
-
-const pedirRegalo = async (codigo: string, para?: string) =>
-  PRACTICA ? null : (await motor()).sala<{ estado: 'sirve' | 'usado' | 'no' | 'otra'; at?: number }>('regalo', { codigo, para, sede: verSede().id });
-/** Se escanea el QR del cupón o se escribe el código que trae al lado. */
-function Cupon({ abierta, cerrar }: { abierta: boolean; cerrar: () => void }) {
-  const c = useComanda();
-  const probar = async (t: string) => {
-    const codigo = (t.match(/[?&]regalo=([\w-]+)/)?.[1] ?? (/^[\w -]{8,12}$/.test(t.trim()) ? t : '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!codigo) return false;
-    const x = await pedirRegalo(codigo);
-    if (x?.estado === 'sirve') {
-      ponerComanda({ regalo: { codigo, para: cortoId() + cortoId() }, descuento: 0 });
-      toque.success();
-      sonar('cobrado');
-      cerrar();
-      return true;
-    }
-    sonar('no');
-    avisar(
-      !x
-        ? 'Para revisar el cupón se necesita internet'
-        : x.estado === 'usado'
-          ? `Ese cupón ya se usó el ${new Date(x.at!).toLocaleString('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}`
-          : x.estado === 'otra'
-            ? 'Ese cupón solo sirve en Prenzao Tunal'
-            : 'Ese cupón no es nuestro',
-      'ojo',
-    );
-    await new Promise((f) => setTimeout(f, 2500)); // la cámara lo sigue viendo: que no repita el aviso
-    return false;
-  };
-  return (
-    <Hoja abierta={abierta} tono="naranja" cerrar={cerrar} titulo="Cupón de regalo" sub="Cubre toda la comida del pedido. Sirve una sola vez.">
-      {c.regalo ? (
-        <Boton
-          ancho
-          tono="suave"
-          onClick={() => {
-            ponerComanda({ regalo: undefined });
-            cerrar();
-          }}
-        >
-          Quitar el cupón
-        </Boton>
-      ) : (
-        abierta && <Escaner probar={probar} boton="Usar el cupón" escrito="O escribe el código" falla="" />
-      )}
     </Hoja>
   );
 }
