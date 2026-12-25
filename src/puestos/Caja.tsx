@@ -115,7 +115,7 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
       fee: null,
       descuento: 0,
       regalo: undefined,
-      note: '',
+      note: limpiar(l.note ?? ''),
       source: l.structured ? 'link' : 'whatsapp',
       editando: undefined,
       pagaCon: l.payMethod ? { metodo: l.payMethod, cuenta: l.payAccount, billete: l.cashReceived } : undefined,

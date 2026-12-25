@@ -1,11 +1,11 @@
-// La barra viva. Quieta es la cinta Prenzao; con un pedido andando, lo que importa va prensado entre los panes del logo
+// La barra viva. Con un pedido andando, lo que importa va prensado entre los panes del logo
 // y la barra se va llenando con la ola de la marca. Mira el estado real del pedido, no hace cuánto se pidió.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import type { Seguimiento } from '../src/tipos';
-import { memoria, plata, useSeguir, type Linea, type Menu } from './datos';
+import { memoria, plata, useSeguir, type Linea } from './datos';
 import { desfase, reloj, useTic } from './Pago';
-import { GotaS, Logo, Pan, Prensado, vibra } from './piezas';
+import { GotaS, Pan, Prensado, vibra } from './piezas';
 
 export interface Ultimo {
   id: string;
@@ -67,21 +67,7 @@ const Mordido = () => (
   </span>
 );
 
-export function Barra({
-  m,
-  n,
-  total,
-  ir,
-  repetir,
-  en,
-}: {
-  m: Menu;
-  n: number;
-  total: number;
-  ir: (r: string) => void;
-  repetir: (l: Linea[]) => void;
-  en: string;
-}) {
+export function Barra({ ir, en }: { ir: (r: string) => void; en: string }) {
   const [u, setU] = useState<Ultimo | null>(null);
   useEffect(() => {
     setU(ultimo());
@@ -187,54 +173,6 @@ export function Barra({
       </aside>
     );
   }
-  if (en.startsWith('/pedido') || en === '/carta' || /^\/[1-6]/.test(en)) return null;
-  if (n > 0)
-    return (
-      <aside class="viva v-d">
-        <button type="button" class="v-b" onClick={() => ir('/pedido')}>
-          <Prensado quieto>{`${n}`}</Prensado>
-          <span class="v-t">
-            <b>Tu pedido te está esperando</b>
-            <small>{plata(total)}. Toca para seguir</small>
-          </span>
-        </button>
-      </aside>
-    );
-  if (en !== '/') return null;
-  const x = !u || no0(u) ? memoria.leer<{ sede: string; l: Linea[] } | null>('pz.siempre', null) : null,
-    de = x?.l?.map((l) => m.platos.find((y) => y.id === l.id)?.corto).filter(Boolean) ?? [];
-  if (x && de.length && de.length === x.l.length)
-    return (
-      <aside class="viva v-d">
-        <button type="button" class="v-b" onClick={() => repetir(x.l)}>
-          <Mordido />
-          <span class="v-t">
-            <b>¿Lo mismo de la otra vez?</b>
-            <small>{de.join(', ')}</small>
-          </span>
-        </button>
-      </aside>
-    );
   return null;
-}
-/** La cinta Prenzao del manual: logo, gota y frase entre rieles de ola. */
-export function Cinta({ l }: { l: string[] }) {
-  const una = ['Bien prenzao', ...l, 'Sazón al momento', ...l];
-  const tira = (k: number) => (
-    <span class="ci-t" key={k} aria-hidden={k > 0}>
-      {una.map((t, j) => (
-        <span key={j}>
-          <Logo c="ci-l" />
-          {t.toUpperCase()}
-          <GotaS c="ci-g" />
-        </span>
-      ))}
-    </span>
-  );
-  return (
-    <aside class="cinta" aria-label={una.slice(0, 2).join('. ')}>
-      <div class="ci-r">{[0, 1, 2].map(tira)}</div>
-    </aside>
-  );
 }
 const no0 = (u: Ultimo) => u.cerrado === 'entregado' || u.cerrado === 'cancelado' || u.cerrado === 'vencido';

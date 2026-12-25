@@ -1,11 +1,8 @@
 // Título y descripción de cada página: los usan el navegador, Google y el que recibe el enlace por WhatsApp.
 const D = 'Prenzaos, hamburguesas, hot dogs, salchipapas y patacones hechos al momento en Bogotá. Pide a domicilio, para llevar o desde tu mesa.';
 const T: Record<string, [string, string]> = {
-  '/': ['Prenzao | Sazón colombiano, bien prenzao', D],
-  '/carta': [
-    'Carta y precios | Prenzao',
-    'Todos los prenzaos, hamburguesas, hot dogs, salchipapas, patacones y bebidas, con su precio. Ármalo a tu gusto y pídelo.',
-  ],
+  '/': ['Prenzao | Prenzaos y comidas rápidas en Bogotá', D],
+  '/carta': ['Carta y precios | Prenzao', 'Todos los prenzaos, hamburguesas, hot dogs, salchipapas, patacones y bebidas, con su precio.'],
   '/ayuda': [
     'Ayuda, peticiones y quejas | Prenzao',
     'Cómo pagar, cuánto vale el domicilio, cómo cancelar y cómo ponernos una queja con número y fecha.',

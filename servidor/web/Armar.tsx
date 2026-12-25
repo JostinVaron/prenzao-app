@@ -2,19 +2,18 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import { acabado, bajo, COMBO, EXTRAS, plata, valor, vende, type Linea, type Menu } from './datos';
-import { Boton, Foto, ingDe, Letras, Pan, useTrampa, vibra } from './piezas';
+import { Boton, Foto, ingDe, Letras, useTrampa, vibra } from './piezas';
+import { Servido } from './Vitrina';
 
 export function Armar({
   m,
   sede,
   plato,
   linea,
-  sinYa = [],
   cerrar,
   guarda,
   listo,
 }: {
-  sinYa?: string[];
   m: Menu;
   sede: string;
   plato: PlatoWeb;
@@ -24,11 +23,11 @@ export function Armar({
   guarda: (l: Linea) => void;
   listo: () => void;
 }) {
-  const [sin, setSin] = useState<string[]>(linea?.sin ?? sinYa);
+  const [sin, setSin] = useState<string[]>(linea?.sin ?? []);
   const [ex, setEx] = useState<string[]>(linea?.extras ?? []);
   const [qty, setQty] = useState(linea?.qty ?? 1);
   const [nota, setNota] = useState(linea?.nota ?? '');
-  const [fase, setFase] = useState<'arma' | 'prensa' | 'sale'>('arma');
+  const [fase, setFase] = useState<'arma' | 'prensa'>('arma');
   const caja = useRef<HTMLDivElement>(null);
   const abierto = useRef(true);
   useEffect(
@@ -37,7 +36,6 @@ export function Armar({
     },
     [],
   );
-  const dePrensa = plato.cat === 'prenzados';
   const ing = ingDe(plato);
   const extras = m.platos.filter((x) => (x.cat === EXTRAS || x.cat === 'bebidas') && x.id !== plato.id && vende(m, x, sede) && !acabado(m, x, sede));
   const total = valor(m, { k: '', id: plato.id, qty, sin, extras: ex }, sede);
@@ -55,64 +53,45 @@ export function Armar({
     const l: Linea = { k: linea?.k ?? crypto.randomUUID(), id: plato.id, qty, sin, extras: ex, nota: nota.trim() || undefined };
     guarda(l);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return listo();
-    caja.current?.querySelector('.arm-s')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    const t = dePrensa ? 620 : 0;
-    if (dePrensa) {
+    // con los ingredientes a la vista, los panes se cierran sobre lo que escogió; si no, sale de una
+    const t = ing.length ? 420 : 0;
+    if (t) {
+      caja.current?.querySelector('.letras')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       setFase('prensa');
-      setTimeout(() => vibra([30, 40, 60]), 260);
-    } else setFase('sale');
-    setTimeout(() => setFase('sale'), t);
-    setTimeout(() => abierto.current && listo(), t + 700);
+      setTimeout(() => vibra([30, 40, 60]), 200);
+    }
+    setTimeout(() => abierto.current && listo(), t + 60);
   };
-  const combo = ex.includes(COMBO);
   return (
     <div class="velo" onClick={(e) => e.target === e.currentTarget && cerrar()}>
-      <div class={`arm ${fase} `} role="dialog" aria-modal="true" aria-label={plato.nombre} ref={caja} tabIndex={-1}>
+      <div class={`arm ${fase}`} role="dialog" aria-modal="true" aria-label={plato.nombre} ref={caja} tabIndex={-1}>
         <button type="button" class="cierra" aria-label="Cerrar" onClick={cerrar}>
           ×
         </button>
         <div class="arm-s">
-          <div class="arm-f">
-            <div class="arm-r">
-              <Foto id={plato.foto} pronto grande alt={plato.nombre} />
-            </div>
-            {dePrensa && (
-              <>
-                <Pan />
-                <Pan aba />
-              </>
-            )}
-            <i class="humo" />
-            <i class="humo b" />
-          </div>
-          {combo && (
-            <div class="arm-c">
-              <Foto id={COMBO} pronto />
-            </div>
-          )}
+          <Servido p={plato} pronto m="(min-width: 46rem) 40rem, 90vw" />
         </div>
         <div class="arm-o">
-          <h2>{plato.nombre}</h2>
-          <p class="pre">{plata(plato.precio[sede])}</p>
+          <h2>
+            {plato.nombre} <em>{plata(plato.precio[sede])}</em>
+          </h2>
           {plato.frase && <p class="antoja">{plato.frase}</p>}
           {ing.length > 0 ? (
             <fieldset class="arma-l">
-              <legend>Ármalo a tu gusto</legend>
-              <p class="gris">Toca lo que no quieras y lo quitamos.</p>
+              <legend>Toca lo que no quieras</legend>
               <Letras l={ing} sin={sin} alTocar={quitar} cierra={fase !== 'arma'} />
             </fieldset>
           ) : (
-            <p class="aviso">Para saber qué lleva, o si tienes alergias, pregúntanos antes de pedir.</p>
+            <p class="gris">Si tienes alergias, pregúntanos qué lleva antes de pedir.</p>
           )}
           {extras.length > 0 && (
             <fieldset>
-              <legend>Acompáñalo</legend>
+              <legend>¿Con algo más?</legend>
               {extras.map((x) => (
                 <button type="button" key={x.id} class="mas" aria-pressed={ex.includes(x.id)} onClick={() => poner(x.id)}>
                   <Foto id={x.foto} pronto />
                   <span>
-                    <b>{x.id === COMBO ? 'En combo' : x.corto}</b>
-                    <small>{x.id === COMBO ? 'Papas y gaseosa' : 'Porción adicional'}</small>
+                    <b>{x.id === COMBO ? 'Papas y gaseosa' : x.corto}</b>
                   </span>
                   <em>+{plata(x.precio[sede])}</em>
                   <i class="marca" />
@@ -121,7 +100,7 @@ export function Armar({
             </fieldset>
           )}
           <label class="campo">
-            <span>¿Algo más para la cocina?</span>
+            <span>¿Algo para la cocina? Si quieres</span>
             <input maxLength={80} placeholder="Ejemplo: partido a la mitad" value={nota} onInput={(e) => setNota(e.currentTarget.value)} />
           </label>
           {!!plato.alerg?.length && (
@@ -150,7 +129,7 @@ export function Armar({
             </button>
           </div>
           <Boton c="g" onClick={prensar}>
-            <span>{linea ? 'Guardar' : dePrensa ? 'Prénzalo' : 'Agregar'}</span>
+            <span>{linea ? 'Guardar' : 'Agregar'}</span>
             <b>{plata(total)}</b>
           </Boton>
         </div>

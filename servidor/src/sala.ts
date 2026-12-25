@@ -857,7 +857,7 @@ export class Sala extends DurableObject<Env> {
     const m = this.menu;
     if (!m) return { error: 'Aún no recibimos pedidos por aquí', status: 503 };
     if (!/^[A-Za-z0-9-]{16,40}$/.test(p.idem ?? '')) return { error: 'Pedido inválido' };
-    if (this.modo() === 'ensayo') return { error: 'Todavía no abrimos los pedidos en línea. Muy pronto', status: 409 };
+    if (this.modo() === 'ensayo') return { error: 'Todavía no recibimos pedidos por la página. Escríbenos por WhatsApp', status: 409 };
     const ya = this.ver(p.idem);
     if (ya) return this.verCliente(p.idem)!; // el mismo envío repetido no crea dos pedidos
     const s = m.sedes.find((x) => x.id === p.sede);

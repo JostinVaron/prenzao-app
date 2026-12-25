@@ -20,12 +20,12 @@ async def main():
             for u in ('/','/carta','/ayuda','/terminos','/datos','/imprimir','/noexiste'):
                 await q.goto(SRV+u); await q.wait_for_timeout(700); await q.evaluate(AXE); await mira(q,f'{a} {u}')
             await q.goto(SRV+'/carta'); await q.wait_for_timeout(700); await q.evaluate(AXE); await q.locator('.tarj').first.click(); await q.wait_for_timeout(500); await mira(q,f'{a} plato abierto'); await q.locator('.arm-p .btn').click(); await q.wait_for_timeout(1500)
-            for i in (1,2,3):
-                await q.goto(f'{SRV}/pedido/{i}'); await q.wait_for_timeout(600); await q.evaluate(AXE); await mira(q,f'{a} pedido {i}')
+            await q.goto(SRV+'/carta'); await q.wait_for_timeout(700); await q.evaluate(AXE); await q.locator('.pon').nth(1).click(); await mira(q,f'{a} recién agregado'); await q.locator('.cab button').last.click(); await mira(q,f'{a} cómo lo quieres')
+            await q.goto(SRV+'/pedido'); await q.wait_for_timeout(600); await q.evaluate(AXE); await mira(q,f'{a} pedido'); await q.locator('.paso-p .btn').click(); await q.wait_for_timeout(500); await mira(q,f'{a} falta un dato')
             await q.fill('[autocomplete=given-name]','Laura')
             if await q.locator('[type=tel]').count(): await q.fill('[type=tel]','3001234567')
             if await q.locator('[autocomplete=street-address]').count(): await q.fill('[autocomplete=street-address]','Calle 1 # 2-3 Tunal')
-            await q.locator('.paso-p .btn').click(); await q.wait_for_timeout(600); await mira(q,f'{a} pagar')
+            await q.evaluate('scrollTo(0,0)'); await mira(q,f'{a} pedido lleno')
             o=pide(f'30111100{w%100:02d}'); await q.goto(SRV+'/seguir/'+o['id']); await q.wait_for_timeout(900); await q.evaluate(AXE); await mira(q,f'{a} seguir')
         for w,h in ((390,844),(1340,800)):
             await p.set_viewport_size({'width':w,'height':h}); a=f'app {w}'; await mira(p,f'{a} inicio')

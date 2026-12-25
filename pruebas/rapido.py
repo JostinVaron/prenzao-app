@@ -19,14 +19,14 @@ async def main():
         B=lambda x: w.get_by_role('button',name=x)
         # alguien nuevo, a domicilio
         await w.goto(SRV+'/'); await w.evaluate("localStorage.setItem('pz.sede','\"tunal\"')"); await w.goto(SRV+'/carta'); await w.wait_for_timeout(900); h=Mano(w)
-        await h.toca(w.locator('.tarj').first); await h.toca(w.locator('.arm-p .btn')); await w.wait_for_timeout(1300); await h.toca(w.locator('.flota')); await h.toca(w.locator('.paso-p .btn'))
-        await h.toca(B('Cerca')); await h.toca(w.locator('.paso-p .btn')); await h.escribe(w.locator('[autocomplete=given-name]'),'Laura'); await h.escribe(w.locator('[type=tel]'),'3001234567'); await h.escribe(w.locator('[autocomplete=street-address]'),'Cra 26 # 48C-20 Sur, El Tunal'); await h.toca(w.locator('.paso-p .btn'))
+        await h.toca(w.locator('.pon').first); await h.toca(w.locator('.flota')); await w.wait_for_url('**/pedido')
+        await h.toca(B('Cerca')); await h.escribe(w.locator('[autocomplete=given-name]'),'Laura'); await h.escribe(w.locator('[type=tel]'),'3001234567'); await h.escribe(w.locator('[autocomplete=street-address]'),'Cra 26 # 48C-20 Sur, El Tunal')
         x=await w.locator('main').inner_text(); ok('Te llega' in x and 'minutos' in x and 'Total' in x,'antes de pagar ve el total con domicilio y en cuánto le llega')
         await h.toca(w.locator('.gr',has_text='Efectivo')); await h.toca(w.locator('.paso-p .btn')); await w.wait_for_url('**/seguir/**'); n=h; print(f'     nuevo: {n.t} toques, {n.l} letras, {n.seg():.0f} s (estimado)')
         # la misma persona vuelve otro día
         w2=await cw.new_page(); w2.set_default_timeout(8000); await w2.goto(SRV+'/carta'); await w2.evaluate("localStorage.removeItem('pz.ultimo')"); await w2.goto(SRV+'/carta'); await w2.wait_for_timeout(900); h=Mano(w2)
-        await h.toca(w2.locator('.otra')); await w2.wait_for_url('**/pedido'); await h.toca(w2.locator('.paso-p .btn')); ok(w2.url.endswith('/pedido/4'),'a quien vuelve no se le pregunta otra vez dónde vive ni cómo se llama')
-        await w2.locator('.gr',has_text='Efectivo').click(); h.t+=1; await h.toca(w2.locator('.paso-p .btn')); await w2.wait_for_url('**/seguir/**'); print(f'     vuelve: {h.t} toques, {h.l} letras, {h.seg():.0f} s (estimado)'); ok(h.t<=4 and h.l==0,'quien vuelve pide sin escribir nada')
+        await h.toca(w2.locator('.otra')); await w2.wait_for_url('**/pedido'); ok(await w2.input_value('#c-nom')=='Laura' and '48C-20' in await w2.input_value('#c-dir') and await w2.locator('.dos [aria-pressed=true]').count()==1,'a quien vuelve no se le pregunta otra vez dónde vive ni cómo se llama')
+        await w2.locator('.gr',has_text='Efectivo').click(); h.t+=1; await h.toca(w2.locator('.paso-p .btn')); await w2.wait_for_url('**/seguir/**'); print(f'     vuelve: {h.t} toques, {h.l} letras, {h.seg():.0f} s (estimado)'); ok(h.t<=3 and h.l==0,'quien vuelve pide sin escribir nada')
         # el mismo pedido por WhatsApp: abrir el chat, saludar, preguntar, decir qué, para dónde, cómo paga y esperar cada respuesta
         msgs=['Buenas, para un domicilio','un prenzao de pollo champiñón porfa','Cra 26 # 48C-20 Sur, El Tunal','Laura 3001234567','efectivo']; tw=2; lw=sum(map(len,msgs)); seg=(tw+2*len(msgs))*(TOQUE+PENSAR)+lw*LETRA
         print(f'     WhatsApp: {tw+2*len(msgs)} toques, {lw} letras, {seg:.0f} s (estimado) sin contar lo que tarden en contestar'); ok(h.seg()<seg/2,f'quien vuelve tarda menos de la mitad que por WhatsApp ({h.seg():.0f} s contra {seg:.0f} s)'); ok(n.seg()<seg*1.15,f'y alguien nuevo, lo mismo o menos ({n.seg():.0f} s contra {seg:.0f} s)')

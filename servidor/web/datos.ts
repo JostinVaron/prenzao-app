@@ -55,6 +55,8 @@ export const h12 = (s = '') => {
   const [h, m] = s.split(':').map(Number);
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`;
 };
+/** «la 1 pm», «las 6 pm». */
+export const laHora = (x = '') => `${/^(0?1|13):/.test(x) ? 'la' : 'las'} ${h12(x)}`;
 const g = <T>(k: string, d: T): T => {
   try {
     return { v: JSON.parse(localStorage.getItem(k) ?? 'null') ?? d }.v;

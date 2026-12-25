@@ -35,8 +35,9 @@ async def main():
         for w,h in ((320,640),(390,844),(820,1180),(1366,768),(844,390)):
             cw=await b.new_context(viewport={'width':w,'height':h},service_workers='block',reduced_motion='reduce'); q=await cw.new_page(); q.on('pageerror',lambda e:er2.append(str(e))); a=f'web {w}x{h}'
             for u in ('/','/carta','/ayuda','/terminos','/datos','/imprimir','/noexiste','/seguir/'+o['id']): await q.goto(SRV+u); await q.wait_for_timeout(400); await mira(q,f"{a} {u.split('/')[1] or 'inicio'}")
-            await q.goto(SRV+'/carta'); await q.wait_for_timeout(400); await q.locator('.tarj').first.click(); await mira(q,f'{a} plato'); await q.locator('.arm-p .btn').click(); await q.wait_for_timeout(1200)
-            for i in (1,2,3): await q.goto(f'{SRV}/pedido/{i}'); await q.wait_for_timeout(350); await mira(q,f'{a} pedido{i}')
+            await q.goto(SRV+'/carta'); await q.wait_for_timeout(400); await q.locator('.tarj').first.click(); await mira(q,f'{a} plato'); await q.locator('.arm-p .btn').click(); await q.wait_for_timeout(900); await q.locator('.pon').nth(1).click(); await mira(q,f'{a} agregado'); await q.evaluate('scrollTo(0,1500)'); await mira(q,f'{a} bajando'); await q.locator('.cab button').last.click(); await mira(q,f'{a} como'); await q.goto(SRV+'/pedido'); await q.wait_for_timeout(350)
+            for y in (0,500,1100): await q.evaluate(f'scrollTo(0,{y})'); await mira(q,f'{a} pedido{y}')
+            await q.evaluate("localStorage.setItem('pz.letra','true')"); await q.goto(SRV+'/carta'); await q.wait_for_timeout(400); await mira(q,f'{a} letra grande'); await q.goto(SRV+'/pedido'); await q.wait_for_timeout(400); await mira(q,f'{a} letra grande pedido')
             await cw.close()
         print('errores web',er2[:3]); await b.close()
         if er or er2: M.append('errores')

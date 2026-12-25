@@ -3,12 +3,13 @@ import type { PlatoWeb, Seguimiento } from '../src/tipos';
 import { Armar } from './Armar';
 import { titulo } from './titulos';
 import { Barra } from './Barra';
-import { acabado, EXTRAS, h12, memoria, plata, punto as puntoUrl, PUNTO, useMenu, valor, vende, type Linea, type Menu, type Sede } from './datos';
-import { Lineas, Pedido, type Canal } from './Pedido';
+import { acabado, COMBO, memoria, plata, punto as puntoUrl, PUNTO, useMenu, valor, vende, type Linea, type Menu } from './datos';
+import { Pedido, type Canal } from './Pedido';
 import { Imprimir } from './Imprimir';
 import { Recibo, Seguir } from './Seguir';
-import { Boton, Logo, Trazos, useTrampa, vibra } from './piezas';
-import { A, Ayuda, estadoSede, Hueco, Inicio, Pie, Privacidad, Tarjeta, Terminos, type Ir } from './Sitio';
+import { Boton, Foto, Logo, Trazos, useTrampa, vibra } from './piezas';
+import { A, Ayuda, estadoSede, Hueco, Pie, Privacidad, Sedes, Terminos, type Ir } from './Sitio';
+import { Vitrina } from './Vitrina';
 
 // quien escaneó un QR sigue en su mesa aunque recargue la página
 const punto =
@@ -38,8 +39,9 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   const [sedeId, ponSede] = useState<string>(() => (punto ? 'tunal' : memoria.leer('pz.sede', '')));
   const [canal, ponCanal] = useState<Canal>(() => (punto ? 'aqui' : memoria.leer<Canal>('pz.canal', 'domicilio')));
   const [lineas, ponLineas] = useState<Linea[]>(guardado);
-  const [armando, setArmando] = useState<{ p: PlatoWeb; l?: Linea; sin?: string[] } | null>(null);
-  const [elige, setElige] = useState<{ luego?: string } | null>(null);
+  const [armando, setArmando] = useState<{ p: PlatoWeb; l?: Linea } | null>(null);
+  const [elige, setElige] = useState(false);
+  const [recien, setRecien] = useState<string>(''); // la línea que se acaba de agregar, para ofrecerle papas o cambiarla
   const [golpe, setGolpe] = useState(0);
   const s = m.sedes.find((x) => x.id === sedeId) ?? m.sedes.find((x) => x.abierto && !x.para) ?? m.sedes[m.sedes.length - 1];
   const setLineas = (l: Linea[]) => {
@@ -77,15 +79,20 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
     if (ancla) requestAnimationFrame(() => document.getElementById(ancla)?.scrollIntoView());
   }, [ancla, ruta]);
   useEffect(() => {
-    document.body.classList.toggle('quieto', !!armando || !!elige);
+    document.body.classList.toggle('quieto', !!armando || elige);
   }, [armando, elige]);
   useEffect(() => {
     if (!/^\/(seguir|recibo)/.test(ruta)) document.title = titulo(ruta)[0];
   }, [ruta]);
-  const abrir = (p: PlatoWeb, l?: Linea, sin?: string[]) => {
+  useEffect(() => {
+    if (!recien || armando) return;
+    const t = setTimeout(() => setRecien(''), 9000);
+    return () => clearTimeout(t);
+  }, [recien, golpe, armando]);
+  const abrir = (p: PlatoWeb, l?: Linea) => {
     vibra(8);
     history.pushState({ x: 1 }, '');
-    setArmando({ p, l, sin });
+    setArmando({ p, l });
   };
   const vivas = lineas.filter((l) => {
     const p = m.platos.find((x) => x.id === l.id);
@@ -94,7 +101,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   const n = vivas.reduce((a, l) => a + l.qty, 0),
     total = vivas.reduce((a, l) => a + valor(m, l, s.id), 0);
   const seg = ruta.match(/^\/seguir\/([\w-]+)/)?.[1];
-  const enCarta = ruta === '/carta' || /^\/[1-6]\/?$/.test(ruta);
+  const enCarta = ruta === '/' || ruta === '/carta' || /^\/[1-6]\/?$/.test(ruta);
   const rec = ruta.match(/^\/recibo\/([\w-]+)/)?.[1],
     paso = ruta.startsWith('/pedido') ? Number(ruta.split('/')[2]) || 1 : 0;
   const [letra, setLetra] = useState<boolean>(() => memoria.leer('pz.letra', false));
@@ -102,6 +109,21 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
     document.documentElement.classList.toggle('grande', letra);
     memoria.poner('pz.letra', letra);
   }, [letra]);
+  /** Un toque y queda pedido, tal como viene. Quitarle algo o hacerlo combo se ofrece después, sin frenar. */
+  const sumar = (p: PlatoWeb) => {
+    vibra(15);
+    const l = vivas.find((x) => x.id === p.id && !x.sin.length && !x.extras.length && !x.nota && x.qty < 20),
+      k = l?.k ?? crypto.randomUUID();
+    setLineas(l ? vivas.map((x) => (x === l ? { ...x, qty: x.qty + 1 } : x)) : [...vivas, { k, id: p.id, qty: 1, sin: [], extras: [] }]);
+    setRecien(k);
+    setGolpe(golpe + 1);
+  };
+  /** Cambia solo la unidad que se acaba de agregar: si ya había dos iguales, la otra se queda como estaba. */
+  const unaDe = (l: Linea, x: Partial<Linea>) => {
+    const y = { ...l, ...x, qty: 1, k: l.qty > 1 ? crypto.randomUUID() : l.k };
+    setLineas(l.qty > 1 ? [...vivas.map((z) => (z === l ? { ...z, qty: z.qty - 1 } : z)), y] : vivas.map((z) => (z === l ? y : z)));
+    return y;
+  };
   const repetir = (l: Linea[], sede?: string) => {
     vibra(20);
     if (sede && !punto) setSede(sede);
@@ -124,16 +146,12 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   return (
     <>
       <Trazos />
-      {(m.modo === 'pruebas' || m.modo === 'ensayo') && (
-        <aside aria-label="Aviso" class={`modo ${m.modo}`}>
-          {m.modo === 'pruebas' ? 'De prueba. Aquí nada es de verdad' : 'Estamos ensayando. Muy pronto podrás pedir por aquí'}
-        </aside>
-      )}
-      <header class={`cab ${ruta === '/' ? 'sobre' : ''}`}>
+      <header class="cab">
         <div class="ancho">
           <A a="/" ir={ir} c="cab-l">
             <Logo />
           </A>
+          {m.modo === 'pruebas' && <span class="modo">De prueba</span>}
           <nav aria-label="Principal">
             <A a="/carta" ir={ir}>
               Carta
@@ -141,73 +159,35 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
             <A a="/#sedes" ir={ir}>
               Sedes
             </A>
-            <A a="/#como" ir={ir}>
-              Cómo pedir
-            </A>
             <A a="/ayuda" ir={ir}>
               Ayuda
             </A>
           </nav>
-          <button
-            type="button"
-            class="aa"
-            aria-pressed={letra}
-            aria-label={letra ? 'Letra normal' : 'Letra más grande'}
-            onClick={() => {
-              vibra(8);
-              setLetra(!letra);
-            }}
-          >
-            A<b>A</b>
-          </button>
-          {punto ? (
-            <span class="donde">
-              <b>{PUNTO[punto]}</b>
-              <small>Prenzao {s.nombre}</small>
-            </span>
-          ) : (
-            <button type="button" class="donde" onClick={() => setElige({})}>
-              <b>{s.nombre}</b>
-              <small>{s.abierto && !s.para ? `Hasta las ${h12(s.cierra)}` : estadoSede(s)}</small>
-            </button>
-          )}
-          {n ? (
+          {!enCarta && n > 0 && !paso ? (
             <button type="button" key={golpe} class="bolsa" onClick={() => ir('/pedido')} aria-label={`Mi pedido, ${n}, ${plata(total)}`}>
               <i>{n}</i>
               <b>{plata(total)}</b>
             </button>
+          ) : punto ? (
+            <span class="donde">
+              <b>{PUNTO[punto]}</b>
+              <small>Prenzao {s.nombre}</small>
+            </span>
+          ) : enCarta ? (
+            <button type="button" class="donde" onClick={() => setElige(true)}>
+              <b>{canal === 'llevar' ? 'Paso por él' : 'A domicilio'}</b>
+              <small>
+                {s.nombre}, {estadoSede(s).toLowerCase().replace('abierto hasta', 'hasta')}
+              </small>
+            </button>
           ) : (
-            <A a="/carta" ir={ir} c="btn pid">
-              Pedir
+            <A a="/carta" ir={ir} c="donde">
+              <b>Ver la carta</b>
             </A>
           )}
         </div>
       </header>
-      <Barra
-        m={m}
-        n={n}
-        total={total}
-        ir={ir}
-        en={ruta}
-        repetir={(l) => {
-          repetir(l);
-          ir('/pedido');
-        }}
-      />
-      {(enCarta || paso > 0) && (
-        <nav aria-label="Pasos del pedido">
-          <ol class="donde-voy">
-            {['Elige', 'Entrega', 'Datos', 'Paga'].map((x, k) => {
-              const y = enCarta || paso === 1 ? 0 : paso - 1;
-              return (
-                <li key={x} class={k < y ? 'ya' : ''} aria-current={y === k ? 'step' : undefined}>
-                  {x}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
-      )}
+      <Barra en={ruta} ir={ir} />
       {seg ? (
         <Seguir
           id={seg}
@@ -221,7 +201,10 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
       ) : rec ? (
         <Recibo id={rec} m={m} ir={ir} />
       ) : enCarta ? (
-        <Carta m={m} s={s} lineas={vivas} setLineas={setLineas} abrir={abrir} ir={ir} total={total} repetir={repetir} />
+        <main>
+          <Vitrina m={m} s={s} lineas={vivas} abrir={(p) => abrir(p)} sumar={sumar} />
+          <Sedes m={m} />
+        </main>
       ) : paso > 0 ? (
         <Pedido
           m={m}
@@ -248,49 +231,57 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
         <Terminos m={m} />
       ) : ruta === '/datos' ? (
         <Privacidad m={m} />
-      ) : ruta !== '/' ? (
-        <Hueco g="404" t="Esa página no existe" d="Puede que el enlace esté viejo o mal escrito.">
-          <div class="fila">
-            <Boton c="g" onClick={() => ir('/carta')}>
-              Ver la carta
-            </Boton>
-            <Boton c="g claro" onClick={() => ir('/')}>
-              Ir al inicio
-            </Boton>
-          </div>
-        </Hueco>
       ) : (
-        <Inicio
+        <Hueco g="404" t="Esa página no existe" d="Puede que el enlace esté viejo o mal escrito.">
+          <Boton c="g" onClick={() => ir('/carta')}>
+            Ver la carta
+          </Boton>
+        </Hueco>
+      )}
+      {!seg && !rec && !paso && <Pie m={m} ir={ir} letra={letra} setLetra={setLetra} />}
+      {enCarta && !armando && (
+        <Abajo
           m={m}
+          sede={s.id}
+          n={n}
+          total={total}
+          recien={vivas.find((l) => l.k === recien)}
+          golpe={golpe}
           ir={ir}
-          sede={s}
-          abrir={(p, sin) => abrir(p, undefined, sin)}
-          pedir={(c) => {
-            setCanal(c);
-            setElige({ luego: '/carta' });
+          combo={(l) => {
+            vibra([12, 30, 12]);
+            setRecien(unaDe(l, { extras: [...l.extras, COMBO] }).k);
+          }}
+          cambiar={(l) => {
+            const y = l.qty > 1 ? unaDe(l, {}) : l;
+            setRecien(y.k);
+            abrir(
+              m.platos.find((x) => x.id === y.id)!,
+              y,
+            );
+          }}
+          quitar={(l) => {
+            vibra(8);
+            setLineas(l.qty > 1 ? vivas.map((x) => (x === l ? { ...x, qty: x.qty - 1 } : x)) : vivas.filter((x) => x !== l));
+            setRecien('');
+          }}
+          repetir={(l) => {
+            repetir(l);
+            ir('/pedido');
           }}
         />
-      )}
-      {!seg && !rec && !paso && <Pie m={m} ir={ir} />}
-      {enCarta && n > 0 && !armando && (
-        <button type="button" key={`b${golpe}`} class="flota" onClick={() => ir('/pedido')}>
-          <i>{n}</i>
-          <span>Ver mi pedido</span>
-          <b>{plata(total)}</b>
-        </button>
       )}
       {elige && (
         <Elige
           m={m}
           sedeId={sedeId}
-          t={elige.luego && canal === 'domicilio' ? '¿Cuál te queda más cerca?' : '¿En cuál sede?'}
-          cerrar={() => setElige(null)}
+          canal={canal}
+          setCanal={setCanal}
+          cerrar={() => setElige(false)}
           toma={(id) => {
             vibra(8);
             setSede(id);
-            const l = elige.luego;
-            setElige(null);
-            if (l) ir(l);
+            setElige(false);
           }}
         />
       )}
@@ -301,10 +292,10 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
           sede={s.id}
           plato={armando.p}
           linea={armando.l}
-          sinYa={armando.sin}
           cerrar={() => history.back()}
           guarda={(l) => setLineas(armando.l ? vivas.map((x) => (x.k === l.k ? l : x)) : [...vivas, l])}
           listo={() => {
+            setRecien('');
             setGolpe(golpe + 1);
             history.back();
           }}
@@ -314,16 +305,137 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   );
 }
 
-function Elige({ m, sedeId, t, cerrar, toma }: { m: Menu; sedeId: string; t: string; cerrar: () => void; toma: (id: string) => void }) {
+/** Lo de abajo, al alcance del pulgar: lo recién agregado, el pedido, o lo mismo de la otra vez. */
+function Abajo({
+  m,
+  sede,
+  n,
+  total,
+  recien: l,
+  golpe,
+  ir,
+  combo,
+  cambiar,
+  quitar,
+  repetir,
+}: {
+  m: Menu;
+  sede: string;
+  n: number;
+  total: number;
+  recien?: Linea;
+  golpe: number;
+  ir: Ir;
+  combo: (l: Linea) => void;
+  cambiar: (l: Linea) => void;
+  quitar: (l: Linea) => void;
+  repetir: (l: Linea[]) => void;
+}) {
+  const de = (id: string) => m.platos.find((x) => x.id === id);
+  const c = de(COMBO),
+    p = l && de(l.id),
+    va = !!l?.extras.includes(COMBO);
+  const ofrece = l && p && c && vende(m, c, sede) && !acabado(m, c, sede) && p.cat !== 'bebidas';
+  const [siempre, setSiempre] = useState<Linea[] | null>(null);
+  useEffect(() => {
+    const x = memoria.leer<{ sede: string; l: Linea[] } | null>('pz.siempre', null)?.l;
+    setSiempre(
+      x?.length &&
+        x.every((y) => {
+          const q = de(y.id);
+          return q && vende(m, q, sede) && !acabado(m, q, sede);
+        })
+        ? x
+        : null,
+    );
+  }, [m.v, sede]);
+  if (n)
+    return (
+      <div class="abajo">
+        {l && p && (
+          <div class="recien" key={l.k} role="status">
+            {ofrece ? (
+              <button type="button" class={`con ${va ? 'ya' : ''}`} disabled={va} onClick={() => combo(l)}>
+                <Foto id={c.foto} pronto />
+                <span>
+                  <b>{va ? `${p.corto} va en combo` : '¿Con papas y gaseosa?'}</b>
+                  <small>{va ? 'Papas y gaseosa' : `Por ${plata(c.precio[sede])} más`}</small>
+                </span>
+                {!va && <em>Sí</em>}
+              </button>
+            ) : (
+              <b class="solo">{p.nombre}, agregado</b>
+            )}
+            <p>
+              <button type="button" class="link" onClick={() => cambiar(l)}>
+                {p.ing?.length ? 'Quitarle algo' : 'Cambiarle algo'}
+              </button>
+              <button type="button" class="link" onClick={() => quitar(l)}>
+                Ya no lo quiero
+              </button>
+            </p>
+          </div>
+        )}
+        <button type="button" key={`b${golpe}`} class="flota" onClick={() => ir('/pedido')}>
+          <i>{n}</i>
+          <b>{plata(total)}</b>
+          <span>Ver mi pedido</span>
+        </button>
+      </div>
+    );
+  if (!siempre) return null;
+  return (
+    <div class="abajo">
+      <button type="button" class="flota otra" onClick={() => repetir(siempre)}>
+        <span class="otra-t">
+          <small>Lo de la otra vez</small>
+          <b>{siempre.map((x) => `${x.qty} ${de(x.id)!.corto}`).join(', ')}</b>
+        </span>
+        <span>Repetir</span>
+      </button>
+    </div>
+  );
+}
+
+function Elige({
+  m,
+  sedeId,
+  canal,
+  setCanal,
+  cerrar,
+  toma,
+}: {
+  m: Menu;
+  sedeId: string;
+  canal: Canal;
+  setCanal: (c: Canal) => void;
+  cerrar: () => void;
+  toma: (id: string) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useTrampa(ref, cerrar);
   return (
     <div class="velo" onClick={(e) => e.target === e.currentTarget && cerrar()}>
-      <div class="elige" role="dialog" aria-modal="true" aria-label={t} ref={ref} tabIndex={-1}>
+      <div class="elige" role="dialog" aria-modal="true" aria-label="Cómo y desde dónde" ref={ref} tabIndex={-1}>
         <button type="button" class="cierra" aria-label="Cerrar" onClick={cerrar}>
           ×
         </button>
-        <h2>{t}</h2>
+        <h2>¿Cómo lo quieres?</h2>
+        <div class="sel" role="group" aria-label="Cómo lo quieres">
+          {(['domicilio', 'llevar'] as const).map((c) => (
+            <button
+              type="button"
+              key={c}
+              aria-pressed={canal === c}
+              onClick={() => {
+                vibra(8);
+                setCanal(c);
+              }}
+            >
+              {c === 'llevar' ? 'Paso por él' : 'A domicilio'}
+            </button>
+          ))}
+        </div>
         {m.sedes.map((x) => (
           <button type="button" key={x.id} class="opcion" aria-pressed={x.id === sedeId} onClick={() => toma(x.id)}>
             <b>{x.nombre}</b>
@@ -333,161 +445,5 @@ function Elige({ m, sedeId, t, cerrar, toma }: { m: Menu; sedeId: string; t: str
         ))}
       </div>
     </div>
-  );
-}
-function Cerrado({ s }: { s: Sede }) {
-  if (s.abierto && !s.para) return null;
-  return (
-    <p class="aviso">
-      {s.abierto
-        ? `${s.nombre} abre a las ${h12(s.abre)}. Pide desde ya y lo preparamos apenas abramos.`
-        : `${s.nombre} no está recibiendo pedidos en este momento.`}
-    </p>
-  );
-}
-const llano = (x: string) =>
-  x
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-function Carta({
-  m,
-  s,
-  lineas,
-  setLineas,
-  abrir,
-  ir,
-  total,
-  repetir,
-}: {
-  m: Menu;
-  s: Sede;
-  lineas: Linea[];
-  setLineas: (l: Linea[]) => void;
-  abrir: (p: PlatoWeb, l?: Linea) => void;
-  ir: Ir;
-  total: number;
-  repetir: (l: Linea[]) => void;
-}) {
-  const [q, setQ] = useState('');
-  const b = llano(q.trim());
-  const cats = m.cats
-    .map((c) => ({
-      ...c,
-      l: m.platos.filter(
-        (p) => p.cat === c.id && vende(m, p, s.id) && (!b || llano(`${p.nombre} ${(p.ing ?? []).join(' ')} ${c.nombre}`).includes(b)),
-      ),
-    }))
-    .filter((c) => c.l.length && c.id !== EXTRAS);
-  const [act, setAct] = useState(cats[0]?.id);
-  const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const o = new IntersectionObserver(
-      (es) => {
-        for (const e of es) if (e.isIntersecting) setAct(e.target.id);
-      },
-      { rootMargin: '-25% 0px -70% 0px' },
-    );
-    document.querySelectorAll('.cat').forEach((x) => o.observe(x));
-    return () => o.disconnect();
-  }, [m.v, b, s.id]);
-  useEffect(() => {
-    const e = nav.current?.querySelector<HTMLElement>('[aria-current=true]');
-    if (e) nav.current!.scrollTo({ left: e.offsetLeft - nav.current!.clientWidth / 2 + e.clientWidth / 2, behavior: 'smooth' });
-  }, [act]);
-  // los ingredientes se muestran en las tarjetas cuando ya están confirmados en la mayoría de los platos
-  const dice = m.platos.filter((p) => p.ing).length > m.platos.length * 0.6;
-  const cuantos = (id: string) => lineas.reduce((a, l) => a + (l.id === id ? l.qty : 0), 0);
-  const siempre = memoria.leer<{ sede: string; l: Linea[] } | null>('pz.siempre', null);
-  const sirve =
-    !lineas.length &&
-    siempre?.l.length &&
-    siempre.l.every((l) => {
-      const p = m.platos.find((x) => x.id === l.id);
-      return p && vende(m, p, s.id) && !acabado(m, p, s.id);
-    });
-  return (
-    <main class="carta ancho">
-      <nav class="cats" ref={nav} aria-label="Categorías">
-        {cats.map((c) => (
-          <a
-            key={c.id}
-            href={`#${c.id}`}
-            aria-current={act === c.id}
-            onClick={(e) => {
-              e.preventDefault();
-              document.getElementById(c.id)?.scrollIntoView({ behavior: 'smooth' });
-            }}
-          >
-            {c.nombre}
-          </a>
-        ))}
-      </nav>
-      <div class="carta-l">
-        <div class="tit">
-          <h1>Carta</h1>
-          <input
-            type="search"
-            placeholder="Buscar un plato o ingrediente"
-            aria-label="Buscar"
-            value={q}
-            onInput={(e) => setQ(e.currentTarget.value)}
-          />
-        </div>
-        <Cerrado s={s} />
-        {sirve && !b && (
-          <button
-            type="button"
-            class="otra"
-            onClick={() => {
-              repetir(siempre!.l);
-              ir('/pedido');
-            }}
-          >
-            <span>
-              <b>Pedir lo mismo de la otra vez</b>
-              <small>{siempre!.l.map((l) => `${l.qty} ${m.platos.find((x) => x.id === l.id)!.corto}`).join(', ')}</small>
-            </span>
-            <em>Repetir</em>
-          </button>
-        )}
-        {!cats.length && <p class="gris">No encontramos «{q}». Prueba con otra palabra.</p>}
-        {cats.map((c) => (
-          <section key={c.id} id={c.id} class="cat">
-            <h2>{c.nombre}</h2>
-            <div class="rejilla">
-              {c.l.map((p) => (
-                <Tarjeta key={p.id} p={p} dice={dice} precio={p.precio[s.id]} ag={acabado(m, p, s.id)} lleva={cuantos(p.id)} abrir={() => abrir(p)} />
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-      <aside class="lado" aria-label="Mi pedido">
-        <h2>Mi pedido</h2>
-        {lineas.length ? (
-          <>
-            <Lineas
-              m={m}
-              s={s}
-              lineas={lineas}
-              setLineas={setLineas}
-              cambiar={(l) =>
-                abrir(
-                  m.platos.find((x) => x.id === l.id)!,
-                  l,
-                )
-              }
-            />
-            <Boton c="g" onClick={() => ir('/pedido')}>
-              <span>Seguir</span>
-              <b>{plata(total)}</b>
-            </Boton>
-          </>
-        ) : (
-          <p class="gris">Elige un plato y aparece aquí.</p>
-        )}
-      </aside>
-    </main>
   );
 }

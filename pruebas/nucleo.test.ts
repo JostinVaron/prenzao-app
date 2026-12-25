@@ -227,6 +227,22 @@ describe('lector de WhatsApp', () => {
   });
 });
 
+it('mensaje de la página: exacto, con lo que quitó y lo que sumó', () => {
+  const p = leerWhatsApp(
+    'Hola, soy Ana Gómez. Quiero pedir:\n2 Prenzao Mixto\n1 Prenzao Pollo Teriyaki, sin salteado de cebolla con pimentón, sin salsa de ajo, con papas y gaseosa (bien tostado)\n1 Salchipapa De la Casa, con salsa de ajo\nDomicilio a Edificio Murano, torre 3 apto 402\nNota: timbre dañado\nSon $71.500 más el domicilio.',
+    CARTA,
+    'tunal',
+  );
+  expect(p.items.map((i) => [i.productId, i.qty, i.note])).toEqual([
+    ['prenzado-mixto', 2, undefined],
+    ['prenzado-pollo-teriyaki', 1, 'Sin salteado de cebolla con pimentón, sin salsa de ajo, bien tostado'],
+    ['combo-papas-y-gaseosa', 1, undefined],
+    ['salchipapa-de-la-casa', 1, undefined],
+    ['adicional-salsa-de-ajo', 1, undefined],
+  ]);
+  expect(p.customer).toEqual({ name: 'Ana Gómez', address: 'Edificio Murano, torre 3 apto 402' });
+  expect(p.note).toBe('timbre dañado');
+});
 it('enlace: avisa lo que ya no se puede vender en vez de tragárselo', () => {
   const carta = CARTA.map((p) => (p.id === 'mazorcada' ? { ...p, active: false } : p));
   const p = leerWhatsApp(

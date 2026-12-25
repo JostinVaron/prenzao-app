@@ -1,13 +1,9 @@
 // Las páginas del sitio que no son el pedido: inicio, sedes, ayuda y textos legales.
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import type { PlatoWeb } from '../src/tipos';
-import { consultarPqr, frase, h12, plata, radicar, type Menu, type Sede } from './datos';
+import { consultarPqr, h12, laHora, plata, radicar, type Menu, type Sede } from './datos';
 import { GRATIS_MIN } from '../../src/nucleo/cerca';
-import { Cinta } from './Barra';
-import { Corte, Arma, Combo, Pasos, Torre } from './Torre';
-import { Portada } from './Portada';
-import { Boton, Foto, Llena, Logo, Prensado } from './piezas';
+import { Boton, Prensado, vibra } from './piezas';
 
 export const wa = (n = '', t = '') => `https://wa.me/57${n.replace(/\D/g, '').slice(-10)}${t ? `?text=${encodeURIComponent(t)}` : ''}`;
 export const tel = (n = '') =>
@@ -16,7 +12,7 @@ export const tel = (n = '') =>
     .slice(-10)
     .replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
 export const estadoSede = (s: Sede) =>
-  !s.abierto ? 'No recibe pedidos por ahora' : s.para ? `Abre a las ${h12(s.abre)}` : `Abierto hasta las ${h12(s.cierra)}`;
+  !s.abierto ? 'No recibe pedidos por ahora' : s.para ? `Abre a ${laHora(s.abre)}` : `Abierto hasta ${laHora(s.cierra)}`;
 const mapa = (s: Sede) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.direccion}, ${s.id === 'trailer' ? 'Ciudad Bolívar, ' : ''}Bogotá`)}`;
 export type Ir = (r: string) => void;
@@ -35,122 +31,50 @@ export const A = ({ a, ir, children, c, s }: { a: string; ir: Ir; children: Comp
   </a>
 );
 
-export function Inicio({
-  m,
-  ir,
-  pedir,
-  abrir,
-  sede,
-}: {
-  m: Menu;
-  ir: Ir;
-  pedir: (canal: 'domicilio' | 'llevar') => void;
-  abrir: (p: PlatoWeb, sin?: string[]) => void;
-  sede: Sede;
-}) {
+/** Cuánto vale llevarlo y cómo se paga, tal como está puesto en la app. */
+const envioDe = (s: Sede) => {
+  const g = s.gratisMin ?? GRATIS_MIN;
+  return !s.canales.includes('domicilio')
+    ? ''
+    : !s.domicilio
+      ? 'Domicilio sin costo.'
+      : g
+        ? `Domicilio sin costo a menos de ${g} minutos a pie. Más lejos, ${plata(s.domicilio)}.`
+        : `Domicilio ${plata(s.domicilio)}.`;
+};
+export const Sedes = ({ m }: { m: Menu }) => {
+  const igual = m.sedes.length > 1 && m.sedes.every((s) => envioDe(s) === envioDe(m.sedes[0]));
   return (
-    <main>
-      <Portada m={m} sede={sede} abrir={abrir} pedir={pedir} />
-      <Cinta
-        l={
-          m.modo === 'ensayo'
-            ? ['Muy pronto']
-            : !sede.abierto
-              ? []
-              : sede.para
-                ? [`Abrimos a las ${h12(sede.abre)}`]
-                : [`Abierto hasta las ${h12(sede.cierra)}`]
-        }
-      />
-      <Corte m={m} sede={sede} abrir={abrir} />
-      <Torre m={m} sede={sede} ir={ir} />
-      <Arma m={m} sede={sede} abrir={abrir} />
-      <Combo m={m} sede={sede} ir={ir} />
-      <Pasos m={m} ir={ir} />
-      <Sedes m={m} />
-      <section class="ancho estr">
-        <h2>Lo que siempre nos preguntan</h2>
-        <Preguntas m={m} solo={5} />
-        <p>
-          <A a="/ayuda" ir={ir}>
-            Ver todas y escribirnos
-          </A>
-        </p>
-      </section>
-    </main>
-  );
-}
-export function Tarjeta({
-  p,
-  precio,
-  abrir,
-  lleva = 0,
-  ag,
-  dice,
-}: {
-  dice?: boolean;
-  p: PlatoWeb;
-  precio: number;
-  abrir: () => void;
-  lleva?: number;
-  ag?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      class={`tarj c-${p.cat} ${ag ? 'ag' : ''}`}
-      disabled={ag}
-      onClick={abrir}
-      aria-label={`${p.nombre}, ${ag ? 'agotado por hoy' : plata(precio)}`}
-    >
-      <span class="tarj-f">
-        <Foto id={p.foto} />
-      </span>
-      <b>{p.corto}</b>
-      {p.frase ? <small>{p.frase}</small> : dice && p.ing && <small>{frase(p.ing.filter((x) => !/^pan\b/i.test(x)))}</small>}
-      <span class="tarj-p">
-        <em>{ag ? 'Agotado hoy' : plata(precio)}</em>
-        {!ag && <i class={lleva ? 'n' : ''}>{lleva || '+'}</i>}
-      </span>
-    </button>
-  );
-}
-/** Cada sede ocupa todo el ancho: el nombre es el aviso y el color dice si está abierta. */
-export const Sedes = ({ m }: { m: Menu }) => (
-  <section class="sedes" id="sedes">
-    <h2 class="oculto">Dónde estamos</h2>
-    {m.sedes.map((s) => {
-      const ya = s.abierto && !s.para;
-      return (
-        <article key={s.id} class={ya ? 'ya' : ''}>
-          <h3>
-            <Llena t={s.nombre.toUpperCase()} max={30} />
-          </h3>
-          <div>
-            <p class="est">{estadoSede(s)}</p>
-            <p>{s.direccion}</p>
-            {s.abre && (
-              <p>
-                De {h12(s.abre)} a {h12(s.cierra)}
-              </p>
-            )}
-            <p class="fila">
-              <a class="btn g" href={mapa(s)} target="_blank" rel="noopener">
-                Cómo llegar
-              </a>
-              {s.whatsapp && (
-                <a class="btn g claro" href={`tel:+57${s.whatsapp}`}>
-                  Llamar
-                </a>
-              )}
+    <section class="sedes" id="sedes">
+      <h2 class="oculto">Dónde estamos</h2>
+      {m.sedes.map((s) => (
+        <article key={s.id}>
+          <h3>{s.nombre}</h3>
+          <p class="est">{estadoSede(s)}</p>
+          <p>{s.direccion}</p>
+          {s.abre && (
+            <p>
+              De {h12(s.abre)} a {h12(s.cierra)}
             </p>
-          </div>
+          )}
+          {!igual && <p>{envioDe(s)}</p>}
+          <p class="fila">
+            <a class="btn" href={mapa(s)} target="_blank" rel="noopener">
+              Cómo llegar
+            </a>
+            {s.whatsapp && (
+              <a class="btn claro" href={`tel:+57${s.whatsapp}`}>
+                Llamar
+              </a>
+            )}
+          </p>
         </article>
-      );
-    })}
-  </section>
-);
-function Preguntas({ m, solo }: { m: Menu; solo?: number }) {
+      ))}
+      {igual && <p class="envio">{envioDe(m.sedes[0])}</p>}
+    </section>
+  );
+};
+function Preguntas({ m }: { m: Menu }) {
   const cobran = m.sedes.filter((s) => s.domicilio > 0),
     zona = (s: Sede) =>
       `${s.nombre}: ${(s.gratisMin ?? GRATIS_MIN) ? `sin costo hasta ${s.gratisMin ?? GRATIS_MIN} minutos a pie; más lejos, ` : ''}${plata(s.domicilio)}`;
@@ -158,7 +82,7 @@ function Preguntas({ m, solo }: { m: Menu; solo?: number }) {
   const l: [string, string][] = [
     [
       '¿Cómo puedo pagar?',
-      `Por Bre-B, desde la app de tu banco${m.pasarela ? ', en línea con PSE, Nequi o tarjeta' : ''}${ef ? ', o en efectivo: al recoger, en la caja del local o cuando te llegue' : ''}.${m.pasarela ? '' : ' Muy pronto, también con PSE y tarjeta.'}`,
+      `Por Bre-B, desde la app de tu banco${m.pasarela ? ', en línea con PSE, Nequi o tarjeta' : ''}${ef ? ', o en efectivo: al recoger, en la caja del local o cuando te llegue' : ''}.`,
     ],
     ['¿Me cobran más por pedir en la página?', 'No. Los precios son los mismos de la carta y no hay recargo de servicio.'],
     ['Si como en el local, ¿cuándo pago?', 'Al pedir. Pagas por Bre-B desde tu mesa o en efectivo en la caja, y apenas pagas lo prenzamos.'],
@@ -183,7 +107,7 @@ function Preguntas({ m, solo }: { m: Menu; solo?: number }) {
   ];
   return (
     <div class="preg">
-      {(solo ? l.slice(0, solo) : l).map(([q, r]) => (
+      {l.map(([q, r]) => (
         <details key={q}>
           <summary>{q}</summary>
           <p>{r}</p>
@@ -455,8 +379,8 @@ export const Privacidad = ({ m }: { m: Menu }) => (
     <Quien m={m} />
     <h2>Qué datos pedimos</h2>
     <p>
-      Tu nombre. Si es para llevar o a domicilio, tu celular. Si es a domicilio, tu dirección y, solo si tocas «Usar mi ubicación», el punto donde
-      estás, para saber qué tan lejos quedas. Y lo que pediste.
+      Tu nombre. Si es para llevar o a domicilio, tu celular. Si es a domicilio, tu dirección y, solo si tocas «No sé, usa mi ubicación», el punto
+      donde estás, para saber qué tan lejos quedas. Y lo que pediste.
     </p>
     <h2>Para qué</h2>
     <p>
@@ -479,22 +403,9 @@ export const Privacidad = ({ m }: { m: Menu }) => (
     </p>
   </main>
 );
-export const Pie = ({ m, ir }: { m: Menu; ir: Ir }) => (
+export const Pie = ({ m, ir, letra, setLetra }: { m: Menu; ir: Ir; letra: boolean; setLetra: (x: boolean) => void }) => (
   <footer class="pie">
     <div class="ancho">
-      <Logo />
-      <nav aria-label="Prenzao">
-        <b>Prenzao</b>
-        <A a="/carta" ir={ir}>
-          Carta
-        </A>
-        <A a="/#sedes" ir={ir}>
-          Sedes
-        </A>
-        <A a="/#como" ir={ir}>
-          Cómo pedir
-        </A>
-      </nav>
       <nav aria-label="Ayuda">
         <b>Ayuda</b>
         <A a="/ayuda" ir={ir}>
@@ -503,9 +414,17 @@ export const Pie = ({ m, ir }: { m: Menu; ir: Ir }) => (
         <A a="/ayuda#pqr" ir={ir}>
           Peticiones y quejas
         </A>
-        <a href="https://www.sic.gov.co" target="_blank" rel="noopener">
-          Superintendencia de Industria y Comercio
-        </a>
+        <button
+          type="button"
+          class="aa"
+          aria-pressed={letra}
+          onClick={() => {
+            vibra(8);
+            setLetra(!letra);
+          }}
+        >
+          {letra ? 'Letra normal' : 'Letra más grande'}
+        </button>
       </nav>
       <nav aria-label="Legal">
         <b>Legal</b>
@@ -515,6 +434,9 @@ export const Pie = ({ m, ir }: { m: Menu; ir: Ir }) => (
         <A a="/datos" ir={ir}>
           Datos personales
         </A>
+        <a href="https://www.sic.gov.co" target="_blank" rel="noopener">
+          Superintendencia de Industria y Comercio
+        </a>
       </nav>
       <nav aria-label="Contacto">
         <b>Contacto</b>

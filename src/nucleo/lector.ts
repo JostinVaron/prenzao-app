@@ -19,6 +19,7 @@ export interface PedidoLeido {
   isDelivery: boolean;
   structured: boolean;
   faltan?: string[]; // lo que pidió y hoy no se puede vender
+  note?: string;
   raw: string;
 }
 
@@ -197,7 +198,7 @@ const ADDRESS_RE =
 export function leerWhatsApp(text: string, carta: Producto[], sede?: string): PedidoLeido {
   const products = carta.filter((p) => visibleEn(p, sede)).map((p) => ({ ...p, price: (sede && p.porSede?.[sede]?.price) || p.price }));
   const raw = text.trim();
-  const structured = parseStructured(raw, products, carta);
+  const structured = parseStructured(raw, products, carta) ?? leerPagina(raw, products, carta);
   if (structured) return structured;
 
   const lines = raw.split(/\n+/);
@@ -314,6 +315,52 @@ export function leerWhatsApp(text: string, carta: Producto[], sede?: string): Pe
 
 function cap(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// ---------- Mensaje que escribe la página ----------
+// Hola, soy Ana. Quiero pedir:
+// 1 Prenzao Mixto, sin tomate, con papas y gaseosa (bien tostado)
+// Domicilio a Cra 18 # 70-12
+const EN_PAGINA = /^(\d{1,2}) ([^,(]+)((?:, (?:sin|con) [^,(]+)*)(?: \((.*)\))?$/;
+function leerPagina(raw: string, products: Producto[], todos: Producto[]): PedidoLeido | null {
+  const i = raw.search(/Hola, soy .+\. Quiero pedir:\n/);
+  if (i < 0) return null;
+  const l = raw.slice(i).split('\n'),
+    items: RenglonLeido[] = [],
+    faltan: string[] = [];
+  const de = (t: string, x: Producto) => norm(x.name) === norm(t) || norm(x.short ?? '') === norm(t) || norm(x.name) === norm(`combo ${t}`);
+  const pon = (t: string, qty: number, note?: string) => {
+    const p = products.find((x) => norm(x.name) === norm(t)) ?? products.find((x) => de(t, x));
+    if (!p) return void faltan.push(`${qty} ${todos.find((x) => de(t, x))?.name ?? t}`);
+    const ya = items.find((x) => x.productId === p.id && x.note === note);
+    if (ya) ya.qty += qty;
+    else items.push({ id: `p${items.length}`, productId: p.id, name: p.name, price: p.price, qty, note, sure: true });
+  };
+  for (const ln of l.slice(1)) {
+    const m = ln.trim().match(EN_PAGINA);
+    if (!m) continue;
+    const q = Number(m[1]) || 1,
+      c = (m[3] ?? '').split(', ').filter(Boolean),
+      nota = [...c.filter((x) => x.startsWith('sin ')), m[4]].filter(Boolean).join(', ');
+    pon(m[2], q, nota ? cap(nota) : undefined);
+    c.filter((x) => x.startsWith('con ')).forEach((x) => pon(x.slice(4), q));
+  }
+  if (!items.length && !faltan.length) return null;
+  const linea = (p: string) =>
+    l
+      .find((x) => x.startsWith(p))
+      ?.slice(p.length)
+      .trim();
+  const address = linea('Domicilio a ');
+  return {
+    items,
+    customer: { name: l[0].match(/^Hola, soy (.+)\. Quiero pedir:/)?.[1], address },
+    isDelivery: !!address,
+    structured: false,
+    faltan: faltan.length ? faltan : undefined,
+    note: linea('Nota: '),
+    raw,
+  };
 }
 
 // ---------- Formato exacto del link de pedidos ----------
