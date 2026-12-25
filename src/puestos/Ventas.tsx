@@ -164,7 +164,20 @@ function Grafica({ ps, rango, desde, hasta }: { ps: Pedido[]; rango: Rango; desd
       if (!con.length) return [];
       const a = Math.max(0, Math.min(con[0], 23 - 6)),
         b = Math.min(23, Math.max(con[con.length - 1], a + 6));
-      return v.slice(a, b + 1);
+      const horas = v.slice(a, b + 1);
+      if (horas.length <= 8) return horas;
+      // noche larga: de a dos horas, para que cada barra se pueda leer y tocar en el celular
+      return horas
+        .filter((_, i) => i % 2 === 0)
+        .map((x, i) => {
+          const y = horas[i * 2 + 1];
+          return {
+            ...x,
+            largo: `De ${x.largo} a ${horaCorta((n.dayCutoffHour + Number(x.k) + 2) % 24)}`,
+            v: x.v + (y?.v ?? 0),
+            c: x.c + (y?.c ?? 0),
+          };
+        });
     }
     const m = new Map<string, { v: number; c: number }>();
     ps.forEach((o) => {

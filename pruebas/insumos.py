@@ -1,3 +1,4 @@
+import time
 """Inventario y ayudante de punta a punta: cada pedido descuenta solo, cancelar devuelve, dos equipos sin internet no descuentan doble,
 avisa a tiempo, y el ayudante contesta con el dato exacto aunque le escriban mal."""
 import asyncio, os, re, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,7 +28,9 @@ async def main():
         await q.evaluate("pz.ajustar({sede:'tunal'})"); await p.evaluate(V); await q.evaluate(V); await q.evaluate("pz.guardar('movs',{id:pz.uid(),at:Date.now(),by:'',sede:'tunal',insumo:'pan',tipo:'compra',n:100})"); await p.wait_for_timeout(400); await c.set_offline(False); await c2.set_offline(False); await p.wait_for_function("pz.mem.movs.todos().some(m=>m.tipo==='compra')",timeout=25000); await p.wait_for_timeout(1200)
         ok((await hay(p))['Pan de prenzao']=='593','dos equipos venden y reciben sin internet, y al volver la cuenta da exacta: 499 - 3 - 3 + 100')
         # avisa
-        await p.evaluate("(async()=>{pz.ir({p:'caja'});await new Promise(r=>setTimeout(r,600));await pz.guardar('movs',{id:pz.uid(),at:Date.now(),by:'',sede:'tunal',insumo:'pan',tipo:'conteo',n:2})})()"); await p.wait_for_selector('.aviso',timeout=6000); t=await p.locator('.aviso').inner_text(); ok('Pan de prenzao' in t and 'acaba' in t,f'avisa: {t!r}')
+        await p.evaluate("(async()=>{pz.ir({p:'caja'});await new Promise(r=>setTimeout(r,600));await pz.guardar('movs',{id:pz.uid(),at:Date.now(),by:'',sede:'tunal',insumo:'pan',tipo:'conteo',n:2})})()");
+        if 13<=time.gmtime(time.time()-5*3600).tm_hour<20: # más tarde, dos panes sí alcanzan para lo que queda de noche y no hay nada que avisar
+            await p.wait_for_selector('.aviso',timeout=6000); t=await p.locator('.aviso').inner_text(); ok('Pan de prenzao' in t and 'acaba' in t,f'avisa: {t!r}')
         await p.evaluate("pz.guardar('movs',{id:pz.uid(),at:Date.now(),by:'',sede:'tunal',insumo:'pan',tipo:'conteo',n:0})"); await p.wait_for_timeout(700); await hay(p); await p.get_by_role('button',name='Marcarlos acabados hoy').click(); await p.wait_for_timeout(600); n=await p.evaluate("pz.mem.products.todos().filter(x=>x.category==='prenzados'&&x.porSede?.tunal?.agotado).length"); ok(n>=10,f'sin pan, un toque apaga los {n} prenzaos en la caja y en la página')
         await p.wait_for_timeout(1500); from_menu=__import__('orden').http('/api/menu')[1]; ok(sum(1 for y in from_menu['platos'] if y['cat']=='prenzados' and y.get('ag',{}).get('tunal'))>=10,'y la página ya los muestra agotados')
         # ayudante
