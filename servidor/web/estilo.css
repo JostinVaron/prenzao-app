@@ -1827,7 +1827,7 @@ button.donde b::after {
   display: flex;
   align-items: center;
   gap: 0.875rem;
-  min-height: 4.25rem;
+  min-height: 4.375rem;
   padding-inline: var(--l);
   position: relative;
   transition:
