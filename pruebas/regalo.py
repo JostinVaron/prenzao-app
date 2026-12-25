@@ -20,7 +20,7 @@ async def main():
         o=await p.evaluate("pz.mem.orders.todos().sort((a,b)=>b.createdAt-a.createdAt)[0]"); ok(o['total']==0 and o['descuento']==o['subtotal']>0 and o['status']=='preparando' and not o.get('espera'),f"queda en cero y entra a la cocina: {o['subtotal']} menos {o['descuento']}")
         await p.wait_for_timeout(700); ok(await p.evaluate("pz.mem.registro.todos().some(x=>/Cupón de regalo/.test(x.detalle??x.detail??JSON.stringify(x)))"),'queda escrito en Registro')
         await p.evaluate("()=>{const m=pz.mem.products.todos().find(x=>x.price===17000);const c={channel:'aqui',items:[{id:'a',productId:m.id,name:m.name,price:17000,qty:7}],name:'',phone:'',address:'',urgent:false,fee:null,descuento:0,note:'',regalo:{codigo:'PRUEBA23',para:'x'}};localStorage.setItem('pz.comanda',JSON.stringify(c))}")
-        await p.reload(); await p.wait_for_function('window.pz'); await adentro(p); await p.wait_for_selector('.cta'); t=await p.locator('.cta').inner_text(); ok('100.000' in t and '19.000' in t,'el cupón cubre hasta $100.000: de $119.000 se cobran $19.000')
+        await p.reload(); await p.wait_for_function('window.pz'); await adentro(p); await p.wait_for_selector('.cta'); t=await p.locator('.cta').inner_text(); ok('69.900' in t and '49.100' in t,'el cupón cubre hasta $69.900: de $119.000 se cobran $49.100')
         await p.evaluate("localStorage.removeItem('pz.comanda')")
         ok(await v(p,'PRUEBA23','tunal')=='usado','no sirve dos veces'); ok(await v(p,'PRUEBA23','tunal','otro-pedido')=='usado','ni gastándolo directo')
         await g.goto(SRV+'/?regalo=PRUEBA23'); ok('ya se usó' in await g.inner_text('body'),'la tarjeta dice que ya se usó')

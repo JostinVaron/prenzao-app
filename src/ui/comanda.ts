@@ -81,8 +81,8 @@ export const limpiarComanda = () =>
   });
 
 export const domicilioDe = (x: Comanda) => (x.channel === 'domicilio' ? (x.fee ?? verSede().domicilio) : 0);
-/** El cupón cubre hasta $100.000 de comida, no el domicilio. Lo que pase de ahí se cobra. */
-export const descuentoDe = (x: Comanda) => (x.regalo ? Math.min(100_000, subtotalDe(x.items)) : x.descuento);
+/** El cupón cubre hasta $69.900 de comida, no el domicilio. Lo que pase de ahí se cobra. */
+export const descuentoDe = (x: Comanda) => (x.regalo ? Math.min(69_900, subtotalDe(x.items)) : x.descuento);
 export const totalComanda = (x: Comanda) => totalDe(x.items, domicilioDe(x), descuentoDe(x));
 
 export function agregar(p: Producto): string {

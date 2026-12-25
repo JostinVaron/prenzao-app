@@ -45,7 +45,7 @@ export function Cupon({ abierta, cerrar }: { abierta: boolean; cerrar: () => voi
       tono="naranja"
       cerrar={cerrar}
       titulo="Cupón de regalo"
-      sub="Cubre hasta $100.000 de comida, para una persona y una sola vez. Lo demás se cobra."
+      sub="Cubre hasta $69.900 de comida, para una persona y una sola vez. Lo demás se cobra."
     >
       {c.regalo ? (
         <Boton
