@@ -28,7 +28,17 @@ async function lectorQR(): Promise<Lector> {
   };
 }
 
-export function Escaner({ probar }: { probar: (c: string) => Promise<boolean> }) {
+export function Escaner({
+  probar,
+  boton = 'Conectar',
+  escrito = 'O pega el código escrito',
+  falla = 'Ese código no sirve. Pide uno nuevo',
+}: {
+  probar: (c: string) => Promise<boolean>;
+  boton?: string;
+  escrito?: string;
+  falla?: string;
+}) {
   const video = useRef<HTMLVideoElement>(null),
     [sin, setSin] = useState(false),
     [c, setC] = useState('');
@@ -63,23 +73,23 @@ export function Escaner({ probar }: { probar: (c: string) => Promise<boolean> })
   return (
     <>
       {sin ? (
-        <div className="ojo">No se pudo abrir la cámara. Pega el código que te enviaron.</div>
+        <div className="ojo">No se pudo abrir la cámara. Escribe el código.</div>
       ) : (
         <div className="camara">
           <video ref={video} playsInline muted />
         </div>
       )}
-      <Campo t="O pega el código escrito">
+      <Campo t={escrito}>
         <input className="entrada" autoComplete="off" value={c} onChange={(e) => setC(e.target.value)} />
       </Campo>
       <Boton
         ancho
         disabled={!c.trim()}
         onClick={async () => {
-          if (!(await probar(c))) avisar('Ese código no sirve. Pide uno nuevo', 'ojo');
+          if (!(await probar(c))) falla && avisar(falla, 'ojo');
         }}
       >
-        Conectar
+        {boton}
       </Boton>
     </>
   );

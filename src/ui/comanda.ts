@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { precioEn } from '../nucleo/carta';
 import { cortoId, mem, PRACTICA, verSede } from '../nucleo/datos';
-import { totalDe } from '../nucleo/cuentas';
+import { subtotalDe, totalDe } from '../nucleo/cuentas';
 import type { Borrador } from '../nucleo/pedidos';
 import type { Canal, Pedido, Producto, Renglon } from '../nucleo/tipos';
 
@@ -15,6 +15,7 @@ export interface Comanda {
   urgent: boolean;
   fee: number | null; // null = el de la sede
   descuento: number;
+  regalo?: { codigo: string; para: string }; // cupón de regalo: cubre toda la comida, aunque cambie el pedido
   note: string;
   pagaCon?: Pedido['pagaCon'];
   source?: Pedido['source'];
@@ -70,6 +71,7 @@ export const limpiarComanda = () =>
   ponerComanda({
     ...vacia(c.channel === 'domicilio' ? 'aqui' : c.channel),
     pagaCon: undefined,
+    regalo: undefined,
     source: undefined,
     editando: undefined,
     dudas: undefined,
@@ -79,7 +81,9 @@ export const limpiarComanda = () =>
   });
 
 export const domicilioDe = (x: Comanda) => (x.channel === 'domicilio' ? (x.fee ?? verSede().domicilio) : 0);
-export const totalComanda = (x: Comanda) => totalDe(x.items, domicilioDe(x), x.descuento);
+/** El cupón cubre la comida, no el domicilio. */
+export const descuentoDe = (x: Comanda) => (x.regalo ? subtotalDe(x.items) : x.descuento);
+export const totalComanda = (x: Comanda) => totalDe(x.items, domicilioDe(x), descuentoDe(x));
 
 export function agregar(p: Producto): string {
   const id = cortoId(),
@@ -122,7 +126,7 @@ export const aBorrador = (x: Comanda): Borrador => ({
   channel: x.channel,
   items: x.items,
   deliveryFee: domicilioDe(x),
-  descuento: x.descuento,
+  descuento: descuentoDe(x),
   note: x.note,
   tomo: x.desde && !x.editando ? { s: Math.round((Date.now() - x.desde) / 1000), t: x.toques ?? 0 } : undefined,
   pagaCon: x.pagaCon,
@@ -131,6 +135,7 @@ export const aBorrador = (x: Comanda): Borrador => ({
 });
 export function editarEnComanda(o: Pedido) {
   ponerComanda({
+    regalo: undefined,
     dudas: undefined,
     faltan: undefined,
     source: o.source,
@@ -184,7 +189,7 @@ export function retomar(at: number) {
   ponerEspera(c.items.length && !c.editando ? [...resto, { ...c, at: Date.now() }] : resto); // lo que había abierto pasa a espera, no se pierde
   const { at: _, ...y } = x;
   void _;
-  ponerComanda({ dudas: undefined, faltan: undefined, pagaCon: undefined, source: undefined, editando: undefined, ...y });
+  ponerComanda({ dudas: undefined, faltan: undefined, regalo: undefined, pagaCon: undefined, source: undefined, editando: undefined, ...y });
 }
 
 /** Solo ofrece quitar lo que ese plato lleva según el menú. */

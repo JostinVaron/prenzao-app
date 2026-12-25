@@ -1,4 +1,5 @@
 // Un negocio: sus equipos, sus registros cifrados, los pedidos de la página y los pagos que esperan. Uno por cada llave.
+import { regalo, verRegalo } from './regalos';
 import { DurableObject } from 'cloudflare:workers';
 import BASE from '../web/base.json';
 import { envio, esLugar } from '../../src/nucleo/cerca';
@@ -246,6 +247,10 @@ export class Sala extends DurableObject<Env> {
         });
       return r ? json({ r }) : mal('La IA no contesta ahora', 503);
     }
+    if (u.searchParams.has('regalo')) {
+      if (frenar(this.sql, this.env, `reg:${eq}`, 30, 3600_000)) return mal('Muchos intentos. Espera un rato', 429);
+      return json(await regalo(this.sql, this.env, await cuerpo<{ codigo?: string; sede?: string; para?: string }>(req, 300), eq));
+    }
     if (u.searchParams.has('timbre')) {
       this.latido(u);
       return json({ l: this.porAceptar(), alerta: this.alerta() });
@@ -270,6 +275,10 @@ export class Sala extends DurableObject<Env> {
       .toArray()
       .map((x) => [x.d, x.seq, x.c, x.nivel]);
     return json({ epoca: this.epoca, seq: this.seq, menu: this.menu?.v ?? '', r, f, fin: f.length < PAGINA, esperan: this.esperan() });
+  }
+
+  verRegalo(h: string) {
+    return verRegalo(this.sql, h);
   }
 
   // ------------------------------------------------------------------ equipos y salud
