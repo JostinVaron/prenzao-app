@@ -155,7 +155,9 @@ export function Ayudante({ tema, cerrar }: { tema: Tema; cerrar: () => void }) {
         .then((x) => x && { ver: [], ...x })
         .catch(() => null));
     if (solo) return ultima({ r: solo });
-    const parecidas = buscarAyuda(q).slice(0, 2);
+    const parecidas = buscarAyuda(q)
+      .filter((x) => x.n >= 0.6) // si no se parece de verdad, estorba
+      .slice(0, 2);
     ultima({
       r: {
         ver: [],

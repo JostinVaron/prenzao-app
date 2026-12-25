@@ -38,6 +38,9 @@ async def main():
         # sin internet
         await c.set_offline(True); await p.wait_for_timeout(500)
         t=await di(p,'¿cuánto llevamos hoy?'); ok('$' in t or 'Sin ventas' in t,f'sin internet sigue diciendo las ventas: {t[:50]!r}'); t=await di(p,'¿cómo conecto otro celular?'); ok('Equipos conectados' in t,'y cómo se usa la app'); t=await di(p,'dame una idea para vender más'); ok('internet' in t,'y dice claro cuándo no puede')
+        t=await di(p,'si subo el mexicano a 19.000 y vendo lo mismo, ¿cuánto más entra al mes?'); ok('$19.000' in t and 'estimado' in t and 'se vendieron' in t and 'pedidos' not in t,f'un «si subo el precio» calcula eso y no las ventas: {t[:70]!r}')
+        t=await di(p,'¿qué día vendo más y por qué podría ser?'); ok('más fuerte es el' in t and 'porqué' in t,f'sin internet da el dato y dice que el porqué falta: {t[:60]!r}')
+        t=await di(p,'y qué me recomiendas hacer los días flojos'); ok('nómina' not in t and 'Quejas' not in t,'y no rellena con ayuda que no viene al caso')
         await c.set_offline(False)
         # cocina llena: ofrece por dónde empezar
         await p.evaluate("async()=>{const m=pz.mem.products.m.get('prenzado-mixto');for(let i=0;i<6;i++)await pz.crearPedido({channel:'aqui',items:[{id:'a',productId:m.id,name:m.name,price:m.price,qty:1}],deliveryFee:0},[pz.nuevoPago('efectivo',m.price)])}")

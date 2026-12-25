@@ -1,12 +1,14 @@
 // Lo que se entiende sin IA: un cambio, una cuenta, un pedido dictado, un total. Sale al instante, sin internet y sin gastar el cupo del día.
 // «seguro» son frases que no tienen otra lectura; lo demás solo se usa cuando la IA no está.
-import { mem } from '../nucleo/datos';
+import { historia, mem } from '../nucleo/datos';
+import { precioEn } from '../nucleo/carta';
+import { dinero, moverDia } from '../nucleo/formato';
 import { leerWhatsApp } from '../nucleo/lector';
 import { llano } from '../nucleo/texto';
 import { numero } from './calculo';
 import type { Dicho } from './charla';
 import { fechasHumanas, type Args } from './fechas';
-import { buscarAyuda, type Saber } from './saber';
+import { buscarAyuda, cual, type Saber } from './saber';
 import { esDueno, usar, type Hecho } from './usar';
 import type { Velo } from './velo';
 
@@ -166,8 +168,39 @@ export function entender(q: string, s: Saber): Orden | null {
   if ((m = k.match(/(?:que|cual\w*) .*(?:llevan?|con|tienen?) ([a-zñ]{4,})$/)) && !hay) return { n: 'carta', a: { con: m[1] } };
   return null;
 }
+/** «Si subo el mexicano a 18.500 y vendo lo mismo, ¿cuánto más entra?». Cambia el precio en el papel, no en la carta. */
+async function siCambia(q: string, s: Saber): Promise<Dicho | null> {
+  const m = llano(q).match(
+    /\bsi (?:le )?(?:subo|subimos|sube|bajo|bajamos|pongo|ponemos|dejo|dejamos|vendo|vendemos|cobro|cobramos) (.+?) (?:a|en) (\$?\s?\d.*)$/,
+  );
+  if (!m || !/cuant|entra|gan|vend/.test(m[2]) || /conviene|deberia|que tal|recomiend/.test(m[2])) return null; // un consejo sí lo piensa la IA
+  const nuevo = plata(m[2]),
+    p = cual(m[1], s.carta, (x) => x.name, ['prenzao', 'hamburguesa']);
+  if (!nuevo || nuevo < 1000 || !p) return null;
+  if (!esDueno(s)) return { t: 'Las ventas solo las ven los dueños.', ver: [] };
+  const l = await historia('orders', moverDia(s.dia, -30), moverDia(s.dia, -1));
+  let n = 0,
+    dif = 0;
+  for (const o of l)
+    if (!o.deleted && o.status !== 'cancelado' && o.status !== 'nuevo')
+      for (const x of o.items)
+        if (x.productId === p.id) {
+          n += x.qty;
+          dif += (nuevo - precioEn(p, o.sede)) * x.qty;
+        }
+  if (!n) return { t: `En los últimos 30 días no se vendió ${p.name}, así que no hay con qué calcularlo.`, ver: [] };
+  return {
+    t: `${dif >= 0 ? 'Entrarían' : 'Dejarían de entrar'} unos ${dinero(Math.abs(dif))} ${dif >= 0 ? 'más ' : ''}al mes. En los últimos 30 días se vendieron ${n} de ${p.name}, que hoy vale ${dinero(precioEn(p, s.sede.id))}; la cuenta es con ${dinero(nuevo)} y vendiendo lo mismo. Es un estimado: con otro precio puede cambiar cuánto se vende.`,
+    ver: [],
+  };
+}
+const PORQUE = /[,.;]?\s*(?:y |e )?¿?por ?qu[eé](?=[\s,.?!]|$).*$/i;
 export async function sinPensar(q: string, s: Saber, v: Velo, soloSeguro: boolean): Promise<Dicho | null> {
-  const o = entender(q, s);
+  const si = await siCambia(q, s);
+  if (si) return si;
+  // la IA no está: se contesta el dato y se dice que el porqué queda faltando
+  const medio = !soloSeguro && PORQUE.test(q) && q.replace(PORQUE, '').trim().length > 8;
+  const o = entender(medio ? q.replace(PORQUE, '') : q, s);
   if (!o) return null;
   if (!esDueno(s) && ['ventas', 'gastos', 'pronostico'].includes(o.n)) return { t: 'Las ventas solo las ven los dueños.', ver: [] }; // no hay nada que pensar
   if (soloSeguro && !o.seguro) return null;
@@ -176,7 +209,10 @@ export async function sinPensar(q: string, s: Saber, v: Velo, soloSeguro: boolea
     if (soloSeguro) return null; // no salió como se esperaba: que lo piense la IA
   }
   const t = o.t && (h.ver || !['proponer', 'preparar_pedido'].includes(o.n)) ? o.t(h) : h.d.replace(/^1 pedido\.\n/, '');
-  return { t: fechasHumanas(v.destapar(t)), ver: h.ver ? [h.ver] : [] };
+  return {
+    t: `${fechasHumanas(v.destapar(t))}${medio ? ' El porqué necesito pensarlo con internet, y ahora no contesta.' : ''}`,
+    ver: h.ver ? [h.ver] : [],
+  };
 }
 /** Lo que dice el manual, cuando de verdad se parece a lo que preguntaron. */
 export function delManual(q: string): Dicho | null {

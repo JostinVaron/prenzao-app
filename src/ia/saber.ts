@@ -118,8 +118,9 @@ export async function responder(pregunta: string, s: Saber): Promise<Respuesta |
       ],
     };
   }
-  // un consejo o un porqué no sale de una cuenta: eso lo piensa la IA
+  // un consejo, un porqué o un «si hiciera tal cosa» no salen de un total: eso lo piensa la IA
   if (
+    /^(y )?si (le )?(subo|bajo|pongo|dejo|cambio|abro|cierro|vendo|contrato|compro|quito|hago)\b/.test(q) ||
     hay(
       q,
       'por que',
