@@ -3,6 +3,7 @@
 //     no deja que un cambio pise a otro: si alguien escribió antes, devuelve esa versión para fusionar y reintentar.
 //  2. Página de pedidos: menú, pedidos de clientes y seguimiento.
 import { DurableObject } from 'cloudflare:workers';
+import { tarjeta } from './tarjeta';
 import BASE from '../web/base.json';
 import { entro } from '../../src/nucleo/plata';
 import { qrConValor } from '../../src/nucleo/qr';
@@ -466,7 +467,7 @@ const SALA = /^\/api\/sala\/([a-f0-9]{32})$/;
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const u = new URL(req.url);
-    if (!u.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!u.pathname.startsWith('/api/')) return (await tarjeta(req, u)) ?? env.ASSETS.fetch(req);
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
     try {
       const m = u.pathname.match(SALA);
