@@ -57,14 +57,15 @@ h2{font:400 clamp(1.6rem,8vw,2.1rem)/1.08 Prenzao;color:${r}}
 .cod{margin:1.3rem 0 1.4rem}.cod b{display:block;font:400 2.1rem/1.1 Prenzao;letter-spacing:.06em;margin:.15rem 0}
 .est{display:inline-block;background:${t};color:${b};font-weight:700;padding:.45rem 1.1rem;border-radius:1.2rem 1.1rem 1.25rem 1.05rem}
 a{display:block;text-decoration:none;font:400 1.35rem/1 Prenzao;padding:1.05rem 1rem;border-radius:1.5rem 1.35rem 1.55rem 1.3rem;margin-top:.7rem}a.uno{background:${p};color:${b}}a.dos{color:${t};box-shadow:inset 0 0 0 2.5px ${t}}a:focus-visible{outline:3px solid ${t};outline-offset:3px}
-small{display:block;font-size:1rem;margin-top:1.3rem}
+.ter{text-align:left;margin-top:1.6rem;padding-top:1.2rem;border-top:2.5px solid ${t}}h3{font:400 1.35rem/1.1 Prenzao;margin-bottom:.6rem}ul{padding-left:1.15rem}li{margin-bottom:.45rem;font-size:1.0625rem}small{display:block;font-size:1rem;margin-top:1.3rem}
 @media(prefers-reduced-motion:no-preference){.ar{animation:ar .7s 1s cubic-bezier(.2,1.3,.4,1) both}.ab{animation:ab .7s 1s cubic-bezier(.2,1.3,.4,1) both}.re>*{animation:sale .45s both}.re>:nth-child(1){animation-delay:1.25s}.re>:nth-child(2){animation-delay:1.35s}.re>:nth-child(3){animation-delay:1.5s}.re>:nth-child(4){animation-delay:1.65s}.luz{animation:luz 2.6s ease-in-out infinite}}
 @keyframes ar{from{transform:translateY(var(--c,11rem))}}@keyframes ab{from{transform:translateY(calc(var(--c,11rem)*-1))}}@keyframes sale{from{opacity:0;transform:scale(.9)}}@keyframes luz{50%{opacity:.35}}
 </style></head><body><svg class="guia" viewBox="0 0 400 46" aria-hidden="true"><path d="M0 4Q66.7 38 133.4 4Q200 38 266.8 4Q333.5 38 400 4" fill="none" stroke="${t}" stroke-width="2"/>${luz}</svg>
 <svg class="logo" viewBox="0 0 ${logo.vb[0]} ${logo.vb[1]}" role="img" aria-label="Prenzao"><path fill-rule="evenodd" d="${logo.d}"/></svg>
 <main>${pan('ar')}<section class="re"><p>Feliz Navidad,</p><h1>${n}</h1><img src="/fotos/${foto}.webp" alt="" width="800" height="600"><h2>100% de regalo<br>en tu pedido</h2></section>${pan('ab')}
-<div class="cod">${at ? `<span class="est">Este regalo ya se usó. ¡Gracias por venir!</span>` : `<span class="est">Tu regalo está disponible</span><p style="margin-top:1rem">Muestra tu cupón en la caja</p><b>${cod}</b><p>Sirve una vez, en Prenzao Tunal</p>`}</div>
+<div class="cod">${at ? `<span class="est">Este regalo ya se usó. ¡Gracias por venir!</span>` : `<span class="est">Tu regalo está disponible</span><p style="margin-top:1rem">Muestra tu cupón en la caja</p><b>${cod}</b><p>Hasta $100.000, para una persona</p>`}</div>
 <a class="uno" href="/carta">Antójate con la carta</a><a class="dos" href="https://www.instagram.com/prenzaocol/" rel="noopener">Síguenos en @prenzaocol</a>
+<section class="ter"><h3>Términos del regalo</h3><ul><li>Cubre hasta $100.000 en comida. Lo que pase de ese valor lo pagas tú.</li><li>Es de uso individual: para la persona del cupón, en un solo pedido.</li><li>Sirve una sola vez. Al usarlo, el cupón queda en la caja.</li><li>Vale solo en Prenzao Tunal. El domicilio se paga aparte.</li><li>No se cambia por plata. Si gastas menos, no queda saldo.</li></ul></section>
 <small>Cra 26 No. 48C-07 Sur, Local 01<br>1 pm a 10 pm<br>Imagen de referencia</small></main></body></html>`;
   return new Response(html, {
     headers: {

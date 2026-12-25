@@ -3,7 +3,7 @@ import { pedirPermiso } from '../acceso/Autorizar';
 import { Signo } from '../marca/Signo';
 import { agotadoEn, CATEGORIAS, COMBO, EXTRAS, llano, precioEn, visibleEn } from '../nucleo/carta';
 import { masVendidos, resumenItems, saldo, sinPagar, unidades, valorRenglon } from '../nucleo/cuentas';
-import { anotar, mem, useCarta, useNegocio, useSede, useTabla, verSede } from '../nucleo/datos';
+import { mem, useCarta, useNegocio, useSede, useTabla, verSede } from '../nucleo/datos';
 import { celular, dinero, hora, limpiar, plural, soloDigitos } from '../nucleo/formato';
 import { useAhora, useAncho, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
 import { leerWhatsApp } from '../nucleo/lector';
@@ -156,19 +156,11 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
         : inicio();
     }
     if (pagaCon) ponerComanda({ pagaCon });
-    const reg = verComanda().regalo;
-    if (reg) {
-      // se gasta en el servidor antes de crear el pedido: dos cajas a la vez no usan el mismo cupón
-      const x = await (await import('../ui/cupon')).pedirRegalo(reg.codigo, reg.para);
-      if (x?.estado !== 'sirve') {
-        if (x) ponerComanda({ regalo: undefined });
-        sonar('no');
-        return void avisar(x ? 'Ese cupón ya se usó. Se quitó del pedido' : 'Para gastar el cupón se necesita internet', 'ojo');
-      }
-    }
+    const reg = verComanda().regalo && (await import('../ui/cupon'));
+    if (reg && !(await reg.gastar())) return;
     const o = await crearPedido(aBorrador(verComanda()), pagos);
     if (!o) return;
-    if (reg) void anotar('descuento', `Cupón de regalo en el ${o.number}: ${dinero(o.descuento ?? 0)}`);
+    reg?.anota(o);
     toque.success();
     if (pagos.length) sonar('cobrado');
     limpiarComanda();

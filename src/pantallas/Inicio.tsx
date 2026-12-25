@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { LogoArmado } from '../marca/Logo';
 import { ajustar, anotar, guardar, guardarNegocio, uid, useNegocio, useTabla } from '../nucleo/datos';
 import { cuidarDatos, toque } from '../nucleo/plataforma';
@@ -6,8 +6,9 @@ import { despertarAudio } from '../nucleo/sonido';
 import { motor, useSincro } from '../nucleo/sync/estado';
 import { Letra } from '../ui/dinero';
 import { Boton, Campo, Fichas, Grupo, Renglon } from '../ui/kit';
-import { Escaner } from '../ui/escaner';
 import { personaNueva } from '../puestos/Personas';
+
+const Escaner = lazy(() => import('../ui/escaner').then((m) => ({ default: m.Escaner })));
 
 const Marco = ({ children, alto = 210 }: { children: React.ReactNode; alto?: number }) => (
   <div className="inicio">
@@ -158,7 +159,9 @@ function Unir({ volver }: { volver: () => void }) {
     <Marco alto={150}>
       <h1>Escanea el código</h1>
       <p>En el otro equipo: Negocio, Ajustes, Equipos conectados.</p>
-      <Escaner probar={probar} />
+      <Suspense>
+        <Escaner probar={probar} />
+      </Suspense>
       <Boton ancho tono="suave" onClick={volver}>
         Volver
       </Boton>

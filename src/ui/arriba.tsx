@@ -1,5 +1,5 @@
 // Franja de arriba: solo aparece cuando hay algo que atender ya. Empuja la pantalla, no la tapa.
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { saldo, valorRenglon } from '../nucleo/cuentas';
 import { anotar, puestosDe, PRACTICA, rolDe, useNegocio, useSede, useTabla, useYo } from '../nucleo/datos';
 import { celular, dinero, hace, hora, limpiar } from '../nucleo/formato';
@@ -11,10 +11,11 @@ import { sonar } from '../nucleo/sonido';
 import { motor, useEsperan, useSincro, type Esperando } from '../nucleo/sync/estado';
 import type { Pedido } from '../nucleo/tipos';
 import { asignar, useSueltos } from '../nucleo/cobros';
-import { Reconectar } from './escaner';
 import { deQuien } from './pedido';
 import { PUNTO } from '../nucleo/web';
 import { avisar, Boton, Campo, CampoPlata, Fichas, Fila, Grupo, Hoja, Precio, Renglon } from './kit';
+
+const Reconectar = lazy(() => import('./escaner').then((m) => ({ default: m.Reconectar })));
 
 export const donde = (o: Pedido) => (o.punto ? PUNTO[o.punto] : CANAL[o.channel]);
 
@@ -231,7 +232,9 @@ export function Arriba({ cocina }: { cocina?: boolean } = {}) {
           <li>Toca «Conectar otro». Sale un código que dura diez minutos.</li>
           <li>Escanéalo con la cámara de este equipo, o cópialo y pégalo aquí.</li>
         </ol>
-        <Reconectar listo={() => setRep(false)} />
+        <Suspense>
+          <Reconectar listo={() => setRep(false)} />
+        </Suspense>
       </Hoja>
       <Mirar e={mira} cerrar={() => setMira(null)} />
       <Pendiente o={deben.find((x) => x.id === dv) ?? null} n={dv ? et(deben.find((x) => x.id === dv)!) : ''} cerrar={() => setDv(null)} />

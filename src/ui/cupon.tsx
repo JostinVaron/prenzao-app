@@ -1,9 +1,11 @@
 // Cupón de regalo en la caja. Se carga solo cuando alguien lo abre.
 import { sonar } from '../nucleo/sonido';
-import { cortoId, PRACTICA, verSede } from '../nucleo/datos';
+import { anotar, cortoId, PRACTICA, verSede } from '../nucleo/datos';
+import { dinero } from '../nucleo/formato';
 import { toque } from '../nucleo/plataforma';
 import { motor } from '../nucleo/sync/estado';
-import { ponerComanda, useComanda } from './comanda';
+import type { Pedido } from '../nucleo/tipos';
+import { ponerComanda, useComanda, verComanda } from './comanda';
 import { Escaner } from './escaner';
 import { avisar, Boton, Hoja } from './kit';
 
@@ -38,7 +40,13 @@ export function Cupon({ abierta, cerrar }: { abierta: boolean; cerrar: () => voi
     return false;
   };
   return (
-    <Hoja abierta={abierta} tono="naranja" cerrar={cerrar} titulo="Cupón de regalo" sub="Cubre toda la comida del pedido. Sirve una sola vez.">
+    <Hoja
+      abierta={abierta}
+      tono="naranja"
+      cerrar={cerrar}
+      titulo="Cupón de regalo"
+      sub="Cubre hasta $100.000 de comida, para una persona y una sola vez. Lo demás se cobra."
+    >
       {c.regalo ? (
         <Boton
           ancho
@@ -56,3 +64,15 @@ export function Cupon({ abierta, cerrar }: { abierta: boolean; cerrar: () => voi
     </Hoja>
   );
 }
+
+/** Se gasta en el servidor antes de crear el pedido: dos cajas a la vez no usan el mismo cupón. */
+export async function gastar(): Promise<boolean> {
+  const r = verComanda().regalo!,
+    x = await pedirRegalo(r.codigo, r.para);
+  if (x?.estado === 'sirve') return true;
+  if (x) ponerComanda({ regalo: undefined });
+  sonar('no');
+  avisar(x ? 'Ese cupón ya se usó. Se quitó del pedido' : 'Para gastar el cupón se necesita internet', 'ojo');
+  return false;
+}
+export const anota = (o: Pedido) => void anotar('descuento', `Cupón de regalo en el ${o.number}: ${dinero(o.descuento ?? 0)}`);
