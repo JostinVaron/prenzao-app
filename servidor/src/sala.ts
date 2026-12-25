@@ -49,6 +49,12 @@ type Mudan = {
   e?: { id: string; at: number; valor: number; ip: string; c: string; v: string }[];
   num: { k: string; v: string }[];
 };
+/** Una carta guardada por la app vieja todavía dice «Prenzado»: el nombre de la marca es «Prenzao». */
+const alDia = (m: MenuWeb): MenuWeb => {
+  const d = (t: string) => t.replace(/\bPrenzado(s?)\b/g, 'Prenzao$1').replace(/\bprenzado(s?)\b/g, 'prenzao$1');
+  return { ...m, cats: m.cats.map((c) => ({ ...c, nombre: d(c.nombre) })), platos: m.platos.map((p) => ({ ...p, nombre: d(p.nombre) })) };
+};
+
 export class Sala extends DurableObject<Env> {
   private sql = this.ctx.storage.sql;
   private seq = 0;
@@ -78,7 +84,7 @@ export class Sala extends DurableObject<Env> {
     const pu = this.leer('pulsos');
     if (pu) this.pulsos = new Map(JSON.parse(pu));
     const m = this.leer('menu');
-    this.menu = m ? JSON.parse(m) : (BASE as unknown as MenuWeb); // sin app conectada todavía, se vende con la carta de siempre
+    this.menu = m ? alDia(JSON.parse(m)) : (BASE as unknown as MenuWeb); // sin app conectada todavía, se vende con la carta de siempre
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'P'));
   }
   private leer(k: string): string | undefined {
@@ -422,7 +428,7 @@ export class Sala extends DurableObject<Env> {
     if (!m || typeof m.v !== 'string' || !Array.isArray(m.platos) || !Array.isArray(m.sedes) || m.platos.length > 400) return;
     if (nivel >= DUENO || !this.leer('menu')) {
       if (this.menu && this.leer('menu') && m.v <= this.menu.v) return;
-      this.menu = m;
+      this.menu = alDia(m);
     } else {
       const ag = new Map(m.platos.map((p) => [p.id, p.ag])),
         y = this.menu!;
