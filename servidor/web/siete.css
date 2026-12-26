@@ -1802,3 +1802,21 @@ main {
     --eh: calc(100vh - var(--cab));
   }
 }
+
+.sin-s {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  margin: 0;
+  padding: 0.875rem var(--l);
+  background: var(--espresso);
+  color: var(--papel);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+/* sin movimiento, «¡Pago recibido!» igual se alcanza a leer */
+@media (prefers-reduced-motion: reduce) {
+  .fiesta {
+    animation: none !important;
+  }
+}

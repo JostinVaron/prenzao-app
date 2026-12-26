@@ -218,6 +218,7 @@ const leido = (s: Seguimiento) => ({ ...s, leido: Date.now() });
 export function useSeguir(id: string | null) {
   const [s, setS] = useState<Seguimiento | null>(null);
   const [no, setNo] = useState(false);
+  const [sin, setSin] = useState(false); // sin señal: lo que se ve puede estar viejo
   useEffect(() => {
     if (!id) return;
     setS(null);
@@ -228,14 +229,23 @@ export function useSeguir(id: string | null) {
       n = 0;
     const mirar = () =>
       pedirJson<Seguimiento>(`/api/pedido/${id}`)
-        .then((x) => vivo && setS(leido(x)))
-        .catch((e) => vivo && e.status === 404 && setNo(true));
+        .then((x) => {
+          if (!vivo) return;
+          setSin(false);
+          setS(leido(x));
+        })
+        .catch((e) => {
+          if (!vivo) return;
+          if (e.status === 404) setNo(true);
+          else setSin(true);
+        });
     const abrir = () => {
       if (!vivo) return;
       w = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/pedido/${id}`);
       w.onmessage = (e) => {
         if (e.data !== 'P') {
           n = 0;
+          setSin(false);
           setS(leido(JSON.parse(e.data)));
         }
       };
@@ -254,13 +264,19 @@ export function useSeguir(id: string | null) {
       if (!document.hidden) void mirar();
     };
     document.addEventListener('visibilitychange', v);
+    const cayo = () => setSin(true),
+      volvio = () => void mirar();
+    addEventListener('offline', cayo);
+    addEventListener('online', volvio);
     return () => {
       vivo = false;
       clearTimeout(t);
       clearInterval(late);
       document.removeEventListener('visibilitychange', v);
+      removeEventListener('offline', cayo);
+      removeEventListener('online', volvio);
       w?.close();
     };
   }, [id]);
-  return { s, no, poner: (x: Seguimiento) => setS(leido(x)) };
+  return { s, no, sin, poner: (x: Seguimiento) => setS(leido(x)) };
 }

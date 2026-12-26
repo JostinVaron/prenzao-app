@@ -24,7 +24,7 @@ const cuando = (t: number, o: Intl.DateTimeFormatOptions) =>
 const hora = (t: number) => cuando(t, { hour: 'numeric', minute: '2-digit' });
 
 export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; repetir: (x: NonNullable<ReturnType<typeof ultimo>>) => void }) {
-  const { s, no, poner } = useSeguir(id);
+  const { s, no, sin, poner } = useSeguir(id);
   const antes = useRef('');
   const [fiesta, setFiesta] = useState(false);
   useTic(5000);
@@ -57,21 +57,30 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
   const sede = m.sedes.find((x) => x.id === s.sede),
     u = ultimo(),
     mio = u?.id === id && u.l.length ? u : null;
+  const senal = sin && (
+    <p class="sin-s" role="status">
+      <b>Te quedaste sin señal.</b>{' '}
+      {s.estado === 'porpagar' ? 'Si ya pagaste, no pagues otra vez: apenas vuelva te confirmamos.' : 'Apenas vuelva se pone al día.'}
+    </p>
+  );
   if (s.estado === 'porpagar')
     return (
-      <Pagar
-        s={s}
-        sede={sede}
-        poner={poner}
-        cambiar={
-          mio
-            ? () =>
-                void hacer(id, 'suelta', {})
-                  .then(() => repetir(mio))
-                  .catch(() => {})
-            : undefined
-        }
-      />
+      <>
+        {senal}
+        <Pagar
+          s={s}
+          sede={sede}
+          poner={poner}
+          cambiar={
+            mio
+              ? () =>
+                  void hacer(id, 'suelta', {})
+                    .then(() => repetir(mio))
+                    .catch(() => {})
+              : undefined
+          }
+        />
+      </>
     );
   if (s.estado === 'vencido') return <Vencido s={s} sede={sede} poner={poner} otra={() => (mio ? repetir(mio) : ir('/carta'))} />;
   const pasos = ['nuevo', 'preparando', 'listo', ...(s.canal === 'domicilio' ? ['enviado'] : []), 'entregado'],
@@ -109,6 +118,7 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
               : DICE[s.estado][1];
   return (
     <main class={`seguir e-${s.estado}`}>
+      {senal}
       {fiesta && (
         <div class="fiesta" role="status">
           <Prensado c="enorme">{plata(s.total)}</Prensado>
@@ -126,7 +136,10 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
           }}
         />
         <p class="seg-n">
-          Pedido <b><Num n={s.numero} /></b>
+          Pedido{' '}
+          <b>
+            <Num n={s.numero} />
+          </b>
         </p>
         <h1 aria-live="polite">{titulo}</h1>
         {s.estado === 'enviado' ? (
@@ -137,7 +150,9 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
           </Prensado>
         )}
         <p class="seg-d">{cuerpo}</p>
-        {['listo', 'entregado'].includes(s.estado) && mio && <Escenario m={m} lineas={mio.l} como={s.canal === 'aqui' || s.estado === 'entregado' ? 'aqui' : 'llevar'} />}
+        {['listo', 'entregado'].includes(s.estado) && mio && (
+          <Escenario m={m} lineas={mio.l} como={s.canal === 'aqui' || s.estado === 'entregado' ? 'aqui' : 'llevar'} />
+        )}
         {s.estado === 'preparando' && (
           <Escena c="plancha-k" n="plancha" w={1400} h={621} a={[760, 1400]} m="(min-width: 56rem) 40rem, 100vw" alt="" />
         )}
@@ -258,7 +273,10 @@ function Vencido({ s, sede, poner, otra }: { s: Seguimiento; sede?: Sede; poner:
     <main class="pago">
       <section class="pago-t gris-t">
         <p class="seg-n">
-          Pedido <b><Num n={s.numero} /></b>
+          Pedido{' '}
+          <b>
+            <Num n={s.numero} />
+          </b>
         </p>
         <h1>Se venció el tiempo para pagar</h1>
         <p>No hemos cocinado nada y no te cobramos.</p>

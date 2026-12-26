@@ -57,7 +57,7 @@ export async function api(req: Request, env: Env, u: URL): Promise<Response> {
           esperan: s ? undefined : (await env.SALA.getByName(ESPERA).entregar()).l.length,
         });
       }
-      const { r, antes } = await p.abrir(b.sala, b.codigo);
+      const { r, antes } = await p.abrir(b.sala, b.codigo, req.headers.get('cf-connecting-ip') ?? 'x');
       olvidar();
       if (r === 'ok') {
         const e = env.SALA.getByName(ESPERA),
@@ -135,14 +135,8 @@ export async function api(req: Request, env: Env, u: URL): Promise<Response> {
       if (!W) return mal('El pago en línea aún no está activo', 503);
       const tx = u.searchParams.get('tx');
       if (tx) {
-        // el cliente volvió de pagar: se le pregunta a Wompi, no al navegador
-        if (/^[\w-]{6,60}$/.test(tx)) {
-          const r = await fetch(`${W.api}/transactions/${tx}`);
-          if (r.ok) {
-            const t = ((await r.json()) as { data: Tx }).data;
-            if (t.reference?.split('.')[0] === pg[1]) await anotarTx(env, t);
-          }
-        }
+        // El cliente volvió de pagar. Esto no prueba el pago: alguien podría pagarse a sí mismo en otro comercio con la referencia
+        // de este pedido. Solo lo prueba el aviso que Wompi firma con el secreto de Prenzao, en /api/wompi.
         return json(await s.verCliente(pg[1]));
       }
       if (v.estado !== 'porpagar' || !v.vence) return Response.redirect(vuelta, 302);

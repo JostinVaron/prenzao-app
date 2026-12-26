@@ -54,7 +54,11 @@ export const Moto = ({ c = '' }: { c?: string }) => (
     <img class="ru a" src="/sitio/rueda.webp" width={320} height={320} alt="" decoding="async" />
     <img class="ru b" src="/sitio/rueda.webp" width={320} height={320} alt="" decoding="async" />
     <picture>
-      <source type="image/avif" srcset="/sitio/moto-640.avif 640w, /sitio/moto-1200.avif 1200w" sizes={c ? '(min-width: 62rem) 40rem, 90vw' : '5rem'} />
+      <source
+        type="image/avif"
+        srcset="/sitio/moto-640.avif 640w, /sitio/moto-1200.avif 1200w"
+        sizes={c ? '(min-width: 62rem) 40rem, 90vw' : '5rem'}
+      />
       <img src="/sitio/moto-640.webp" width={1200} height={925} alt="" decoding="async" />
     </picture>
   </span>
@@ -113,7 +117,9 @@ export function Barra({ ir, en }: { ir: (r: string) => void; en: string }) {
           : p.para && p.para > Date.now()
             ? 'Lo preparamos cuando abramos'
             : 'Ya entra a la cocina',
-        <Prensado><Num n={p.numero} /></Prensado>,
+        <Prensado>
+          <Num n={p.numero} />
+        </Prensado>,
       ],
       preparando: [
         'e',
@@ -125,7 +131,9 @@ export function Barra({ ir, en }: { ir: (r: string) => void; en: string }) {
         'v',
         '¡Ya está listo!',
         p.canal === 'domicilio' ? 'Ya sale para tu casa' : p.punto && p.punto !== 4 ? 'Te lo llevamos' : 'Recógelo con tu número',
-        <Prensado><Num n={p.numero} /></Prensado>,
+        <Prensado>
+          <Num n={p.numero} />
+        </Prensado>,
       ],
       enviado: ['v', 'Va en camino', 'Ten el celular cerca', <Moto />],
       entregado: ['v', '¡Buen provecho!', 'Pide lo mismo en un toque', <GotaS />],
@@ -137,7 +145,9 @@ export function Barra({ ir, en }: { ir: (r: string) => void; en: string }) {
             ? `Te devolvimos ${plata(p.devol.monto)}`
             : `Te devolvemos ${plata(p.devol.monto)} hoy mismo`
           : (p.motivo ?? ''),
-        <Prensado quieto><Num n={p.numero} /></Prensado>,
+        <Prensado quieto>
+          <Num n={p.numero} />
+        </Prensado>,
       ],
     };
     const [c, t, d, arte] = E[p.estado],

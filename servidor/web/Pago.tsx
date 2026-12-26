@@ -66,7 +66,10 @@ export function Pagar({ s, sede, poner, cambiar }: { s: Seguimiento; sede?: Sede
       <main class="pago">
         <section class="pago-t">
           <p class="seg-n">
-            Pedido <b><Num n={s.numero} /></b>
+            Pedido{' '}
+            <b>
+              <Num n={s.numero} />
+            </b>
           </p>
           <h1>Avisando a la cocina</h1>
           <p>Apenas nos contesten te abrimos el pago aquí mismo. Aún no envíes plata.</p>
@@ -90,7 +93,10 @@ export function Pagar({ s, sede, poner, cambiar }: { s: Seguimiento; sede?: Sede
     <main class="pago">
       <section class="pago-t">
         <p class="seg-n">
-          Pedido <b><Num n={s.numero} /></b>
+          Pedido{' '}
+          <b>
+            <Num n={s.numero} />
+          </b>
         </p>
         <h1>{s.aviso ? 'Buscando tu pago' : 'Falta tu pago'}</h1>
         <Prensado c="enorme" quieto={!s.aviso}>

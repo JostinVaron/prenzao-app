@@ -7,10 +7,12 @@ export class Puerta extends DurableObject<Env> {
   async ver() {
     return (await this.ctx.storage.get<string>('sala')) ?? null;
   }
-  async abrir(sala: string, codigo: string) {
+  async abrir(sala: string, codigo: string, ip = '') {
     const ya = await this.ver();
     if (ya === sala) return { r: 'ok' };
-    if (frenar(this.ctx.storage.sql, this.env, 'codigo', 10, 3600_000)) return { r: 'codigo' }; // diez códigos por hora entre todos
+    // cinco por hora para cada quien y treinta entre todos: un extraño no puede dejar al dueño sin intentos
+    if (frenar(this.ctx.storage.sql, this.env, `codigo:${ip}`, 5, 3600_000) || frenar(this.ctx.storage.sql, this.env, 'codigo', 30, 3600_000))
+      return { r: 'codigo' };
     if ((await sha(codigo.toUpperCase().replace(/[^A-Z0-9]/g, ''))) !== this.env.ACTIVACION) {
       await new Promise((r) => setTimeout(r, 1500));
       return { r: 'codigo' };
@@ -29,7 +31,9 @@ export class Puerta extends DurableObject<Env> {
     return r;
   }
   async peticiones() {
-    return [...(await this.ctx.storage.list({ prefix: 'q:', reverse: true, limit: 60 })).values()];
+    // primero las que nadie ha contestado: un montón de falsas no puede esconder una de verdad
+    const l = [...(await this.ctx.storage.list<Record<string, unknown>>({ prefix: 'q:', reverse: true, limit: 500 })).values()];
+    return [...l.filter((x) => !x.respuesta), ...l.filter((x) => x.respuesta)].slice(0, 200);
   }
   /** El cliente mira en qué va la suya con el número y el mismo contacto que dejó. Lo pide el artículo 50 de la Ley 1480. */
   async seguirla(radicado: string, contacto: string, ip: string) {

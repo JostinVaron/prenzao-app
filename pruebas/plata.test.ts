@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cruzar, entro } from '../src/nucleo/plata';
+import { cruzar, entro, esNombre } from '../src/nucleo/plata';
 const at = Date.now();
 const p = (id: string, total: number, x: object = {}) =>
   ({
@@ -51,4 +51,21 @@ describe('saber de cuál pedido es', () => {
         p('4', 24500, { createdAt: at + 600000 }),
       ]),
     ).toEqual({ dudas: [] }));
+});
+
+describe('lo que alguien puede intentar', () => {
+  it('pedir plata no es mandarla', () => {
+    for (const t of [
+      'Laura te envió una solicitud por $16.999',
+      'Laura te envió un cobro de $16.999',
+      'Te envió un pago pendiente por aprobar de $16.999',
+    ])
+      expect(entro(t)).toBeNull();
+    expect(entro('Laura te envió $16.999')).toBe(16999);
+  });
+  it('una palabra del banco no es un nombre; los nombres de verdad sí', () => {
+    for (const n of ['recibiste', 'enviaste', 'transferencia', 'llegaron', 'nequi', 'llave', 'por']) expect(esNombre(n)).toBe(false);
+    for (const n of ['david', 'davinson', 'susana', 'horacio', 'constanza', 'consuelo', 'delia', 'porfirio', 'paola', 'laura', 'camila'])
+      expect(esNombre(n)).toBe(true);
+  });
 });

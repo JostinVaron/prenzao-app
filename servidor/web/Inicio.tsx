@@ -6,7 +6,15 @@ import { Bandeja, Escenario, tieneBandeja, useLlega, type Como } from './Escenar
 import { Encaje, vibra } from './piezas';
 import { A, estadoSede, type Ir } from './Sitio';
 
-const ORDEN = ['prenzado-mexicano', 'hamburguesa-criolla', 'salchipapa-de-la-casa', 'hotdog-especial', 'patacon-mixto', 'prenzado-pollo-champinon', 'mazorcada'];
+const ORDEN = [
+  'prenzado-mexicano',
+  'hamburguesa-criolla',
+  'salchipapa-de-la-casa',
+  'hotdog-especial',
+  'patacon-mixto',
+  'prenzado-pollo-champinon',
+  'mazorcada',
+];
 export const Precio = ({ v }: { v: number }) => {
   const t = plata(v).slice(1),
     k = t.lastIndexOf('.');
@@ -165,7 +173,12 @@ function Servida({ m, s, ir }: { m: Menu; s: Sede; ir: Ir }) {
     .filter((c) => c.id !== EXTRAS && c.id !== 'bebidas')
     .map((c) => ({ ...c, l: m.platos.filter((p) => p.cat === c.id && vende(m, p, s.id)) }))
     .filter((c) => c.l.some((p) => tieneBandeja(p.id)));
-  const foto: Record<string, string> = { prenzados: 'prenzado-de-la-casa', hamburguesas: 'hamburguesa-de-la-casa', hotdogs: 'hotdog-hawaiano', patacones: 'patacon-sencillo' };
+  const foto: Record<string, string> = {
+    prenzados: 'prenzado-de-la-casa',
+    hamburguesas: 'hamburguesa-de-la-casa',
+    hotdogs: 'hotdog-hawaiano',
+    patacones: 'patacon-sencillo',
+  };
   return (
     <section class="servida">
       <h2>¿Qué se te antoja?</h2>
@@ -177,9 +190,7 @@ function Servida({ m, s, ir }: { m: Menu; s: Sede; ir: Ir }) {
             <A key={c.id} a={`/carta#${c.id}`} ir={ir}>
               <Bandeja id={f.id} m="(min-width: 62rem) 32vw, 60vw" />
               <b>{c.nombre}</b>
-              <small>
-                {c.l.length > 1 ? `${c.l.length} para escoger, desde ${plata(de)}` : plata(de)}
-              </small>
+              <small>{c.l.length > 1 ? `${c.l.length} para escoger, desde ${plata(de)}` : plata(de)}</small>
             </A>
           );
         })}

@@ -3,7 +3,7 @@ import { ponerUsados, regalo, usadosDe, verRegalo, type Usado } from './regalos'
 import { DurableObject } from 'cloudflare:workers';
 import BASE from '../web/base.json';
 import { envio, esLugar } from '../../src/nucleo/cerca';
-import { entro } from '../../src/nucleo/plata';
+import { entro, esNombre } from '../../src/nucleo/plata';
 import { qrConValor } from '../../src/nucleo/qr';
 import { dibuja } from '../web/servir';
 import { cuerpo, frenar, json, mal, sha, type Env } from './base';
@@ -77,7 +77,8 @@ export class Sala extends DurableObject<Env> {
     if (!this.sql.exec("SELECT 1 FROM sqlite_master WHERE name='reg' AND sql LIKE '%nivel%'").toArray().length)
       this.sql.exec('ALTER TABLE reg ADD COLUMN nivel INTEGER');
     void ctx.blockConcurrencyWhile(async () => {
-      if (!(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3600_000);
+      // una sala que nadie ha estrenado no gasta: sin clave no hay alarma
+      if (this.leer('clave') && !(await ctx.storage.getAlarm())) await ctx.storage.setAlarm(Date.now() + 3600_000);
     });
     this.seq = (this.sql.exec('SELECT MAX(seq) m FROM reg').one().m as number) ?? 0;
     this.epoca = this.leer('epoca') ?? '';
@@ -104,6 +105,7 @@ export class Sala extends DurableObject<Env> {
     this.anotar('clave', h);
     this.epoca = crypto.randomUUID();
     this.anotar('epoca', this.epoca);
+    void this.despertar(Date.now() + 3600_000);
     return true;
   }
   /**
@@ -641,6 +643,7 @@ export class Sala extends DurableObject<Env> {
     if (!a || a > en) await this.ctx.storage.setAlarm(en + 500);
   }
   async alarm() {
+    if (!this.leer('clave')) return;
     const ya = Date.now();
     let prox = Infinity;
     for (const e of this.sql.exec('SELECT id,at FROM espera').toArray()) {
@@ -673,6 +676,14 @@ export class Sala extends DurableObject<Env> {
     for (const w of this.sql.exec('SELECT id,at FROM web WHERE at<?', ya - 7 * dia).toArray()) {
       this.sql.exec('DELETE FROM reg WHERE d IN (?,?)', `w/${w.id}`, `g/${w.id}/dev`);
       this.sql.exec('DELETE FROM reg WHERE d=?', `g/${w.id}/fin`);
+      // a los siete días tampoco quedan aquí el nombre de quien pagó ni la llave a la que se le devolvió
+      const s = this.ver(w.id as string);
+      if (s && (s.quien || s.devol?.llave || s.pagar)) {
+        delete s.quien;
+        delete s.pagar;
+        if (s.devol) delete s.devol.llave;
+        this.sql.exec('UPDATE web SET v=? WHERE id=?', JSON.stringify(s), s.id);
+      }
       if ((w.at as number) < ya - 400 * dia) this.sql.exec('DELETE FROM web WHERE id=?', w.id as string);
     }
   }
@@ -734,7 +745,7 @@ export class Sala extends DurableObject<Env> {
       x = r.filter((e) => {
         const s = this.ver(e.id)!,
           n = llanoS(s.quien || (JSON.parse(e.c) as { nombre: string }).nombre).split(/\s+/)[0];
-        return n.length > 2 && t.includes(` ${n} `);
+        return esNombre(n) && t.includes(` ${n} `);
       });
     }
     // el mismo pago avisado dos veces (la app del banco y su mensaje) no se le ofrece a nadie más

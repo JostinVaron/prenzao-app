@@ -70,7 +70,11 @@ export function Armar({
           ×
         </button>
         <div class="arm-s">
-          {tieneBandeja(plato.id) ? <Bandeja id={plato.id} alt={plato.nombre} pronto m="(min-width: 46rem) 40rem, 96vw" /> : <Servido p={plato} pronto m="90vw" />}
+          {tieneBandeja(plato.id) ? (
+            <Bandeja id={plato.id} alt={plato.nombre} pronto m="(min-width: 46rem) 40rem, 96vw" />
+          ) : (
+            <Servido p={plato} pronto m="90vw" />
+          )}
         </div>
         <div class="arm-o">
           <h2>

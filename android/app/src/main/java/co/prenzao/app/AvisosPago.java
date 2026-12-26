@@ -24,6 +24,13 @@ public class AvisosPago extends NotificationListenerService {
     static SharedPreferences prefs(Context c) { return c.getSharedPreferences("avisos", MODE_PRIVATE); }
     static Set<String> bancos(Context c) { return new HashSet<>(prefs(c).getStringSet("bancos", new HashSet<>())); }
 
+    /** Un mensaje lo escribe cualquiera: "Recibiste $16.999" por SMS, WhatsApp o correo no es prueba de pago. Solo vale lo que dice la app del banco. */
+    static boolean esMensaje(Context c, String pkg, Notification n) {
+        return Notification.CATEGORY_MESSAGE.equals(n.category) || Notification.CATEGORY_EMAIL.equals(n.category)
+            || pkg.equals(android.provider.Telephony.Sms.getDefaultSmsPackage(c)) || CHATS.matcher(pkg).find();
+    }
+    private static final Pattern CHATS = Pattern.compile("whatsapp|telegram|messaging|\\.mms|securesms|facebook\\.orca|instagram|android\\.gm$|outlook|\\.mail|\\.email");
+
     static String nombre(Context c, String pkg) {
         try { PackageManager p = c.getPackageManager(); return p.getApplicationLabel(p.getApplicationInfo(pkg, 0)).toString(); } catch (Exception e) { return pkg; }
     }
@@ -81,6 +88,7 @@ public class AvisosPago extends NotificationListenerService {
             boolean banco = bancos(this).contains(pkg), aprende = prefs(this).getLong("aprende", 0) > System.currentTimeMillis();
             if (!banco && !aprende) return;
             if ((s.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+            if (esMensaje(this, pkg, s.getNotification())) return;
             Bundle e = s.getNotification().extras;
             CharSequence ti = e.getCharSequence(Notification.EXTRA_TITLE), tx = e.getCharSequence(Notification.EXTRA_BIG_TEXT);
             if (tx == null) tx = e.getCharSequence(Notification.EXTRA_TEXT);
