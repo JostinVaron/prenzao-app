@@ -15,4 +15,4 @@
 
 Además: 111 cuentas con vitest, 62 de 62 puntos de la norma y tipos sin errores.
 
-`pruebas/regalo.py` (cupones) no está en la tanda y **no se corrió**: córrela antes de publicar. El simulador de Android tampoco se corrió.
+`pruebas/regalo.py` (cupones) va aparte de la tanda: 10 bien, 0 fallas. El simulador de Android no se corrió.
