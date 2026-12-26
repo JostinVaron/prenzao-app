@@ -360,7 +360,12 @@ export function Cocina({ puestos }: { puestos: () => void }) {
                   {siguen.length > 0 && <span className="solo-cel">: {siguen.slice(0, 4).map(et).join(', ')}</span>}
                 </h2>
                 {siguen.map((x) => (
-                  <button type="button" className={`reng sigue-c ${quedan(x).tarde ? 'va-tarde' : ''}`} key={x.id} onClick={() => (toque.tap(), setFoco(x.id))}>
+                  <button
+                    type="button"
+                    className={`reng sigue-c ${quedan(x).tarde ? 'va-tarde' : ''}`}
+                    key={x.id}
+                    onClick={() => (toque.tap(), setFoco(x.id))}
+                  >
                     <b className="num">{et(x)}</b>
                     <span className="t">
                       {x.items.map((i) => (

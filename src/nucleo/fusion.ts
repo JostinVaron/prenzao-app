@@ -89,7 +89,16 @@ export function limitar<T extends Sinc>(t: NombreTabla, a: T | undefined, b: T):
     const x = a as unknown as Persona;
     const y = b as unknown as Persona & { deleted?: number },
       manda = x.owner || (x.rol ?? 'equipo') !== 'equipo';
-    r = { ...b, owner: x.owner, rol: x.rol, active: x.active, name: x.name, puestos: x.puestos, dailyRate: x.dailyRate, recHash: x.recHash } as unknown as T;
+    r = {
+      ...b,
+      owner: x.owner,
+      rol: x.rol,
+      active: x.active,
+      name: x.name,
+      puestos: x.puestos,
+      dailyRate: x.dailyRate,
+      recHash: x.recHash,
+    } as unknown as T;
     if (manda && x.pinHash) (r as unknown as Persona).pinHash = x.pinHash; // el PIN de quien manda no se cambia desde un equipo sin mando
     if (y.deleted && !(a as { deleted?: number }).deleted) delete (r as { deleted?: number }).deleted;
     for (const k of ['puestos', 'dailyRate', 'recHash'] as const) if (x[k] === undefined && y[k] === undefined) delete (r as unknown as Persona)[k];

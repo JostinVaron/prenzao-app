@@ -44,14 +44,14 @@ Resultado de la última corrida: ver `docs/PRUEBAS_7.md`.
 | Factura electrónica y documento equivalente DIAN | Obligación tributaria: confirmar con un contador cuál les toca y desde cuándo | Proveedor autorizado y RUT del negocio |
 | Impresora de comandas y tiquete | Hoy todo es pantalla | Escoger impresora |
 | Datáfono conectado | Hoy se anota a mano | Contrato con el adquirente |
-| Compras y proveedores | El inventario baja con las ventas, pero no entra por factura | Diseño |
-| Merma y conteo contra lo esperado | Saber dónde se pierde plata | Recetas de los platos |
+| Proveedores | El inventario ya anota compras, merma y traslados; falta quién vende, a cuánto y qué se debe | Diseño |
+| Recetas llenas | Sin cuánto lleva cada plato, «Lo que más deja» y el inventario no pueden calcular | Que Jostin las pase |
 | Horarios y turnos planeados | Hoy solo se marca entrada y salida | Reglas de cada sede |
 | Permisos por acción | Hoy es dueño, encargado o equipo | Decidir quién hace qué |
 | Clientes y fidelización | Hoy solo reconoce a quien vuelve en su celular | Autorización de datos, Ley 1581 |
 | Exportar a contabilidad y API | Hoy sale a Excel | Saber qué programa usa el contador |
 | Rappi, DiDi y similares en la misma cocina | Evita copiar pedidos a mano | Alianza con cada una |
-| Más de dos sedes | Las dos están escritas en el código | Volverlas datos |
+| Más de dos sedes | Nacen escritas en `src/nucleo/migrar.ts`; falta crearlas desde la app | Diseño |
 | PIN más fuerte | Cuatro números se adivinan si alguien se lleva el equipo | Seis números o bloqueo del teléfono |
 
 ## Sin comprobar

@@ -1938,3 +1938,18 @@ main {
     margin-top: -9vw;
   }
 }
+/* celular angosto con letra grande: manda el botón, el total queda chico pero entero */
+@media (max-width: 23rem) {
+  .grande .enc:has(.flota) {
+    --B: 9.25rem;
+    padding-left: 0.875rem !important;
+  }
+  .grande .enc .flota {
+    font-size: 0.875rem;
+    padding-inline: 0.5rem;
+    min-width: 0;
+  }
+  .grande .enc-t > b {
+    font-size: 1rem;
+  }
+}

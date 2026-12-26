@@ -24,7 +24,13 @@ export function rumbo(hoy: Pedido[], antes: Pedido[][], ahora: number) {
     a = media(hasta),
     t = media(todo),
     v = suma(hoy);
-  return { dias: dias.length, normal: a, va: v, dif: a > 0 ? (v - a) / a : null, cierre: a > 0 && a / t > 0.15 ? Math.round((v / (a / t)) / 1000) * 1000 : null };
+  return {
+    dias: dias.length,
+    normal: a,
+    va: v,
+    dif: a > 0 ? (v - a) / a : null,
+    cierre: a > 0 && a / t > 0.15 ? Math.round(v / (a / t) / 1000) * 1000 : null,
+  };
 }
 
 export function Rumbo({ quien }: { quien: string }) {
@@ -122,9 +128,7 @@ export function LoQueDeja({ ps }: { ps: Pedido[] }) {
         </div>
       ))}
       {sin > 0 && (
-        <p>
-          {l.length ? `Faltan ${sin}` : 'Todavía no se puede saber'}: anota en Inventario qué lleva cada plato y cuánto cuesta el paquete.
-        </p>
+        <p>{l.length ? `Faltan ${sin}` : 'Todavía no se puede saber'}: anota en Inventario qué lleva cada plato y cuánto cuesta el paquete.</p>
       )}
     </section>
   );

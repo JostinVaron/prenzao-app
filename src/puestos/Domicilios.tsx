@@ -177,7 +177,17 @@ export function Domicilios({ puestos }: { puestos: () => void }) {
                   <span className="t">
                     <b>{calle}</b>
                     {(resto.length > 0 || x.customer?.name) && (
-                      <span className="casa">{[resto.join(',').trim().replace(/^./, (y) => y.toUpperCase()), primerNombre(x.customer?.name)].filter(Boolean).join('. ')}</span>
+                      <span className="casa">
+                        {[
+                          resto
+                            .join(',')
+                            .trim()
+                            .replace(/^./, (y) => y.toUpperCase()),
+                          primerNombre(x.customer?.name),
+                        ]
+                          .filter(Boolean)
+                          .join('. ')}
+                      </span>
                     )}
                     <small>
                       El {et(x)}: {queLleva(x)}. Espera {hace(x.statusAt, ahora).replace('hace ', 'desde hace ')}
