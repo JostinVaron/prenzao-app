@@ -13,6 +13,8 @@ export interface Env {
   AI?: Ai;
   IA_PRUEBA?: string;
   AMBIENTE?: string;
+  /** sedes que todavía no abren, separadas por comas; el día que abra una, se quita de wrangler.jsonc */
+  POR_ABRIR?: string;
   SIN_LIMITE?: string;
 }
 const enc = new TextEncoder();

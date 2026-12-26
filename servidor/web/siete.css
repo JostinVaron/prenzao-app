@@ -1953,3 +1953,23 @@ main {
     font-size: 1rem;
   }
 }
+
+/* el inicio dice una sola palabra: lo que se vende */
+.lema span:only-child {
+  animation: aplasta 0.62s var(--suave);
+  transform-origin: 0 100%;
+}
+.riel {
+  margin-top: -6vw;
+}
+@media (min-width: 62rem) {
+  .riel {
+    margin-top: -3vw;
+  }
+}
+.horas .fila[hidden] {
+  display: none;
+}
+.opcion:disabled {
+  opacity: 0.55;
+}

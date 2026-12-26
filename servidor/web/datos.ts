@@ -4,7 +4,7 @@ import type { MenuWeb, PedidoNuevo, PlatoWeb, Seguimiento, SedeWeb } from '../sr
 
 export type Sede = SedeWeb & {
   abierto: boolean;
-  porque: '' | 'pausa';
+  porque: '' | 'pausa' | 'pronto';
   demora?: number;
   camino?: number;
   /** cerrada ahora: a qué hora abre. El pedido se recibe y queda para esa hora */ para?: number;
@@ -110,9 +110,9 @@ const base = (): Menu => ({
   dia: new Date(Date.now() - 9 * 3600000).toISOString().slice(0, 10),
   sedes: BASE.sedes.map((s) => ({
     ...(s as unknown as SedeWeb),
-    abierto: true,
-    porque: '' as const,
-    para: aHora(s.abre, s.cierra) ? undefined : proxima(s.abre),
+    abierto: s.id !== 'tunal',
+    porque: s.id === 'tunal' ? ('pronto' as const) : ('' as const),
+    para: s.id === 'tunal' || aHora(s.abre, s.cierra) ? undefined : proxima(s.abre),
   })),
 });
 /** La carta se refresca sola: si algo se acaba o la sede cierra, se ve sin recargar. */

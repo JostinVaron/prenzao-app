@@ -18,10 +18,10 @@ async def main():
             for i in (0,2): await p.locator('.tm-p > button:first-child').nth(i).click(); await p.wait_for_timeout(250); x=p.locator('.bu-x'); await x.count() and await x.click()
             await f(f'7{a}-caja'); await p.locator('[data-g=cobrar]').first.click(); await f(f'7{a}-cobrar')
             if a=='cel':
-                await p.locator('.billete',has_text='Exacto').click(); await f('7cel-hecho'); await p.locator('.btn',has_text='Otro pedido').last.click()
+                await p.locator('.ya-cobre').click(); await f('7cel-hecho'); await p.locator('.btn',has_text='Otro pedido').last.click()
             else: await p.go_back() if False else await p.locator('.cab-q,.atras').first.click() if False else None
             if a!='cel':
-                await p.locator('.billete',has_text='Exacto').click(); await f(f'7{a}-hecho'); await p.locator('.btn',has_text='Otro pedido').last.click()
+                await p.locator('.ya-cobre').click(); await f(f'7{a}-hecho'); await p.locator('.btn',has_text='Otro pedido').last.click()
         await p.evaluate("pz.ir({p:'cocina'})")
         for _ in range(9):
             x=p.locator('.btn.listo')

@@ -24,10 +24,13 @@ export const Historia = ({ ir }: { ir: Ir }) => (
     <Plancha />
     <section class="hist-c">
       <h2>Se prende otra luz</h2>
-      <p>Prenzao Tunal es la misma cocina con mesas, barra y techo. Lo montamos entre los tres: mi mamá, mi hermano mayor y yo.</p>
+      <p>
+        Prenzao Tunal va a ser la misma cocina con mesas, barra y techo. Todavía no abre. Lo estamos montando entre los tres: mi mamá, mi hermano
+        mayor y yo.
+      </p>
       <p>
         <A a="/sedes" ir={ir} c="btn g">
-          Ven a conocerlo
+          Dónde va a quedar
         </A>
       </p>
     </section>

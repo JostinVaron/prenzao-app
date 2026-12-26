@@ -94,7 +94,7 @@ export function Inicio({
       <link rel="preload" as="image" type="image/avif" href="/sitio/toscana.avif" fetchpriority="high" />
       <section class="ini" aria-label="Lo que sale de la plancha">
         <h1 class="lema">
-          <span>Prénzate</span> <span key={p.id}>uno</span>
+          <span key={p.id}>Prenzaos</span>
         </h1>
         <div class="riel" ref={riel} tabIndex={0} role="group" aria-label="Desliza para ver más platos">
           {l.map((x, k) => (
@@ -142,7 +142,7 @@ export function Inicio({
       <Servida m={m} s={s} ir={ir} />
       <Donde m={m} p={p} ir={ir} />
       <section class="nace">
-        <p>Nació en un tráiler, en un parque de Ciudad Bolívar. Ahora también prende la plancha en El Tunal.</p>
+        <p>Nació en un tráiler, en un parque de Ciudad Bolívar. La segunda plancha va en El Tunal y todavía no abre.</p>
         <A a="/historia" ir={ir} c="btn claro g">
           Conoce la historia
         </A>
@@ -218,7 +218,7 @@ function Donde({ m, p, ir }: { m: Menu; p: PlatoWeb; ir: Ir }) {
       <Escenario m={m} lineas={lin} como={c} key={c} />
       <div class="dc-t">
         <div class="tri" role="group" aria-label="Dónde te lo comes">
-          {COMO.map(([k, t]) => (
+          {COMO.filter(([k]) => k !== 'aqui' || m.sedes.some((x) => x.id === 'tunal' && x.porque !== 'pronto')).map(([k, t]) => (
             <button
               type="button"
               key={k}
@@ -272,7 +272,7 @@ export function Horas({ m, ir, solo }: { m: Menu; ir: Ir; solo?: boolean }) {
           <article key={s.id}>
             <T>{s.nombre}</T>
             <p class={`est ${s.abierto && !s.para ? 'si' : ''}`}>{estadoSede(s)}</p>
-            {s.abre && (
+            {s.abre && s.porque !== 'pronto' && (
               <div class="dia" role="img" aria-label={`Abre de ${h12(s.abre)} a ${h12(s.cierra)}`}>
                 <span style={{ left: pc(a), right: `calc(100% - ${pc(c)})` }}>
                   <b>{h12(s.abre)}</b>
@@ -282,7 +282,7 @@ export function Horas({ m, ir, solo }: { m: Menu; ir: Ir; solo?: boolean }) {
               </div>
             )}
             <p>{s.direccion}</p>
-            <p class="fila">
+            <p class="fila" hidden={s.porque === 'pronto'}>
               <a
                 class="btn"
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.direccion}, ${s.id === 'trailer' ? 'Ciudad Bolívar, ' : ''}Bogotá`)}`}

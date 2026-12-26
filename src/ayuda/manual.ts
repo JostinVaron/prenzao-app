@@ -59,7 +59,7 @@ export const MANUAL: [string, string][] = [
   ],
   [
     'Cobrar, dar vueltas, pago mitad y mitad',
-    'En Cobrar escoge cómo paga. Efectivo: toca el billete que te dan y sale en grande cuánto devolver. Transferencia: toca la cuenta y confirma cuando veas la plata en el banco. Mitad y mitad: toca «Las dos» y escribe cuánto da en efectivo.',
+    'En Cobrar escoge cómo paga. Efectivo: escribe con cuánto paga, sale en grande cuánto devolver y toca «Ya cobré»; si dio justo, «Pagó exacto». Otra forma de pago: toca «Otra forma». Transferencia: toca la cuenta y confirma cuando veas la plata en el banco. Mitad y mitad: toca «Las dos» y escribe cuánto da en efectivo.',
   ],
   [
     'El cliente todavía no paga',

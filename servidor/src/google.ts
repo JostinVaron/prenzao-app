@@ -26,7 +26,7 @@ export function google(m: MenuWeb, carta: boolean) {
           }
         : undefined,
   });
-  const l: object[] = m.sedes.map(local);
+  const l: object[] = m.sedes.filter((s) => (s as SedeWeb & { porque?: string }).porque !== 'pronto').map(local);
   if (carta)
     l.push({
       '@context': 'https://schema.org',

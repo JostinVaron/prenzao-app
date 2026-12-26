@@ -24,10 +24,10 @@ Para verla navegando, sin servidor: https://claude.ai/artifact/UZiDMkKcsBV581sLv
 ## Decide Jostin
 1. ¿Se publica la 7 en pruebas.prenzao.com?
 2. Cobrar: A «Las vueltas» (1 toque), B «El cajón» (dice qué billetes devolver, 2 toques) o C «Te dio y devuelve» con teclado (4 toques, usa el encaje del 1 y el 6).
-3. Lema «Prénzate uno».
+3. Decidido 26 dic: no va lema («suena IA»). El inicio dice solo «Prenzaos».
 4. Texto de la historia (`servidor/web/Paginas.tsx`). Sale del guion de «La luz», que tampoco ha aprobado. El inicio dice que en El Tunal «también prende la plancha»: solo vale si ya abrió.
 5. Ingredientes de los 22 platos con conflicto y precios que faltan.
-6. ¿Tunal ya recibe pedidos? ¿Cuándo se prende «Ya vendemos de verdad»?
+6. Decidido 26 dic: Tunal NO ha abierto. Se ve «Aún no abre» y el servidor rechaza pedidos (variable `POR_ABRIR` en `servidor/wrangler.jsonc`; quítala el día que abra, y en `datos.ts` la línea `s.id !== 'tunal'`). Antes: ¿Cuándo se prende «Ya vendemos de verdad»?
 7. Qué app de banco avisa los pagos y si ya existen las llaves de Wompi.
 8. Voz real y fotos del tráiler para el video «La luz».
 
@@ -55,3 +55,10 @@ Para verla navegando, sin servidor: https://claude.ai/artifact/UZiDMkKcsBV581sLv
 | Panfletos y tarjetas QR | `publicidad/` |
 | Lienzo de bocetos de la página | https://claude.ai/artifact/FUhpSi5U29PkPgP1Rcs7gg (privado) |
 | Requisitos, contingencia, cupones, guiones y estados 6.1 a 6.4 | Proyecto de Claude «Prenzao - Negocio Plan y Ejecución», carpeta `PRENZAO/` |
+
+
+## 26 dic 2026
+
+- Cobrar en efectivo es la opción C (`src/ui/cobrar.tsx`, `src/ui/vueltas.tsx`). Los videos de capacitación todavía muestran la pantalla vieja de cobrar.
+- A Jostin le gusta la interfaz de domicilios «¿Cuáles llevas?»: no cambiarla.
+- El repo quedó público el 25-26 dic: pedirle que lo vuelva privado.

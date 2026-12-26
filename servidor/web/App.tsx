@@ -46,7 +46,11 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   const [indice, setIndice] = useState(false);
   const [recien, setRecien] = useState<string>(''); // la línea que se acaba de agregar, para ofrecerle papas o cambiarla
   const [golpe, setGolpe] = useState(0);
-  const s = m.sedes.find((x) => x.id === sedeId) ?? m.sedes.find((x) => x.abierto && !x.para) ?? m.sedes[m.sedes.length - 1];
+  const s =
+    m.sedes.find((x) => x.id === sedeId && (punto || x.porque !== 'pronto')) ??
+    m.sedes.find((x) => x.abierto && !x.para) ??
+    m.sedes.find((x) => x.porque !== 'pronto') ??
+    m.sedes[0];
   const setLineas = (l: Linea[]) => {
     ponLineas(l);
     memoria.poner('pz.pedido', { at: Date.now(), l });
@@ -177,7 +181,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
             <button type="button" class="donde" onClick={() => setElige(true)}>
               <b>{canal === 'llevar' ? 'Paso por él' : 'A domicilio'}</b>
               <small>
-                {s.nombre}, {!s.abierto ? 'en pausa' : s.para ? `abre a ${laHora(s.abre)}` : 'abierto'}
+                {s.nombre}, {s.porque === 'pronto' ? 'aún no abre' : !s.abierto ? 'en pausa' : s.para ? `abre a ${laHora(s.abre)}` : 'abierto'}
               </small>
             </button>
           ) : (
@@ -492,7 +496,7 @@ function Elige({
           ))}
         </div>
         {m.sedes.map((x) => (
-          <button type="button" key={x.id} class="opcion" aria-pressed={x.id === sedeId} onClick={() => toma(x.id)}>
+          <button type="button" key={x.id} class="opcion" aria-pressed={x.id === sedeId} disabled={x.porque === 'pronto'} onClick={() => toma(x.id)}>
             <b>{x.nombre}</b>
             <span>{x.direccion}</span>
             <small class={x.abierto && !x.para ? 'si' : ''}>{estadoSede(x)}</small>

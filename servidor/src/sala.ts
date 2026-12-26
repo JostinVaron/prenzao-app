@@ -482,6 +482,9 @@ export class Sala extends DurableObject<Env> {
     ).filter((x) => x.sede === sede && x.estado === 'preparando').length;
     return prep + 5 + Math.min(20, cola * 3);
   }
+  private porAbrir(id: string) {
+    return (this.env.POR_ABRIR ?? '').split(',').includes(id);
+  }
   verMenu() {
     if (!this.menu) return null;
     const modo = this.modo();
@@ -493,15 +496,17 @@ export class Sala extends DurableObject<Env> {
       dia: diaDe(this.menu.corte),
       sedes: this.menu.sedes.map((s) => {
         const h = enHorario(s.abre, s.cierra);
+        const pronto = this.porAbrir(s.id);
         return {
           ...s,
           llave: undefined,
           bre: !!s.llave?.valor,
           demora: this.demora(s.id, s.prep),
           camino: CAMINO,
-          abierto: s.web,
-          porque: !s.web ? 'pausa' : '',
-          para: s.web && !h ? abreA(s.abre!) : undefined,
+          web: !pronto && s.web,
+          abierto: !pronto && s.web,
+          porque: pronto ? 'pronto' : !s.web ? 'pausa' : '',
+          para: !pronto && s.web && !h ? abreA(s.abre!) : undefined,
         };
       }),
     };
@@ -881,6 +886,7 @@ export class Sala extends DurableObject<Env> {
     if (ya) return this.verCliente(p.idem)!; // el mismo envío repetido no crea dos pedidos
     const s = m.sedes.find((x) => x.id === p.sede);
     if (!s) return { error: 'Elige una sede' };
+    if (this.porAbrir(s.id)) return { error: `Prenzao ${s.nombre} todavía no abre`, status: 409 };
     if (!s.web) return { error: 'Esta sede no está recibiendo pedidos en este momento', status: 409 };
     const para = enHorario(s.abre, s.cierra) ? undefined : abreA(s.abre!);
     if (para && p.canal === 'aqui')

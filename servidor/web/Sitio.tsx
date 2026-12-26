@@ -12,7 +12,13 @@ export const tel = (n = '') =>
     .slice(-10)
     .replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3');
 export const estadoSede = (s: Sede) =>
-  !s.abierto ? 'No recibe pedidos por ahora' : s.para ? `Abre a ${laHora(s.abre)}` : `Abierto hasta ${laHora(s.cierra)}`;
+  s.porque === 'pronto'
+    ? 'Aún no abre'
+    : !s.abierto
+      ? 'No recibe pedidos por ahora'
+      : s.para
+        ? `Abre a ${laHora(s.abre)}`
+        : `Abierto hasta ${laHora(s.cierra)}`;
 const mapa = (s: Sede) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.direccion}, ${s.id === 'trailer' ? 'Ciudad Bolívar, ' : ''}Bogotá`)}`;
 export type Ir = (r: string) => void;

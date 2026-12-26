@@ -5,6 +5,7 @@ import { nuevoPago } from '../nucleo/pedidos';
 import { toque } from '../nucleo/plataforma';
 import type { Pago, Pedido } from '../nucleo/tipos';
 import { Boton, Enlace, Fichas, Grupo, Pantalla, Precio, Teclado, type Tono } from './kit';
+import { Vueltas } from './vueltas';
 
 export interface Cobrado {
   pagos: Pago[];
@@ -55,6 +56,8 @@ export function Cobrar({
   );
   const [dio, setDio] = useState(sugerido?.billete && sugerido.billete >= total ? sugerido.billete : 0);
   const [otro, setOtro] = useState(false);
+  const [puesto, setPuesto] = useState(dio > 0); // el billete ya venía anotado: la primera tecla lo reemplaza
+  const [formas, setFormas] = useState(false);
   const [parte, setParte] = useState(0);
   const [cuenta, setCuenta] = useState('');
   const efectivo = (d: number) =>
@@ -78,52 +81,96 @@ export function Cobrar({
   const deCuenta = n.transferAccounts.includes(m);
   const Cuentas = <Fichas valor={cuenta} opciones={n.transferAccounts} poner={setCuenta} />;
 
-  const pie =
-    m === EF && !dio && !otro && !contraentrega ? undefined : m === EF ? (
-      <>
-        <div className="cuenta-pie">
-          <span>{!dio ? 'Total' : cambio < 0 ? 'Faltan' : cambio ? (contraentrega ? 'Lleva cambio' : 'Devuelve') : 'Completo'}</span>
-          <Precio v={dio && cambio ? Math.abs(cambio) : total} />
-        </div>
-        {(otro || contraentrega || dio > 0) && (
-          <Boton g data-g="confirmar" disabled={(!dio && !contraentrega) || (dio > 0 && cambio < 0)} onClick={() => efectivo(dio)}>
-            {contraentrega ? 'A cocina' : 'Cobrar'}
-          </Boton>
-        )}
-      </>
-    ) : m === TR ? (
-      <Boton g onClick={() => listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'transferencia', cuenta: sugerido?.cuenta } })}>
-        A cocina
-      </Boton>
-    ) : m === YA ? (
-      <Boton g disabled={!cuenta} onClick={() => listo({ pagos: [nuevoPago('transferencia', total, { cuenta })], cambio: 0 })}>
-        {cuenta ? 'A cocina' : 'Elige la cuenta'}
-      </Boton>
-    ) : m === DOS ? (
-      <>
-        <div className="cuenta-pie">
-          <span>El resto</span>
-          <Precio v={Math.max(0, resto)} />
-        </div>
-        <Boton
-          g
-          disabled={!parte || resto <= 0 || !cuenta}
-          onClick={() => listo({ pagos: [nuevoPago('efectivo', parte), nuevoPago('transferencia', resto, { cuenta })], cambio: 0 })}
-        >
-          {parte && resto <= 0 ? 'Muy alto' : parte && !cuenta ? 'Elige cuenta' : 'Cobrar'}
+  // en la caja el efectivo es una sola pantalla: te dio, devuelve y teclado
+  const enCaja = m === EF && !contraentrega;
+  const pie = enCaja ? (
+    <Boton g data-g="billete" className="ya-cobre" disabled={dio > 0 && cambio < 0} onClick={() => efectivo(dio || total)}>
+      {dio ? 'Ya cobré' : 'Pagó exacto'}
+    </Boton>
+  ) : m === EF && !dio && !otro && !contraentrega ? undefined : m === EF ? (
+    <>
+      <div className="cuenta-pie">
+        <span>{!dio ? 'Total' : cambio < 0 ? 'Faltan' : cambio ? (contraentrega ? 'Lleva cambio' : 'Devuelve') : 'Completo'}</span>
+        <Precio v={dio && cambio ? Math.abs(cambio) : total} />
+      </div>
+      {(otro || contraentrega || dio > 0) && (
+        <Boton g data-g="confirmar" disabled={(!dio && !contraentrega) || (dio > 0 && cambio < 0)} onClick={() => efectivo(dio)}>
+          {contraentrega ? 'A cocina' : 'Cobrar'}
         </Boton>
-      </>
-    ) : m === DESPUES ? (
-      <Boton g onClick={() => listo({ pagos: [], cambio: 0 })}>
-        {primero ? 'Dejarlo esperando' : 'Dejar por cobrar'}
+      )}
+    </>
+  ) : m === TR ? (
+    <Boton g onClick={() => listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'transferencia', cuenta: sugerido?.cuenta } })}>
+      A cocina
+    </Boton>
+  ) : m === YA ? (
+    <Boton g disabled={!cuenta} onClick={() => listo({ pagos: [nuevoPago('transferencia', total, { cuenta })], cambio: 0 })}>
+      {cuenta ? 'A cocina' : 'Elige la cuenta'}
+    </Boton>
+  ) : m === DOS ? (
+    <>
+      <div className="cuenta-pie">
+        <span>El resto</span>
+        <Precio v={Math.max(0, resto)} />
+      </div>
+      <Boton
+        g
+        disabled={!parte || resto <= 0 || !cuenta}
+        onClick={() => listo({ pagos: [nuevoPago('efectivo', parte), nuevoPago('transferencia', resto, { cuenta })], cambio: 0 })}
+      >
+        {parte && resto <= 0 ? 'Muy alto' : parte && !cuenta ? 'Elige cuenta' : 'Cobrar'}
       </Boton>
-    ) : (
-      <>
-        {despues && <Enlace onClick={() => listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'transferencia', cuenta: m } })}>No ha llegado</Enlace>}
-        <Boton g data-g="confirmar" onClick={() => listo({ pagos: [nuevoPago('transferencia', total, { cuenta: m })], cambio: 0 })}>
-          Sí, ya llegó
-        </Boton>
-      </>
+    </>
+  ) : m === DESPUES ? (
+    <Boton g onClick={() => listo({ pagos: [], cambio: 0 })}>
+      {primero ? 'Dejarlo esperando' : 'Dejar por cobrar'}
+    </Boton>
+  ) : (
+    <>
+      {despues && <Enlace onClick={() => listo({ pagos: [], cambio: 0, pagaCon: { metodo: 'transferencia', cuenta: m } })}>No ha llegado</Enlace>}
+      <Boton g data-g="confirmar" onClick={() => listo({ pagos: [nuevoPago('transferencia', total, { cuenta: m })], cambio: 0 })}>
+        Sí, ya llegó
+      </Boton>
+    </>
+  );
+
+  const elegir = (v: string) => {
+    setM(v);
+    setOtro(false);
+    setFormas(false);
+  };
+  if (enCaja)
+    return (
+      <Pantalla tono={tono} titulo="Cobrar" volver={volver} pie={pie} ayuda="cobrar" dir="ade">
+        <div className="cobro">
+          <div className="cobro-a">
+            <div className="cobro-t">
+              <span>Total</span>
+              <Precio llana v={total} />
+              <button
+                type="button"
+                className="ficha"
+                data-g="metodo"
+                aria-expanded={formas}
+                onClick={() => {
+                  toque.tap();
+                  setFormas(!formas);
+                }}
+              >
+                {formas ? 'Cerrar' : 'Otra forma'}
+              </button>
+            </div>
+            {formas ? <Fichas valor={m} opciones={forma} poner={elegir} /> : <Vueltas total={total} dio={dio} />}
+          </div>
+          <Teclado
+            v={puesto ? 0 : dio}
+            poner={(v) => {
+              setPuesto(false);
+              setDio(v);
+            }}
+          />
+        </div>
+      </Pantalla>
     );
 
   return (
@@ -136,14 +183,7 @@ export function Cobrar({
           </div>
           <div data-g="metodo">
             <Grupo t="¿Cómo paga?">
-              <Fichas
-                valor={m}
-                opciones={forma}
-                poner={(v) => {
-                  setM(v);
-                  setOtro(false);
-                }}
-              />
+              <Fichas valor={m} opciones={forma} poner={elegir} />
             </Grupo>
           </div>
         </div>

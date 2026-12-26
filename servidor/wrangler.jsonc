@@ -16,7 +16,7 @@
     ],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala", "Puerta"] }],
-  "vars": { "AMBIENTE": "oficial", "ACTIVACION": "15b1e5cf6f39865823b78dd520e4294609483c590a0fbfa4c26b3e53dd89decf" }, // huella del código de activación; el código no se guarda aquí
+  "vars": { "AMBIENTE": "oficial", "POR_ABRIR": "tunal", "ACTIVACION": "15b1e5cf6f39865823b78dd520e4294609483c590a0fbfa4c26b3e53dd89decf" }, // huella del código de activación; el código no se guarda aquí
   "ai": { "binding": "AI" }, // el ayudante de la app; 10.000 «neuronas» gratis al día
   "observability": { "enabled": true },
   // Pruebas: otro servidor, otra base de datos y otra dirección. Nada de lo que pase allá toca a prenzao.com
@@ -32,7 +32,7 @@
         ],
       },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Sala", "Puerta"] }],
-      "vars": { "AMBIENTE": "pruebas", "ACTIVACION": "d706fa5e6f6717761c9ef5e9bb3ac635e7101cbf4f41b07319b523c2c8b6307c" },
+      "vars": { "AMBIENTE": "pruebas", "POR_ABRIR": "tunal", "ACTIVACION": "d706fa5e6f6717761c9ef5e9bb3ac635e7101cbf4f41b07319b523c2c8b6307c" },
     },
   },
 }

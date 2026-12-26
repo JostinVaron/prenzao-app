@@ -46,7 +46,7 @@ export const AYUDA: Record<Tema, { titulo: string; leccion?: Leccion; l: [string
     titulo: 'Cobrar',
     leccion: 'caja',
     l: [
-      ['En efectivo', 'Toca el billete que te dan. Queda cobrado y sale en grande cuánto devolver.'],
+      ['En efectivo', 'Escribe con cuánto paga y mira cuánto devolver. Toca «Ya cobré». Si dio justo, toca «Pagó exacto».'],
       [
         'Por transferencia',
         'Toca la cuenta, mira en tu celular que la plata llegó y confirma. Si no ha llegado, toca «No ha llegado»: el pedido queda esperando y entra solo a la cocina cuando el banco avise.',
@@ -158,8 +158,8 @@ export const LECCIONES: Record<Leccion, { nombre: string; que: string; pasos: Pa
       { en: '.bu-l', t: 'Toca un cambio', toca: true },
       { en: '[data-g=canal]', t: '¿Para dónde va?', d: 'Comer aquí, llevar o domicilio. Déjalo como está.' },
       { en: '[data-g=cobrar]', t: 'Ahora cobra', toca: true, hasta: '[data-g=metodo]' },
-      { en: '[data-g=metodo]', t: 'Primero, cómo paga', d: 'Déjalo en efectivo.' },
-      { en: '[data-g=billete]', t: 'Toca el billete que te dan', toca: true, hasta: '.hecho' },
+      { en: '[data-g=metodo]', t: 'Si no es efectivo', d: 'Aquí cambias a Nequi u otra forma. Déjalo así.' },
+      { en: '[data-g=billete]', t: 'Toca Pagó exacto', toca: true, hasta: '.hecho' },
       { en: '.hecho .sand', t: 'Ese es el número del pedido', d: 'Díselo al cliente. Ya está sonando en la cocina.' },
     ],
   },
@@ -188,7 +188,7 @@ export const LECCIONES: Record<Leccion, { nombre: string; que: string; pasos: Pa
       { en: '[data-g=acciones]', t: 'Mapa, llamada y mensajes', d: 'Los mensajes ya vienen escritos.' },
       { en: '.cuenta-pie', t: 'Cuánto cobras' },
       { en: '[data-g=llegue]', t: 'Al llegar, toca aquí', toca: true, hasta: '[data-g=metodo]' },
-      { en: '[data-g=billete]', t: 'Toca el billete que te dan', toca: true },
+      { en: '[data-g=billete]', t: 'Toca Pagó exacto', toca: true },
       { t: 'Entregado y cobrado', d: 'Al volver, entrega la plata en la caja.' },
     ],
   },

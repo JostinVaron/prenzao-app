@@ -6,7 +6,6 @@ import { masVendidos, resumenItems, saldo, sinPagar, unidades, valorRenglon } fr
 import { mem, useCarta, useNegocio, useSede, useTabla, verSede } from '../nucleo/datos';
 import { celular, dinero, hora, limpiar, plural, soloDigitos } from '../nucleo/formato';
 import { useAhora, useAncho, useEtiquetas, useHoy, usePedidos } from '../nucleo/hooks';
-import { leerWhatsApp } from '../nucleo/lector';
 import { avanzar, crearPedido, editarPedido, pagar, turnoAbierto } from '../nucleo/pedidos';
 import { alCompartir, leerPortapapeles, toque } from '../nucleo/plataforma';
 import { sonar } from '../nucleo/sonido';
@@ -93,7 +92,9 @@ export function Caja({ puestos, aDomicilios, aLaPlata }: { puestos: () => void; 
   const [datos, setDatos] = useState<false | 'ver' | 'cobrar'>(false);
   const falta = c.channel === 'domicilio' && c.address.trim().length < 5;
 
-  const leer = (t: string) => {
+  const leer = async (t: string) => {
+    // el lector de mensajes se carga solo cuando se pega uno: la app abre más liviana
+    const { leerWhatsApp } = await import('../nucleo/lector');
     const l = leerWhatsApp(t, mem.products.todos(), sede.id);
     if (!l.items.length && !l.faltan?.length) {
       sonar('no');

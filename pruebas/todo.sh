@@ -11,7 +11,7 @@ npx vite preview --outDir /tmp/prenzao-prueba --port 4180 --strictPort >/dev/nul
 SIGUE=/dev/null/no
 servidor() { # $1: límites de intentos (si|no) · $2: variables de más
   rm -f "$SIGUE" 2>/dev/null; pkill -f "wrangler.*8787" 2>/dev/null; pkill -f workerd 2>/dev/null; sleep 1
-  local d; d=$(mktemp -d); local v=(--var AMBIENTE:pruebas --var IA_PRUEBA:1 --var "ACTIVACION:$(printf PRUEBA | sha256sum | cut -d' ' -f1)"); [ "$1" = no ] && v+=(--var SIN_LIMITE:1)
+  local d; d=$(mktemp -d); local v=(--var AMBIENTE:pruebas --var POR_ABRIR:ninguna --var IA_PRUEBA:1 --var "ACTIVACION:$(printf PRUEBA | sha256sum | cut -d' ' -f1)"); [ "$1" = no ] && v+=(--var SIN_LIMITE:1)
   touch "$d/sigue"; SIGUE=$d/sigue # si se cae, vuelve a prender: así se prueba un corte
   (cd servidor && while [ -f "$d/sigue" ]; do npx wrangler dev --local --port 8787 --persist-to "$d" "${v[@]}" ${2:-}; sleep 1; done >/tmp/prenzao-servidor.log 2>&1 </dev/null) &
   for _ in $(seq 60); do curl -s -m 2 localhost:8787/api/vivo >/dev/null && return 0; sleep 1; done; echo 'el servidor no prendió'; tail -5 /tmp/prenzao-servidor.log; return 1

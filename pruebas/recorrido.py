@@ -28,8 +28,8 @@ async def cuenta(p):
 async def pedido(p, items, pagar=True):
     for c, i in items: await cat(p, c, i)
     await p.locator('[data-g=cobrar]').first.tap()
-    if pagar: await p.locator('.billete', has_text='Exacto').tap()
-    else: await p.locator('.ficha', has_text='Aún no paga').tap(); await btn(p, 'Dejarlo esperando')
+    if pagar: await p.locator('.ya-cobre').tap()
+    else: await p.locator('[data-g=metodo]').tap(); await p.locator('.ficha', has_text='Aún no paga').tap(); await btn(p, 'Dejarlo esperando')
     await p.wait_for_selector('.hecho'); n = await p.locator('.sand .num').inner_text(); await btn(p, 'Otro pedido'); await p.wait_for_selector('.tomar'); return n
 CODIGO = "pz.motor.codigo(false)"
 def limpio(l):
@@ -66,7 +66,7 @@ async def main():
         await reng(q, 'Conectar con otro equipo'); await q.locator('.entrada').fill(codigo); await btn(q, 'Conectar'); await q.locator('.btn:not([disabled])', has_text='Seguir').tap(timeout=25000)
         await q.locator('.ficha', has_text='Express').tap(); await btn(q, 'Seguir'); await reng(q, 'Persona de prueba'); await pin(q, '1379'); ok(await q.locator('.puestos').count() == 0, 'el segundo equipo no abre con un PIN errado'); await q.wait_for_timeout(300); await pin(q, '2580'); await turno(q)
         await puesto(q, 'Cocina'); ok(await q.locator('.reloj .num').inner_text() == '1' and await q.locator('.siguen .num').count() == 0, 'la cocina solo recibe el que está pago')
-        await a.locator('.pend', has_text='cobrar').tap(); await a.locator('.reng').first.tap(); await a.locator('.billete', has_text='Exacto').tap(); await a.wait_for_selector('.hecho'); ok('cocina' in (await a.locator('.hecho').inner_text()).lower(), 'paga el que esperaba'); await btn(a, 'Otro pedido'); await q.locator('.siguen h2', has_text='2').wait_for(); ok(True, 'y ahí sí entra a la cocina')
+        await a.locator('.pend', has_text='cobrar').tap(); await a.locator('.reng').first.tap(); await a.locator('.ya-cobre').tap(); await a.wait_for_selector('.hecho'); ok('cocina' in (await a.locator('.hecho').inner_text()).lower(), 'paga el que esperaba'); await btn(a, 'Otro pedido'); await q.locator('.siguen h2', has_text='2').wait_for(); ok(True, 'y ahí sí entra a la cocina')
         t = time.time(); n3 = await pedido(a, [('Hot dogs', 0)]); await q.locator('.siguen h2', has_text='3').wait_for(); ok(True, f'pedido nuevo en la cocina (con todo el cobro) en {time.time()-t:.1f} s')
         # herramientas de la cocina
         c1 = q.locator('[data-g=cosa]').first; await c1.tap(); ok('plancha' in await q.locator('.cosa').first.inner_text(), 'un toque: en la plancha'); await c1.tap(); ok('Hecho' in await q.locator('.cosa').first.inner_text(), 'otro toque: hecho'); x=await q.evaluate("(()=>{const c=document.querySelector('.cosa'),r=c.getBoundingClientRect(),p=document.querySelector('.foco').getBoundingClientRect();return [r.height,p.height,getComputedStyle(c).position,getComputedStyle(c).backgroundColor]})()"); ok(x[0]<240 and x[2] in ('relative','static') and '36, 27, 19' not in x[3],f'y lo hecho no tapa los demás platos: {x}')
@@ -91,7 +91,7 @@ async def main():
         # WhatsApp escrito por una persona
         await casa(a); await puesto(a, 'Caja'); await a.locator('[data-g=menu]').tap(); await reng(a, 'WhatsApp'); await a.locator('textarea').fill('Hola buenas noches 😋 me regala 2 prenzados mexicanos y una salchipapa de la casa sin huevo, con 100 mil. cra 26 # 48c-07 sur, soy Camila 3001234567 urgente'); await btn(a, 'Leer pedido')
         t = await a.locator('.cta').inner_text(); ok('Prenzao Mexicano' in t and 'Salchipapa De la Casa' in t and 'huevo' in t.lower(), 'lee el mensaje de WhatsApp'); ok('cra 26 # 48c-07 sur' in t.lower(), 'saca la dirección')
-        await a.locator('[data-g=cobrar]').tap(); ok((await a.locator('.billete[aria-pressed=true]').inner_text()).startswith('$100.000'), 'y el billete con que paga'); await a.locator('.ficha', has_text='Aún no paga').tap(); await btn(a, 'Dejarlo esperando'); await a.wait_for_selector('.hecho')
+        await a.locator('[data-g=cobrar]').tap(); ok('$100.000' in await a.locator('.vueltas > div').first.inner_text(), 'y el billete con que paga'); await a.locator('[data-g=metodo]').tap(); await a.locator('.ficha', has_text='Aún no paga').tap(); await btn(a, 'Dejarlo esperando'); await a.wait_for_selector('.hecho')
         n = await a.locator('.sand .num').inner_text(); await btn(a, 'Otro pedido'); await a.locator('[data-g=menu]').tap(); await reng(a, 'Pedidos de hoy'); await a.locator('button.reng', has_text='Salchipapa').first.tap(); await reng(a, 'Cocinar sin cobrar'); await a.wait_for_timeout(300); await casa(a); await puesto(a, 'Cocina'); ok(await a.locator('.reloj .num').inner_text() == n, 'el que tiene afán sale de primero'); await btn(a, f'Listo el {n}')
         # domicilio completo desde el otro equipo
         await casa(q); await puesto(q, 'Domicilios'); await q.locator('.reng', has_text='cra 26').tap(); await btn(q, 'Salir con 1'); await q.wait_for_selector('.dir'); tx = await q.locator('.pz').inner_text(); ok('Lleva' in tx and 'de vueltas' in tx, 'la ruta dice cuánto cambio llevar')
