@@ -96,7 +96,7 @@ async def main():
         # domicilio completo desde el otro equipo
         await casa(q); await puesto(q, 'Domicilios'); await q.locator('.reng', has_text='cra 26').tap(); await btn(q, 'Salir con 1'); await q.wait_for_selector('.dir'); tx = await q.locator('.pz').inner_text(); ok('Lleva' in tx and 'de vueltas' in tx, 'la ruta dice cuánto cambio llevar')
         await q.locator('.enlace', has_text='No lo pude').tap(); await q.locator('.ficha', has_text='No abrieron').tap(); await btn(q, 'Volver con el pedido'); await q.locator('.reng', has_text='cra 26').tap(); await btn(q, 'Salir con 1'); await q.wait_for_selector('.dir'); ok(True, 'un domicilio sin entregar vuelve a la lista y sale otra vez')
-        await btn(q, 'Ya llegué'); await btn(q, 'Cobrar'); await q.wait_for_timeout(700); o = next(o for o in await tabla(q, 'orders') if str(o['number']) == n); ok(o['status'] == 'entregado' and o['payStatus'] == 'pagado', 'domicilio entregado y cobrado')
+        await btn(q, 'Ya llegué'); await q.locator('.ya-cobre').tap(); await q.wait_for_timeout(700); o = next(o for o in await tabla(q, 'orders') if str(o['number']) == n); ok(o['status'] == 'entregado' and o['payStatus'] == 'pagado', 'domicilio entregado y cobrado')
         # caja: lo esperado = efectivo de verdad
         for i in range(20):
             await a.wait_for_timeout(400); os_ = await tabla(a, 'orders')
