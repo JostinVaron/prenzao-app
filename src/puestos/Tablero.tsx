@@ -10,7 +10,6 @@ import { toque } from '../nucleo/plataforma';
 import { decir } from '../nucleo/inventario';
 import { useInventario } from '../nucleo/usoInv';
 import { Foto } from '../ui/foto';
-import { Pan } from '../ui/hecho';
 import { Precio } from '../ui/kit';
 import { usePorRevisar } from './Pagina';
 
@@ -42,9 +41,7 @@ export function Tablero({ ir }: { ir: (v: Va) => void }) {
     <div className="tablero">
       <button type="button" className="tb tb-v" onClick={va('ventas')}>
         <span className="prensa-v">
-          <Pan />
           <Precio v={total} />
-          <Pan aba />
         </span>
         <span className="tb-t">Hoy van {plural(hoy.length, 'pedido', 'pedidos')}</span>
         {n.sedes.filter((s) => suma(s.id) > 0).length > 1 && (

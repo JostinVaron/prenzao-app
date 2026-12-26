@@ -4,7 +4,6 @@
 //  · Si otro equipo cambió lo mismo antes, el servidor devuelve su versión, aquí se fusionan y se reintenta.
 //  · Lo que llega se aplica en orden y se recuerda hasta dónde: al volver, solo se trae lo que falta.
 //  · El contenido viaja cifrado; el servidor no puede leerlo.
-import { daIgual } from '../calma';
 import { cofrePerdido } from '../cofre';
 import { db, mem, mutar, onCambioLocal, recibirLote, sinLocal, verAjustes } from '../datos';
 import { SERVIDORES as DE_SIEMPRE } from '../ambiente';
@@ -139,13 +138,18 @@ class Motor {
   /** Se perdió o se robaron un equipo: llave nueva. Los demás quedan por fuera hasta escanear otra vez. */
   async cambiarLlave() {
     const antes = this.llaves;
-    this.parar();
     await this.config();
-    this.cfg = { name: this.cfg.name, secret: b64url(randomSecret()), ficha: this.cfg.ficha };
+    const secret = b64url(randomSecret()),
+      nuevas = await deriveKeys(fromB64url(secret));
+    if (antes) {
+      // primero se muda la página; si no hay señal no se cambia nada, para que los pedidos no sigan llegando al equipo perdido
+      const r = await this.puerta({ sala: antes.sala, clave: `${antes.clave}.${this.cfg.ficha}`, nueva: nuevas.sala }).catch(() => null);
+      if (!r || r.error) throw new Error(r?.error ?? 'Sin señal no se puede cambiar la llave. Intenta otra vez');
+    }
+    this.parar();
+    this.cfg = { name: this.cfg.name, secret, ficha: this.cfg.ficha };
     this.seqs.clear();
     await this.guardarCfg();
-    const nuevas = await deriveKeys(fromB64url(this.cfg.secret!));
-    if (antes) await this.puerta({ sala: antes.sala, clave: `${antes.clave}.${this.cfg.ficha}`, nueva: nuevas.sala }).catch(daIgual); // prenzao.com sigue llegando aquí
     await this.iniciar();
     await this.republicar();
   }

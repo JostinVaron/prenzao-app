@@ -68,6 +68,14 @@ export function fusionar<T extends Sinc>(tabla: NombreTabla, a: T | undefined, b
  * Sí puede decir que algo se acabó, crear su PIN y anotar inventario. `corrige`: lo que llegó no se aceptó completo y hay que devolver lo bueno.
  */
 export function limitar<T extends Sinc>(t: NombreTabla, a: T | undefined, b: T): { r: T; corrige: boolean } {
+  // una persona nueva entra sin poderes: quién manda y cuánto gana solo lo dice un equipo del dueño
+  if (!a && t === 'people') {
+    const x = b as unknown as Persona;
+    if (!x.owner && (x.rol ?? 'equipo') === 'equipo' && !x.puestos && x.dailyRate === undefined) return { r: b, corrige: false };
+    return { r: { ...b, owner: false, rol: 'equipo', puestos: undefined, dailyRate: undefined, recHash: undefined } as unknown as T, corrige: true };
+  }
+  // lo que ya quedó escrito en el registro no se reescribe
+  if (a && t === 'registro') return igual(a, b) ? { r: b, corrige: false } : { r: a, corrige: true };
   if (!a || (t !== 'products' && t !== 'config' && t !== 'people')) return { r: b, corrige: false };
   let r: T = a;
   if (t === 'products') {
@@ -79,7 +87,12 @@ export function limitar<T extends Sinc>(t: NombreTabla, a: T | undefined, b: T):
     r = { ...a, porSede: por };
   } else if (t === 'people') {
     const x = a as unknown as Persona;
-    r = { ...b, owner: x.owner, rol: x.rol, active: x.active, name: x.name };
+    const y = b as unknown as Persona & { deleted?: number },
+      manda = x.owner || (x.rol ?? 'equipo') !== 'equipo';
+    r = { ...b, owner: x.owner, rol: x.rol, active: x.active, name: x.name, puestos: x.puestos, dailyRate: x.dailyRate, recHash: x.recHash } as unknown as T;
+    if (manda && x.pinHash) (r as unknown as Persona).pinHash = x.pinHash; // el PIN de quien manda no se cambia desde un equipo sin mando
+    if (y.deleted && !(a as { deleted?: number }).deleted) delete (r as { deleted?: number }).deleted;
+    for (const k of ['puestos', 'dailyRate', 'recHash'] as const) if (x[k] === undefined && y[k] === undefined) delete (r as unknown as Persona)[k];
   }
   const sin = (x: T) => ({ ...x, _hlc: '', updatedAt: 0 });
   return igual(sin(r), sin(b)) ? { r: b, corrige: false } : { r, corrige: true };

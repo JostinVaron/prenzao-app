@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toque } from '../nucleo/plataforma';
 import { Boton, Enlace } from '../ui/kit';
-import { Pan } from '../ui/hecho';
 import { empezar, hechas, salir, terminar, useLeccion } from './lecciones';
 import { LECCIONES, type Leccion } from './textos';
 
@@ -160,9 +159,7 @@ function Fin({ l }: { l: Leccion }) {
   return (
     <div className="guia fin t-verde hecho" role="dialog">
       <div className="sand">
-        <Pan />
         <div className="num largo">Listo</div>
-        <Pan aba />
       </div>
       <h1>Ya sabes {LECCIONES[l].nombre.toLowerCase()}</h1>
       <div className="acc">

@@ -132,7 +132,27 @@ export function Arriba({ cocina }: { cocina?: boolean } = {}) {
     );
   return (
     <>
-      {p ? (
+      {/* cada aviso tiene su franja: un pedido por aceptar nunca tapa que no hay internet */}
+      {st.sinPase ? (
+        <button
+          type="button"
+          className="arriba sin"
+          onClick={() => {
+            toque.tap();
+            setRep(true);
+          }}
+        >
+          <span>
+            Este equipo quedó desconectado de los demás<small>Escanea un código nuevo. No se pierde nada de lo que hay aquí</small>
+          </span>
+          <em>Conectar</em>
+        </button>
+      ) : sin ? (
+        <div className="arriba sin" role="status">
+          <span>Sin internet. Sigue trabajando{st.pendientes > 1 ? `: ${st.pendientes} cambios salen al volver` : ''}.</span>
+        </div>
+      ) : null}
+      {p && (
         <button
           type="button"
           className="arriba"
@@ -157,25 +177,7 @@ export function Arriba({ cocina }: { cocina?: boolean } = {}) {
           </span>
           <em>Ver</em>
         </button>
-      ) : st.sinPase ? (
-        <button
-          type="button"
-          className="arriba sin"
-          onClick={() => {
-            toque.tap();
-            setRep(true);
-          }}
-        >
-          <span>
-            Este equipo quedó desconectado de los demás<small>Escanea un código nuevo. No se pierde nada de lo que hay aquí</small>
-          </span>
-          <em>Conectar</em>
-        </button>
-      ) : sin ? (
-        <div className="arriba sin" role="status">
-          <span>Sin internet. Sigue trabajando{st.pendientes > 1 ? `: ${st.pendientes} cambios salen al volver` : ''}.</span>
-        </div>
-      ) : null}
+      )}
       {pg && (
         <button
           type="button"

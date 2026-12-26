@@ -1,3 +1,4 @@
+import { sinPagar } from './nucleo/cuentas';
 import { reportar } from './nucleo/fallas';
 import { daIgual } from './nucleo/calma';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
@@ -329,7 +330,7 @@ function Puestos({
   const { cocina, listos, camino, porCobrar } = usePedidos();
   const mano = listos.filter((o) => o.channel !== 'domicilio').length;
   const dom = listos.length - mano;
-  const cobrar = porCobrar.filter((o) => o.channel !== 'domicilio' || o.status === 'entregado').length;
+  const cobrar = porCobrar.filter((o) => o.channel !== 'domicilio' || o.status === 'entregado' || sinPagar(o)).length;
   // lo primero que hay que hacer ahora, en una frase y con su botón
   const vieja = turno && diaDe(turno.openedAt, n.dayCutoffHour) !== diaDe(ahora, n.dayCutoffHour);
   const cajero = mios.includes('caja');

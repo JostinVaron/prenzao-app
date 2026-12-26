@@ -7,7 +7,6 @@ import { useSincro } from '../nucleo/sync/estado';
 import type { Persona, Producto, Sede } from '../nucleo/tipos';
 import { PagarPersona } from '../ui/dinero';
 import { Foto } from '../ui/foto';
-import { Pan } from '../ui/hecho';
 import { pedirPermiso } from '../acceso/Autorizar';
 import { Cuentas, Datos, EditarSede, Equipos, EsteEquipo, Sedes, Seguridad, Tiempos } from './Ajustes';
 import { Huella } from './Registro';
@@ -69,7 +68,6 @@ export function Negocio({ puestos }: { puestos: () => void }) {
       return (
         <Pantalla {...p} titulo="La carta">
           <div className="torre">
-            <Pan />
             {CATEGORIAS.map((c, i) => {
               const l = carta.filter((x) => x.category === c.id),
                 f = l.filter((x) => x.active && !precioEn(x, sede.id)).length;
@@ -84,7 +82,6 @@ export function Negocio({ puestos }: { puestos: () => void }) {
                 </button>
               );
             })}
-            <Pan aba />
           </div>
         </Pantalla>
       );

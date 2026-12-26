@@ -6,7 +6,6 @@ import { hace, plural } from '../nucleo/formato';
 import { motor, useSincro } from '../nucleo/sync/estado';
 import type { Salud as S } from '../nucleo/sync/motor';
 import { enAndroid } from '../nucleo/cobros';
-import { Pan } from '../ui/hecho';
 import { avisar, Boton, Fila, Renglon, Vacio } from '../ui/kit';
 
 const MODO: Record<string, string> = { oficial: 'Recibe pedidos de verdad', ensayo: 'Ensayo: muestra la carta', pruebas: 'Página de pruebas' };
@@ -32,9 +31,7 @@ export function Salud() {
     <div className="dos">
       <div>
         <div className={`pulso ${s === undefined ? '' : bien ? 'bien' : 'mal'}`} role="status">
-          <Pan />
           <b>{s === undefined ? 'MIRANDO' : bien ? 'TODO BIEN' : !s ? 'SIN SEÑAL' : hoy.length ? 'OJO' : 'LENTO'}</b>
-          <Pan aba />
         </div>
         <p className="pulso-d">
           {s === undefined

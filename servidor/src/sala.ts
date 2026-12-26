@@ -1,5 +1,5 @@
 // Un negocio: sus equipos, sus registros cifrados, los pedidos de la página y los pagos que esperan. Uno por cada llave.
-import { regalo, verRegalo } from './regalos';
+import { ponerUsados, regalo, usadosDe, verRegalo, type Usado } from './regalos';
 import { DurableObject } from 'cloudflare:workers';
 import BASE from '../web/base.json';
 import { envio, esLugar } from '../../src/nucleo/cerca';
@@ -147,6 +147,7 @@ export class Sala extends DurableObject<Env> {
     return 0;
   }
   async nivel(entrada: string, eq: string) {
+    if (!this.leer('clave')) return 0; // preguntar no crea un negocio
     return this.entra(entrada, eq, '');
   }
   private cuantosDuenos() {
@@ -513,6 +514,13 @@ export class Sala extends DurableObject<Env> {
     }[];
     const e = this.sql.exec('SELECT e.id,e.at,e.valor,e.ip,e.c,w.v FROM espera e JOIN web w ON w.id=e.id').toArray() as unknown as Mudan['e'];
     return { l, e, num: this.sql.exec("SELECT k,v FROM kv WHERE k LIKE 'num:%'").toArray() as { k: string; v: string }[] };
+  }
+  /** Los cupones ya usados se van con el negocio cuando cambia de llave. */
+  usados() {
+    return usadosDe(this.sql);
+  }
+  ponerUsados(l: Usado[]) {
+    ponerUsados(this.sql, l);
   }
   recibir(x: Mudan, mudanza = false) {
     for (const p of x.l) {

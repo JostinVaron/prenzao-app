@@ -34,3 +34,13 @@ export function verRegalo(sql: SqlStorage, h: string): number | null {
   sql.exec('CREATE TABLE IF NOT EXISTS regalos(h TEXT PRIMARY KEY, para TEXT NOT NULL, at INTEGER NOT NULL, eq TEXT NOT NULL) WITHOUT ROWID');
   return (sql.exec('SELECT at FROM regalos WHERE h=?', h).toArray()[0]?.at as number) ?? null;
 }
+export type Usado = { h: string; para: string; at: number; eq: string };
+const TABLA = 'CREATE TABLE IF NOT EXISTS regalos(h TEXT PRIMARY KEY, para TEXT NOT NULL, at INTEGER NOT NULL, eq TEXT NOT NULL) WITHOUT ROWID';
+export function usadosDe(sql: SqlStorage): Usado[] {
+  sql.exec(TABLA);
+  return sql.exec('SELECT h,para,at,eq FROM regalos').toArray() as unknown as Usado[];
+}
+export function ponerUsados(sql: SqlStorage, l: Usado[]) {
+  sql.exec(TABLA);
+  for (const x of l) sql.exec('INSERT OR IGNORE INTO regalos(h,para,at,eq) VALUES(?,?,?,?)', x.h, x.para, x.at, x.eq);
+}

@@ -3,7 +3,6 @@ import GOTA from '../marca/gota.json';
 import { useEtiquetas } from '../nucleo/hooks';
 import { dinero } from '../nucleo/formato';
 import type { Pedido } from '../nucleo/tipos';
-import { Pan } from './hecho';
 
 /** Caja: el último tiquete, saliendo. */
 export function ArteCaja({ o }: { o?: Pedido }) {
@@ -29,9 +28,7 @@ export function ArteCaja({ o }: { o?: Pedido }) {
 /** Cocina: la prensa. Con más pedidos, el número va más aplastado. */
 export const ArteCocina = ({ n }: { n: number }) => (
   <span className="arte a-pre" aria-hidden="true">
-    <Pan />
     {n > 0 && <b style={{ fontVariationSettings: `'PRNS' ${Math.min(70, 10 + n * 8)}` }}>{n}</b>}
-    <Pan aba />
   </span>
 );
 /** Domicilios: el camino y la gota de la letra puesta de cabeza, que es un punto en el mapa. */

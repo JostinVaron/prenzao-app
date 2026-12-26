@@ -13,7 +13,6 @@ import { corto } from '../nucleo/redaccion';
 import { BotonAyuda } from '../ayuda/BotonAyuda';
 import type { Pedido, Producto, Renglon as R } from '../nucleo/tipos';
 import { avisar, Boton, Campo, Fichas, Hoja, Pantalla, Renglon, useRuta, Vacio } from '../ui/kit';
-import { Pan } from '../ui/hecho';
 import { destino } from '../ui/nav';
 import { queLleva } from '../ui/pedido';
 
@@ -143,7 +142,12 @@ export function Cocina({ puestos }: { puestos: () => void }) {
   };
   const quedan = (x: Pedido) => {
     const m = n.prepTargetMin - minutos(desdeCocina(x), ahora);
-    return { tarde: m <= 0, t: m > 0 ? `Quedan ${m} min` : m === 0 ? 'Sale ya' : `Va ${-m} min tarde` };
+    return {
+      tarde: m <= 0,
+      ya: m > 0 && m <= 3,
+      m,
+      t: m > 0 ? `Quedan ${m} min` : m === 0 ? 'Sale ya' : `Va ${-m} min tarde`,
+    };
   };
   const promedio = useMemo(() => {
     const l = hoy
@@ -203,7 +207,7 @@ export function Cocina({ puestos }: { puestos: () => void }) {
         >
           <span className="q pr">{i.qty}</span>
           <span className="que">
-            {i.name}
+            <Nombre n={i.name} />
             {i.extras?.map((e) => (
               <span className="mas" key={e.productId}>
                 con {e.name.toLowerCase()}
@@ -316,17 +320,15 @@ export function Cocina({ puestos }: { puestos: () => void }) {
           <div className="coc">
             <section className="foco-w">
               <div className="foco" key={o.id}>
-                <div className="foco-cab">
+                <div className={`foco-cab ${quedan(o).tarde ? 'va-tarde' : quedan(o).ya ? 'ya-casi' : ''}`}>
                   <div className={`reloj ${quedan(o).tarde ? 'tarde' : ''}`}>
-                    <Pan />
                     <div className="num" style={{ fontSize: et(o).length > 2 ? '3.25rem' : undefined }}>
                       {et(o)}
                     </div>
-                    <Pan aba />
                   </div>
                   <div className="de">
                     <b>{CANAL[o.channel]}</b>
-                    <span className={quedan(o).tarde ? 'tarde' : ''}>{quedan(o).t}</span>
+                    <span className={quedan(o).tarde ? 'cuanto tarde' : 'cuanto'}>{quedan(o).t}</span>
                     {(unidades(o.items) > 1 || o.customer?.name) && (
                       <span className="chico">
                         {[unidades(o.items) > 1 ? `${unidades(o.items)} en total` : '', limpiar(o.customer?.name ?? '')].filter(Boolean).join(', ')}
@@ -336,10 +338,10 @@ export function Cocina({ puestos }: { puestos: () => void }) {
                 </div>
                 {o.customer?.urgent && <span className="nota-c">Con afán</span>}
                 {cambio && <span className="nota-c">Cambió, revísalo otra vez</span>}
-                {o.items.map((i, k) => Plato(o, i, !k))}
+                <div className={`platos p${Math.min(5, o.items.length)}`}>{o.items.map((i, k) => Plato(o, i, !k))}</div>
                 {o.note && <span className="nota-c">{limpiar(o.note)}</span>}
               </div>
-              <div className="foco-pie">
+              <div className="foco-pie enc">
                 <button type="button" className="btn avisa" data-g="avisar" onClick={() => setHablar(o)}>
                   <span>
                     Avisar
@@ -358,7 +360,21 @@ export function Cocina({ puestos }: { puestos: () => void }) {
                   {siguen.length > 0 && <span className="solo-cel">: {siguen.slice(0, 4).map(et).join(', ')}</span>}
                 </h2>
                 {siguen.map((x) => (
-                  <Renglon key={x.id} num={et(x)} t={!vistos.has(llave(x)) ? 'Nuevo' : quedan(x).t} sub={queLleva(x)} onClick={() => setFoco(x.id)} />
+                  <button type="button" className={`reng sigue-c ${quedan(x).tarde ? 'va-tarde' : ''}`} key={x.id} onClick={() => (toque.tap(), setFoco(x.id))}>
+                    <b className="num">{et(x)}</b>
+                    <span className="t">
+                      {x.items.map((i) => (
+                        <span key={i.id}>
+                          <b>{i.qty}</b> {i.name}
+                          {i.note && <em>, {limpiar(i.note).toLowerCase()}</em>}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="min" aria-label={quedan(x).t}>
+                      <b>{!vistos.has(llave(x)) ? 'Nuevo' : quedan(x).m > 0 ? quedan(x).m : quedan(x).m === 0 ? 'Ya' : `+${-quedan(x).m}`}</b>
+                      {vistos.has(llave(x)) && quedan(x).m !== 0 && <small>{quedan(x).m > 0 ? 'min' : 'tarde'}</small>}
+                    </span>
+                  </button>
                 ))}
                 {mudo && <div className="ojo">Toca la pantalla para prender el timbre.</div>}
               </div>
@@ -381,6 +397,21 @@ export function Cocina({ puestos }: { puestos: () => void }) {
       <QueLleva id={lleva} cerrar={() => setLleva(null)} />
       <AvisarCaja o={hablar} num={hablar ? et(hablar) : ''} cerrar={() => setHablar(null)} />
     </div>
+  );
+}
+
+const FAMILIA = /^(Prenzao|Hamburguesa|Hot dog|Salchipapa|Patac[oó]n)\s+(?=\S)/i;
+/** A dos metros se lee lo que distingue un plato de otro: la familia va chica y el nombre llena el renglón. */
+export function Nombre({ n }: { n: string }) {
+  const f = n.match(FAMILIA)?.[1],
+    r = f ? n.slice(f.length).trim() : n,
+    larga = Math.max(...r.split(' ').map((x) => x.length)),
+    lineas = r.length > 13 ? 2 : 1;
+  return (
+    <span className="nom" style={{ '--em': (lineas > 1 ? Math.max(larga, Math.ceil(r.length / 2) + 1) : r.length) * 0.66 } as React.CSSProperties}>
+      {f && <small>{f} </small>}
+      <b>{r}</b>
+    </span>
   );
 }
 

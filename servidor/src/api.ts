@@ -8,7 +8,14 @@ const SALA = /^\/api\/sala\/([a-f0-9]{32})$/;
 export async function api(req: Request, env: Env, u: URL): Promise<Response> {
   try {
     const m = u.pathname.match(SALA);
-    if (m) return await env.SALA.getByName(m[1]).fetch(req);
+    if (m) {
+      // la IA gasta un cupo del negocio: solo contesta en la sala que tiene la página
+      if (u.searchParams.has('ia')) {
+        const v = await env.PUERTA.getByName('principal').ver();
+        if (v && v !== m[1]) return mal('La IA solo contesta en el negocio conectado', 403);
+      }
+      return await env.SALA.getByName(m[1]).fetch(req);
+    }
     if (u.pathname === '/api/vivo') return json({ ok: true, hora: Date.now() });
     if (u.pathname === '/api/puerta' && req.method === 'POST') {
       const b = await cuerpo<{
@@ -38,6 +45,7 @@ export async function api(req: Request, env: Env, u: URL): Promise<Response> {
       if (b.pqr) return json({ l: (await p.ver()) === b.sala ? await p.peticiones() : [] });
       if (b.nueva) {
         if (!/^[a-f0-9]{32}$/.test(b.nueva)) return mal('Inválido');
+        if ((await p.ver()) === b.sala) await env.SALA.getByName(b.nueva).ponerUsados(await env.SALA.getByName(b.sala).usados());
         await p.pasar(b.sala, b.nueva);
         olvidar();
         return json({ ok: true });

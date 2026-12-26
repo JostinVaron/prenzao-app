@@ -258,9 +258,13 @@ export function Equipos() {
             g
             onClick={async () => {
               if (!(await pedirPermiso('Cambiar la llave del negocio', true))) return;
-              await (await motor()).cambiarLlave();
-              avisar('Llave nueva lista');
-              setVer('qr');
+              try {
+                await (await motor()).cambiarLlave();
+                avisar('Llave nueva lista');
+                setVer('qr');
+              } catch (e) {
+                avisar((e as Error).message, 'ojo');
+              }
             }}
           >
             Cambiar la llave

@@ -1,0 +1,775 @@
+/* 7. Los panes quedan en el logo. La jerarquía la hacen el tamaño y el color, no las cajas. */
+:root {
+  --espresso: #30261d;
+  --papel: #f7f0e2;
+  --sup: #fcf8ee;
+  --linea: rgb(48 38 29 / 0.15);
+}
+/* ---------- el encaje: la barra repite por fuera la curva de la «I» que lleva adentro ---------- */
+.enc {
+  --B: 24rem;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  gap: 0.625rem !important;
+  padding: 0.625rem !important;
+  box-shadow: none !important;
+}
+.enc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--espresso);
+  --x: calc(100% - var(--B));
+  clip-path: shape(
+    from 0% 50%,
+    curve to 2.6rem 0% with 0% 13% / 0.75rem 0%,
+    curve to calc(var(--x) - 1.25rem) 0.5rem with 5rem 0% / calc(var(--x) - 3.5rem) 0.5rem,
+    curve to calc(var(--x) + 1.5rem) 0% with calc(var(--x) - 0.125rem) 0.5rem / calc(var(--x) + 0.25rem) 0%,
+    curve to calc(100% - var(--B) / 2) 0.25rem with calc(var(--x) + 5rem) 0% / calc(100% - var(--B) / 2 - 4rem) 0.25rem,
+    curve to calc(100% - 2.6rem) 0% with calc(100% - var(--B) / 2 + 4rem) 0.25rem / calc(100% - 6rem) 0%,
+    curve to 100% 50% with calc(100% - 0.75rem) 0% / 100% 13%,
+    curve to calc(100% - 2.6rem) 100% with 100% 87% / calc(100% - 0.75rem) 100%,
+    curve to calc(100% - var(--B) / 2) calc(100% - 0.25rem) with calc(100% - 6rem) 100% / calc(100% - var(--B) / 2 + 4rem) calc(100% - 0.25rem),
+    curve to calc(var(--x) + 1.5rem) 100% with calc(100% - var(--B) / 2 - 4rem) calc(100% - 0.25rem) / calc(var(--x) + 5rem) 100%,
+    curve to calc(var(--x) - 1.25rem) calc(100% - 0.5rem) with calc(var(--x) + 0.25rem) 100% / calc(var(--x) - 0.125rem) calc(100% - 0.5rem),
+    curve to 2.6rem 100% with calc(var(--x) - 3.5rem) calc(100% - 0.5rem) / 5rem 100%,
+    curve to 0% 50% with 0.75rem 100% / 0% 87%,
+    close
+  );
+}
+@supports not (clip-path: shape(from 0% 0%, line to 1px 1px, close)) {
+  .enc::before {
+    border-radius: 2.25rem;
+  }
+}
+
+/* ---------- Cocina. 1 mm son 7 px en la Tab A11: el nombre del plato pasa de 10 mm ---------- */
+.foco-w {
+  border-radius: 0;
+  background: var(--papel);
+}
+.coc {
+  gap: 0;
+  padding: 0;
+}
+.foco-cab {
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.125rem 2rem;
+  background: var(--ajo);
+  color: var(--espresso);
+}
+.foco-cab.ya-casi,
+.foco-cab.ya-casi:has(.tarde) {
+  background: var(--dorado);
+}
+.foco-cab.va-tarde,
+.foco-cab.va-tarde:has(.tarde) {
+  background: var(--naranja);
+  color: var(--papel);
+  padding-block: 1.75rem;
+}
+.foco-cab .reloj .num {
+  font-size: clamp(4.5rem, 14vw, 7rem) !important;
+  line-height: 0.8;
+}
+.foco-cab .de {
+  justify-items: end;
+  text-align: right;
+  gap: 0.375rem;
+}
+.foco-cab .de .cuanto {
+  order: -1;
+  font: 700 clamp(1.75rem, 5.8vw, 2.875rem) / 1 var(--bold);
+}
+.foco-cab .de b,
+.foco-cab .chico {
+  font: 700 1.375rem/1.1 var(--sans);
+}
+.platos {
+  container-type: inline-size;
+}
+.platos .cosa {
+  position: relative;
+  padding: 1.25rem 2rem 1.125rem;
+  border-bottom: 2px solid var(--linea);
+}
+.platos .cosa > button:first-child {
+  grid-template-columns: clamp(3.5rem, 12cqi, 6.5rem) 1fr;
+  gap: 0 1rem;
+}
+.platos .cosa .q {
+  background: none !important;
+  color: var(--naranja) !important;
+  font-size: clamp(4rem, 13.5cqi, 7rem);
+  line-height: 0.86;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  align-self: end;
+}
+.platos .cosa .que {
+  padding: 0;
+  font-size: 2rem;
+}
+.nom {
+  display: block;
+}
+.nom small {
+  display: block;
+  font: 700 1.375rem/1.1 var(--sans);
+  color: var(--tenue);
+}
+.nom b {
+  display: block;
+  font: 700 min(6.375rem, calc(78cqi / var(--em))) / 0.94 var(--bold);
+  text-wrap: balance;
+}
+.platos:is(.p3, .p4) .nom b {
+  font-size: min(4.5rem, calc(78cqi / var(--em)));
+}
+.platos:is(.p3, .p4) .q {
+  font-size: clamp(3.5rem, 10cqi, 5rem);
+}
+.platos.p5 .nom b {
+  font-size: min(3.25rem, calc(78cqi / var(--em)));
+}
+.platos.p5 .q {
+  font-size: 3.5rem;
+}
+.platos .nota-c {
+  display: block;
+  width: 100cqi;
+  margin: 0.875rem 0 0 calc((clamp(3.5rem, 12cqi, 6.5rem) + 3rem) * -1);
+  padding: 0.75rem 2rem 0.8125rem calc(clamp(3.5rem, 12cqi, 6.5rem) + 3rem);
+  border-radius: 0;
+  font: 700 clamp(1.75rem, 5.4cqi, 2.75rem) / 1.05 var(--sans);
+}
+.platos .cosa:has(.nota-c) {
+  padding-bottom: 0;
+}
+.platos .cosa.cocido .nom b {
+  text-decoration: line-through;
+  text-decoration-thickness: 0.07em;
+  opacity: 0.5;
+}
+.platos .cosa.cocido .que {
+  text-decoration: none;
+}
+.platos .cosa.cocido .q {
+  color: var(--verde) !important;
+}
+.platos .fase {
+  font-size: 1.375rem;
+}
+.platos .cosa .lleva {
+  position: absolute;
+  right: 1.25rem;
+  top: 0.5rem;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  box-shadow: none;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.foco-pie.enc {
+  --B: calc(100% - 9.25rem);
+  margin: 0.75rem 0.75rem 0.875rem;
+  display: flex;
+}
+.foco-pie .btn.listo {
+  min-height: 5.75rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+.foco-pie .btn.avisa {
+  background: none;
+  --bf: transparent;
+  --bt: var(--papel);
+  clip-path: none;
+  width: 8rem;
+  min-height: 5.75rem;
+}
+.siguen-w {
+  background: var(--espresso);
+  gap: 0;
+}
+.siguen {
+  padding: 0.75rem 1.5rem 0;
+}
+.siguen h2 {
+  padding: 0.25rem 0 0.25rem;
+}
+.siguen .sigue-c {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto;
+  gap: 1rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.875rem 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--papel);
+  border-bottom: 2px solid rgb(247 240 226 / 0.16);
+}
+.siguen .sigue-c .num {
+  background: none;
+  clip-path: none;
+  color: var(--papel);
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  font: 700 2.25rem/1 var(--bold);
+}
+.sigue-c .t {
+  display: grid;
+  gap: 0.1875rem;
+  font: 700 1.375rem/1.15 var(--sans);
+}
+.sigue-c .t b {
+  font: 700 1.5rem/1 var(--bold);
+  color: var(--dorado);
+}
+.sigue-c em {
+  font-style: normal;
+  color: var(--dorado);
+}
+.sigue-c .min {
+  text-align: right;
+  line-height: 1;
+}
+.sigue-c .min b {
+  display: block;
+  font: 700 2.5rem/0.9 var(--bold);
+}
+.sigue-c .min small {
+  display: block;
+  font: 700 1.0625rem/1.2 var(--sans);
+}
+.sigue-c.va-tarde .min {
+  color: #ff8a47;
+  color: var(--dorado);
+}
+.sig-pie {
+  padding: 0.5rem 0.75rem calc(var(--sab) + 0.75rem);
+}
+@media (min-width: 720px) and (orientation: portrait) {
+  .coc {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(12rem, 24rem);
+  }
+  .foco-w {
+    height: 100%;
+  }
+}
+@media (orientation: landscape) and (min-width: 860px) {
+  .coc {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+  }
+}
+@media (max-width: 719px) {
+  .foco-cab {
+    padding: 0.875rem 1.125rem;
+  }
+  .foco-cab.va-tarde {
+    padding-block: 1rem !important;
+  }
+  .foco-cab .reloj .num {
+    font-size: 4rem !important;
+  }
+  .foco-cab .de .cuanto {
+    font-size: 1.625rem;
+  }
+  .foco-cab .de b,
+  .foco-cab .chico {
+    font-size: 1.125rem;
+  }
+  .platos .cosa {
+    padding: 1.625rem 1.125rem 0.875rem;
+  }
+  .platos .nota-c {
+    margin-left: calc((clamp(3.5rem, 12cqi, 6.5rem) + 2.125rem) * -1);
+    padding-inline: calc(clamp(3.5rem, 12cqi, 6.5rem) + 2.125rem) 1rem;
+    font-size: 1.625rem;
+  }
+  .foco-pie.enc {
+    --B: calc(100% - 6.75rem);
+    margin: 0.5rem;
+  }
+  .foco-pie .btn.listo,
+  .foco-pie .btn.avisa {
+    min-height: 4.5rem;
+  }
+  .foco-pie .btn.avisa {
+    width: 6rem;
+    padding: 0;
+  }
+  .foco-pie .btn.listo {
+    font-size: 1.75rem;
+  }
+}
+
+/* ---------- Cobrar: el total, cómo paga y cuánto se devuelve. Sin olas ---------- */
+.partido > div:first-child {
+  display: grid;
+  gap: 1.25rem;
+}
+.partido [data-g='metodo'] .fichas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.partido [data-g='metodo'] .ficha {
+  min-height: 4rem;
+  --h: 4rem;
+  padding-inline: 0.5rem;
+  text-align: center;
+  font-size: 1.1875rem;
+}
+.partido [data-g='metodo'] .ficha:first-child {
+  grid-column: span 2;
+  font: 700 1.625rem/1 var(--bold);
+}
+.plata-g {
+  margin: 0;
+}
+.plata-g .precio {
+  font-size: clamp(5rem, 19vw, 9.5rem);
+  line-height: 0.86;
+}
+.billetes {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+.billete {
+  --pd: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 6.5rem;
+  padding: 0.5rem 0.5rem;
+  text-align: left;
+  background: none !important;
+  box-shadow: none;
+  border-radius: 0;
+  clip-path: none;
+  border-top: 2px solid var(--linea);
+  font: 700 clamp(1.875rem, 6vw, 2.875rem) / 1 var(--bold);
+}
+.billete small {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin: 0;
+  font: 700 1.1875rem/1 var(--sans);
+  color: var(--tenue);
+}
+.billete small b {
+  font: 700 clamp(2rem, 7vw, 3.375rem) / 1 var(--bold);
+  color: var(--verde);
+}
+.billete:active {
+  transform: none;
+  background: var(--ajo) !important;
+}
+.billete[aria-pressed='true'] {
+  background: var(--ajo) !important;
+  color: var(--espresso);
+}
+@media (max-width: 719px) {
+  .partido .plata-g {
+    display: grid;
+  }
+  .plata-g .precio {
+    font-size: min(21vw, 5.25rem);
+  }
+  .partido [data-g='metodo'] .fichas {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .partido [data-g='metodo'] .ficha {
+    min-height: 3.25rem;
+    --h: 3.25rem;
+    font-size: 1rem;
+  }
+  .partido [data-g='metodo'] .ficha:first-child {
+    grid-column: span 2;
+    font-size: 1.375rem;
+  }
+  .billetes {
+    grid-template-columns: 1fr;
+  }
+  .billete {
+    min-height: 4.375rem;
+  }
+}
+
+/* ---------- Domicilios: la ruta se arma tocando, en el orden en que se va ---------- */
+.paradas {
+  position: relative;
+  display: grid;
+}
+.paradas::before {
+  content: '';
+  position: absolute;
+  left: 2.0625rem;
+  top: 3.5rem;
+  bottom: 5rem;
+  width: 0.5rem;
+  background: radial-gradient(circle at 50% 50%, var(--espresso) 0 0.1875rem, transparent 0.21875rem) 0 0 / 0.5rem 1.125rem repeat-y;
+}
+.reng.parada {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.625rem 1fr;
+  gap: 1.25rem;
+  align-items: start;
+  margin: 0;
+  padding: 1.25rem 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  text-align: left;
+}
+.reng.parada::after {
+  display: none;
+}
+.parada .orden {
+  display: grid;
+  place-items: center;
+  width: 4.625rem;
+  height: 5.5rem;
+  background: var(--papel);
+  color: var(--papel);
+  border: 0.3125rem solid var(--espresso);
+  border-radius: 50% 50% 50% 50% / 64% 64% 36% 36%;
+  font: 700 2.5rem/1 var(--bold);
+  padding-top: 0.5rem;
+  transition:
+    background 0.16s,
+    transform 0.2s var(--salta);
+}
+.parada[aria-pressed='true'] {
+  background: none;
+  color: var(--espresso);
+}
+.parada[aria-pressed='true'] .orden {
+  background: var(--naranja);
+  border-color: var(--naranja);
+  transform: scale(1.06);
+}
+.parada .t > b {
+  display: block;
+  font: 700 clamp(1.75rem, 6.4vw, 3.25rem) / 1.02 var(--bold);
+}
+.parada .casa {
+  display: block;
+  font: 700 clamp(1.25rem, 3.8vw, 1.75rem) / 1.2 var(--sans);
+  margin-top: 0.375rem;
+}
+.parada small {
+  display: block;
+  font-size: 1.1875rem;
+  line-height: 1.3;
+  margin-top: 0.5rem;
+  color: var(--tenue);
+}
+.parada em {
+  display: block;
+  margin-top: 0.5rem;
+  font: 700 1.5rem/1.1 var(--bold);
+  color: var(--verde);
+}
+.parada em.cobra {
+  color: #b23f00;
+}
+
+/* ---------- el resto ---------- */
+.sand .num,
+.reloj .num {
+  font-family: var(--prensa), var(--bold);
+}
+.sand .num {
+  font-size: min(48vw, 17rem) !important;
+  line-height: 0.82;
+  animation: cae-n 0.7s 0.05s var(--suave) both;
+  font-variation-settings: 'PRNS' 0;
+}
+.sand .num.largo {
+  font-size: min(36vw, 14rem) !important;
+}
+@keyframes cae-n {
+  0% {
+    font-variation-settings: 'PRNS' 0;
+    transform: translateY(-2rem);
+    opacity: 0;
+  }
+  45% {
+    font-variation-settings: 'PRNS' 100;
+    transform: none;
+    opacity: 1;
+  }
+}
+.prensa-v {
+  width: 100%;
+}
+.prensa-v .precio {
+  font-size: clamp(3.75rem, 13vw, 8rem);
+  line-height: 0.86;
+}
+.tb-v {
+  align-items: flex-start !important;
+  text-align: left;
+  justify-content: space-between;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sand .num {
+    animation: none;
+  }
+}
+/* ---------- Ventas: primero la respuesta, después las cifras ---------- */
+.rumbo {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.5rem 0 0.5rem;
+}
+.rumbo-g {
+  font: 700 clamp(1.625rem, 5vw, 2.375rem) / 1.12 var(--bold);
+  text-wrap: balance;
+}
+.rumbo-g .sube {
+  color: var(--verde);
+}
+.rumbo-g .baja {
+  color: #b23f00;
+}
+.rumbo-s {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 0.75rem;
+}
+.rumbo-s div {
+  display: grid;
+  gap: 0.125rem;
+}
+.rumbo-s span {
+  font: 700 1.875rem/1 var(--bold);
+}
+.deja > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--linea);
+}
+.deja small {
+  display: block;
+  color: var(--tenue);
+}
+.deja b {
+  font: 700 1.5rem/1 var(--bold);
+}
+.deja p {
+  margin-top: 0.75rem;
+}
+.platos .cosa .q {
+  align-self: start;
+  margin-top: 1.4rem;
+}
+.sand .num {
+  padding-bottom: 0.18em;
+}
+.hecho h1 {
+  position: relative;
+}
+.prensa-v {
+  justify-items: start;
+  text-align: left;
+}
+.prensa-v .precio {
+  justify-self: start;
+}
+.a-pre b {
+  font-size: min(9rem, 26vw) !important;
+  line-height: 0.8 !important;
+}
+.ya-pago {
+  font: 700 1.5rem/1 var(--bold);
+  color: var(--verde);
+}
+.deja .sub {
+  margin-top: 2rem;
+}
+/* ---------- Caja: primero el nombre. La foto acompaña, no ocupa ---------- */
+.tm-g {
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(10.25rem, 1fr));
+}
+.tm-p {
+  background: color-mix(in srgb, var(--ajo) 48%, var(--papel));
+  box-shadow: none;
+  border-radius: 1.25rem;
+  min-height: 7.25rem;
+  overflow: hidden;
+}
+.tm-p > button:first-child {
+  position: relative;
+  padding: 0.875rem 0.875rem 0.75rem;
+}
+.tm-p .f {
+  position: absolute;
+  right: -0.375rem;
+  bottom: 0.125rem;
+  width: 5.25rem;
+  height: 3.5rem;
+  background: none;
+  border-radius: 0;
+}
+.tm-p img {
+  max-width: 100%;
+  max-height: 3.5rem;
+}
+.tm-p .n {
+  padding: 0;
+  font: 700 1.3125rem/1.04 var(--bold);
+}
+.tm-p .v {
+  height: auto;
+  min-height: 1.75rem;
+  padding: 0;
+  align-items: flex-end;
+  color: var(--espresso);
+  font-size: 1.125rem;
+}
+.tm-p:not(.agotado) .v::after {
+  content: none;
+}
+.tm-p > button:first-child:active {
+  background: var(--dorado);
+}
+.tm-p.lleva {
+  background: var(--naranja);
+  color: var(--papel);
+  box-shadow: none;
+}
+.tm-p.lleva .f {
+  display: none;
+}
+.tm-p .q {
+  height: 3.25rem;
+  padding: 0 0.375rem 0.375rem;
+}
+.tm-p .q button {
+  width: 3rem;
+  height: 3rem;
+  background: rgb(48 38 29 / 0.22);
+  color: var(--papel);
+}
+.tm-p .q button:last-child {
+  background: var(--papel);
+  color: var(--naranja);
+}
+.tm-p .q b {
+  font: 700 2rem/1 var(--bold);
+}
+@media (min-width: 860px) {
+  .partido [data-g='metodo'] .fichas {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .partido [data-g='metodo'] .ficha:first-child {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 719px) {
+  .tm-g {
+    grid-template-columns: 1fr 1fr;
+  }
+  .siguen .sigue-c {
+    display: none;
+  }
+  .siguen {
+    flex: none;
+    padding: 0.375rem 1.125rem 0;
+  }
+  .billete {
+    font-size: 1.5rem;
+    padding-inline: 0;
+  }
+  .billete small {
+    font-size: 1rem;
+    gap: 0.5rem;
+  }
+  .billete small b {
+    font-size: 1.625rem;
+  }
+  .partido [data-g='metodo'] .ficha {
+    padding-inline: 0.25rem;
+  }
+  .parada {
+    grid-template-columns: 3.5rem 1fr !important;
+    gap: 0.875rem !important;
+  }
+  .parada .orden {
+    width: 3.5rem;
+    height: 4.25rem;
+    font-size: 2rem;
+  }
+  .paradas::before {
+    left: 1.5rem;
+  }
+}
+.sand .num,
+.sand .num.largo {
+  height: auto;
+  line-height: 0.84;
+  margin: 0;
+}
+.sand {
+  width: auto;
+}
+.a-pre b {
+  font-size: min(7.5rem, 24vw) !important;
+  line-height: 0.8 !important;
+  height: auto !important;
+}
+[data-g='acciones'].acc3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-block: 1.25rem;
+}
+[data-g='acciones'] .btn {
+  --h: 4.25rem;
+  min-height: 4.25rem;
+  padding-inline: 0.5rem;
+  width: 100%;
+}
+.dir {
+  font-size: clamp(2rem, 8vw, 4rem);
+  line-height: 1.02;
+}
+@media (max-width: 719px) {
+  .ya-pago {
+    font-size: 1.125rem;
+    line-height: 1.1;
+  }
+}
+/* la carta: franjas rectas y llenas. La ola repetida hacía sierra y no dejaba leer */
+.torre .piso::before,
+.torre .piso::after {
+  content: none !important;
+}
+.torre .piso {
+  -webkit-mask: none !important;
+  mask: none !important;
+  min-height: 7.25rem;
+  margin: 0;
+}
+.torre .piso b {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+}

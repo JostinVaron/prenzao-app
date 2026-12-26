@@ -131,8 +131,14 @@ export function Domicilios({ puestos }: { puestos: () => void }) {
           elegidos.length ? (
             <>
               <div className="cuenta-pie">
-                <span>{cambioDe(elegidos) ? 'Carga de cambio' : 'Vas a cobrar'}</span>
-                <Precio v={cambioDe(elegidos) || elegidos.reduce((a, x) => a + Math.max(0, saldo(x)), 0)} />
+                {elegidos.every((x) => saldo(x) <= 0) ? (
+                  <b className="ya-pago">Todo está pago</b>
+                ) : (
+                  <>
+                    <span>{cambioDe(elegidos) ? 'Carga de cambio' : 'Vas a cobrar'}</span>
+                    <Precio v={cambioDe(elegidos) || elegidos.reduce((a, x) => a + Math.max(0, saldo(x)), 0)} />
+                  </>
+                )}
               </div>
               <Boton
                 g
@@ -149,16 +155,40 @@ export function Domicilios({ puestos }: { puestos: () => void }) {
           ) : undefined
         }
       >
-        {salen.map((x) => (
-          <Renglon
-            key={x.id}
-            num={et(x)}
-            t={limpiar(x.customer?.address ?? deQuien(x))}
-            sub={`${queLleva(x)}. ${saldo(x) > 0 ? `Cobras ${dinero(saldo(x))}` : 'Ya está pago'}. Espera ${hace(x.statusAt, ahora).replace('hace ', 'desde hace ')}`}
-            marcado={lleva.includes(x.id)}
-            onClick={() => setLleva(lleva.includes(x.id) ? lleva.filter((i) => i !== x.id) : [...lleva, x.id])}
-          />
-        ))}
+        {salen.length > 0 && (
+          <div className="paradas">
+            {salen.map((x) => {
+              const k = lleva.indexOf(x.id),
+                [calle, ...resto] = limpiar(x.customer?.address ?? deQuien(x)).split(',');
+              return (
+                <button
+                  type="button"
+                  key={x.id}
+                  className="reng parada"
+                  aria-pressed={k >= 0}
+                  onClick={() => {
+                    toque.tap();
+                    setLleva(k >= 0 ? lleva.filter((i) => i !== x.id) : [...lleva, x.id]);
+                  }}
+                >
+                  <span className="orden" aria-hidden="true">
+                    {k >= 0 ? k + 1 : ''}
+                  </span>
+                  <span className="t">
+                    <b>{calle}</b>
+                    {(resto.length > 0 || x.customer?.name) && (
+                      <span className="casa">{[resto.join(',').trim().replace(/^./, (y) => y.toUpperCase()), primerNombre(x.customer?.name)].filter(Boolean).join('. ')}</span>
+                    )}
+                    <small>
+                      El {et(x)}: {queLleva(x)}. Espera {hace(x.statusAt, ahora).replace('hace ', 'desde hace ')}
+                    </small>
+                    <em className={saldo(x) > 0 ? 'cobra' : ''}>{saldo(x) > 0 ? `Cobras ${dinero(saldo(x))}` : 'Ya está pago'}</em>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {!salen.length && !faltan.length && !mia.total && <Vacio t="Nada por llevar">Cuando un domicilio esté listo suena y aparece aquí.</Vacio>}
         {faltan.length > 0 && (
           <>

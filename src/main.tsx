@@ -2,6 +2,7 @@ import Dexie from 'dexie';
 import { createRoot } from 'react-dom/client';
 import { pendiente } from './ayuda/lecciones';
 import './estilo/app.css';
+import './estilo/siete.css';
 import { Component, type ReactNode } from 'react';
 import App from './App';
 import { Logo } from './marca/Logo';

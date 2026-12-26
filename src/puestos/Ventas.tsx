@@ -6,6 +6,7 @@ import { diaCorto, dinero, hace, horaCorta, inicioDelDia, moverDia, plural } fro
 import { useHoy } from '../nucleo/hooks';
 import type { Gasto, Pedido } from '../nucleo/tipos';
 import { Fichas, Fila, Precio } from '../ui/kit';
+import { LoQueDeja, Rumbo } from './Rumbo';
 
 type Rango = 'hoy' | 'ayer' | '7' | '30';
 
@@ -76,6 +77,7 @@ export function Ventas() {
             <Precio v={venta} />
             {meta > 0 && (venta >= meta ? 'Meta cumplida' : `Faltan ${dinero(meta - venta)} para la meta`)}
           </div>
+          {r === 'hoy' && <Rumbo quien={quien} />}
           <div style={{ marginTop: '1.25rem' }}>
             <Fila a="Pedidos" b={ps.length} />
             <Fila a="Promedio por pedido" b={dinero(ps.length ? venta / ps.length : 0)} />
@@ -100,6 +102,7 @@ export function Ventas() {
         </div>
         <div>
           <Grafica ps={ps} rango={r} desde={desde} hasta={hasta} />
+          {ps.length > 0 && <LoQueDeja ps={ps} />}
           {top.length > 0 && (
             <>
               <h2 className="sub">Lo más vendido</h2>

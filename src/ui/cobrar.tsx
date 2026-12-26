@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { billetesProbables } from '../nucleo/cuentas';
 import { useNegocio } from '../nucleo/datos';
 import { dinero } from '../nucleo/formato';
 import { nuevoPago } from '../nucleo/pedidos';
@@ -17,6 +16,10 @@ const EF = '~efectivo',
   YA = '~ya',
   DOS = '~dos',
   DESPUES = '~despues'; // ~ para no chocar con el nombre de una cuenta
+
+/** Los billetes con que de verdad se paga: el múltiplo que sigue de 5, 10, 20, 50 y 100 mil. */
+export const conQue = (total: number) =>
+  [...new Set([5000, 10000, 20000, 50000, 100000].map((b) => Math.ceil(total / b) * b))].filter((b) => b > total).sort((a, b) => a - b);
 
 /** Cobrar en una sola pantalla: cómo paga a un lado, y al otro solo lo que esa forma necesita. */
 export function Cobrar({
@@ -76,7 +79,7 @@ export function Cobrar({
   const Cuentas = <Fichas valor={cuenta} opciones={n.transferAccounts} poner={setCuenta} />;
 
   const pie =
-    m === EF ? (
+    m === EF && !dio && !otro && !contraentrega ? undefined : m === EF ? (
       <>
         <div className="cuenta-pie">
           <span>{!dio ? 'Total' : cambio < 0 ? 'Faltan' : cambio ? (contraentrega ? 'Lleva cambio' : 'Devuelve') : 'Completo'}</span>
@@ -165,10 +168,11 @@ export function Cobrar({
                     }}
                   >
                     Exacto
+                    <small>No hay vueltas</small>
                   </button>
-                  {(dio && !billetesProbables(total).slice(0, 4).includes(dio)
-                    ? [...billetesProbables(total).slice(0, 3), dio].sort((x, y) => x - y)
-                    : billetesProbables(total).slice(0, 4)
+                  {(dio && !conQue(total).slice(0, 4).includes(dio)
+                    ? [...conQue(total).slice(0, 3), dio].sort((x, y) => x - y)
+                    : conQue(total).slice(0, 4)
                   ).map((b) => (
                     <button
                       type="button"
@@ -182,7 +186,7 @@ export function Cobrar({
                     >
                       {dinero(b)}
                       <small>
-                        {contraentrega ? 'Lleva' : 'Devuelve'} {dinero(b - total)}
+                        {contraentrega ? 'Lleva' : 'Devuelve'} <b>{dinero(b - total)}</b>
                       </small>
                     </button>
                   ))}
@@ -195,7 +199,7 @@ export function Cobrar({
                       setOtro(true);
                     }}
                   >
-                    Otro
+                    Otro valor
                   </button>
                 </div>
               </Grupo>
