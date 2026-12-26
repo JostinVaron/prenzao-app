@@ -1,5 +1,0 @@
-/// <reference types="vite/client" />
-declare const __VERSION__: string;
-interface ImportMetaEnv {
-  readonly VITE_AMBIENTE?: 'pruebas';
-}
