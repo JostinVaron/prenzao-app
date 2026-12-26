@@ -1915,3 +1915,26 @@ main {
 .fiesta .enorme {
   font-size: min(9rem, 21vw) !important;
 }
+/* la bandeja cabe entera en el alto que haya: en un portátil quedaba cortada */
+.riel button,
+.riel .bj {
+  grid-template-rows: minmax(0, 1fr);
+}
+.riel .bj {
+  position: relative;
+  width: 100%;
+}
+.riel .bj img {
+  position: absolute;
+  inset: 0;
+}
+@media (min-width: 62rem) and (min-aspect-ratio: 8/5) {
+  .ini::before {
+    background-size:
+      auto,
+      max(100vw, 178svh) auto;
+  }
+  .riel {
+    margin-top: -9vw;
+  }
+}
