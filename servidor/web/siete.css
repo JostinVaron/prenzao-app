@@ -208,7 +208,7 @@
   z-index: -2;
   background:
     linear-gradient(#17100b00 60%, #17100bb3),
-    url(/sitio/toscana.webp) 50% 100% / auto 118% no-repeat;
+    image-set(url(/sitio/toscana.avif) type('image/avif'), url(/sitio/toscana.webp) type('image/webp')) 50% 100% / auto 118% no-repeat;
 }
 .lema {
   position: relative;
@@ -427,7 +427,7 @@
   color: var(--papel);
   background:
     linear-gradient(#1f1812, #1f181266 22%, #1f181233 70%, #1f1812b3),
-    url(/sitio/madera.webp) 50% 0 / auto 34rem repeat;
+    image-set(url(/sitio/madera.avif) type('image/avif'), url(/sitio/madera.webp) type('image/webp')) 50% 0 / auto 34rem repeat;
   text-align: center;
 }
 .servida h2 {
@@ -506,7 +506,8 @@
   color: var(--papel);
 }
 .e-aqui {
-  background: #17100b url(/sitio/toscana.webp) 50% 100% / auto 128% no-repeat;
+  background: #17100b image-set(url(/sitio/toscana.avif) type('image/avif'), url(/sitio/toscana.webp) type('image/webp')) 50% 100% / auto 128%
+    no-repeat;
 }
 .mesa {
   position: absolute;
@@ -947,7 +948,8 @@
 
 /* ---------- la carta ---------- */
 .vi {
-  background: #17100b url(/sitio/toscana.webp) 50% 100% / auto 132% no-repeat;
+  background: #17100b image-set(url(/sitio/toscana.avif) type('image/avif'), url(/sitio/toscana.webp) type('image/webp')) 50% 100% / auto 132%
+    no-repeat;
 }
 .vi-f .sv.bj {
   display: grid;
@@ -1051,7 +1053,8 @@
 
 /* ---------- el plato abierto ---------- */
 .arm-s {
-  background: #17100b url(/sitio/toscana.webp) 50% 100% / auto 140% no-repeat;
+  background: #17100b image-set(url(/sitio/toscana.avif) type('image/avif'), url(/sitio/toscana.webp) type('image/webp')) 50% 100% / auto 140%
+    no-repeat;
   overflow: hidden;
 }
 .arm-s .bj {
@@ -1613,7 +1616,7 @@ textarea {
 .hist-a {
   background:
     linear-gradient(#17100b33, #17100be6 88%),
-    #17100b url(/sitio/toscana.webp) 62% 12% / auto 190% no-repeat;
+    #17100b image-set(url(/sitio/toscana.avif) type('image/avif'), url(/sitio/toscana.webp) type('image/webp')) 62% 12% / auto 190% no-repeat;
 }
 .moto.g {
   height: auto;
@@ -1702,7 +1705,7 @@ textarea {
 .servida {
   background:
     linear-gradient(#1f1812, #1f181266 22%, #1f181233 70%, #1f1812b3),
-    url(/sitio/madera.webp) 50% 50% / cover no-repeat;
+    image-set(url(/sitio/madera.avif) type('image/avif'), url(/sitio/madera.webp) type('image/webp')) 50% 50% / cover no-repeat;
 }
 .cab .donde {
   flex: 1;

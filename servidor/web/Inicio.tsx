@@ -91,6 +91,7 @@ export function Inicio({
   if (!p) return null;
   return (
     <main class="inicio">
+      <link rel="preload" as="image" type="image/avif" href="/sitio/toscana.avif" fetchpriority="high" />
       <section class="ini" aria-label="Lo que sale de la plancha">
         <h1 class="lema">
           <span>Prénzate</span> <span key={p.id}>uno</span>
@@ -105,7 +106,7 @@ export function Inicio({
               aria-label={`Ver ${x.nombre}`}
               onClick={() => (x === p ? abrir(x) : ve(k))}
             >
-              <Bandeja id={x.id} pronto={k < 2} m="(min-width: 62rem) 46vw, 96vw" />
+              <Bandeja id={x.id} pronto={!k} m="(min-width: 62rem) 46vw, 96vw" />
             </button>
           ))}
         </div>
