@@ -2,6 +2,7 @@ package co.prenzao.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.PluginHandle;
 
@@ -9,9 +10,21 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ShareIntakePlugin.class);
+        registerPlugin(PantallaPlugin.class);
+        registerPlugin(HuellaPlugin.class);
+        registerPlugin(GuardiaPlugin.class);
+        registerPlugin(AvisosPlugin.class);
+        registerPlugin(BovedaPlugin.class);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         handleShare(getIntent(), false);
     }
+
+    @Override
+    public void onStart() { super.onStart(); GuardiaService.visible = true; GuardiaService.encender(this); }
+
+    @Override
+    public void onStop() { GuardiaService.visible = false; super.onStop(); }
 
     @Override
     protected void onNewIntent(Intent intent) {

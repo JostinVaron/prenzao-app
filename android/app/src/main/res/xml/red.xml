@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo https, solo autoridades del sistema (un certificado instalado a mano no sirve para espiar) y, desde Android 16,
+     el certificado tiene que estar en los registros públicos de transparencia. No se fija un certificado: Android lo desaconseja
+     porque el día que cambie, todos los celulares se quedan sin servidor. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors><certificates src="system" /></trust-anchors>
+        <certificateTransparency enabled="true" />
+    </base-config>
+</network-security-config>

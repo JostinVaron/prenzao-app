@@ -1,307 +1,676 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { haptic } from '../lib/platform';
-import { sfx } from '../lib/sound';
-import type { Person } from '../lib/types';
+import GOTA from '../marca/gota.json';
+import { Logo } from '../marca/Logo';
+import { Signo } from '../marca/Signo';
+import { dinero, primerNombre } from '../nucleo/formato';
+import { toque } from '../nucleo/plataforma';
+import { sonar } from '../nucleo/sonido';
+import { BotonAyuda } from '../ayuda/BotonAyuda';
+import type { Tema } from '../ayuda/textos';
+import type { Persona } from '../nucleo/tipos';
 
-// ---------------- Botón "atrás" de Android ----------------
-type BackFn = () => void;
-const backStack: { id: number; fn: BackFn }[] = [];
-let backSeq = 0;
-
-export function useBack(active: boolean, fn: BackFn) {
-  const ref = useRef(fn);
-  ref.current = fn;
+// ---------------- Atrás (Android y navegador) ----------------
+const pila: { id: number; fn: () => void }[] = [];
+let sec = 0;
+export function useAtras(activo: boolean, fn: () => void) {
+  const r = useRef(fn);
+  r.current = fn;
   useEffect(() => {
-    if (!active) return;
-    const id = ++backSeq;
-    backStack.push({ id, fn: () => ref.current() });
+    if (!activo) return;
+    const id = ++sec;
+    pila.push({ id, fn: () => r.current() });
     return () => {
-      const i = backStack.findIndex((b) => b.id === id);
-      if (i >= 0) backStack.splice(i, 1);
+      const i = pila.findIndex((p) => p.id === id);
+      if (i >= 0) pila.splice(i, 1);
     };
-  }, [active]);
+  }, [activo]);
 }
-
-export function popBack(): boolean {
-  const top = backStack[backStack.length - 1];
-  if (!top) return false;
-  top.fn();
-  return true;
+export function irAtras(): boolean {
+  const p = pila[pila.length - 1];
+  p?.fn();
+  return !!p;
 }
+// Escape cierra solo lo de encima, igual que el botón Atrás
+if (typeof addEventListener !== 'undefined')
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') irAtras();
+  });
 
-// ---------------- Hoja inferior ----------------
-export function Sheet({
-  open,
-  onClose,
-  title,
-  sub,
+// ---------------- Pantalla: una pregunta arriba, una acción abajo ----------------
+export type Tono = 'naranja' | 'espresso' | 'dorado' | 'ajo' | 'verde';
+let aPuestos: () => void = () => {};
+export const alLogo = (fn: () => void) => {
+  aPuestos = fn;
+};
+
+export function Pantalla({
+  tono,
+  titulo,
+  volver,
+  volverT = 'Volver',
+  pie,
   children,
-  footer,
-  full,
-  dismissable = true,
+  dir = '',
+  sangre,
+  extra,
+  fondo,
+  nombre,
+  ayuda,
+  dentro,
 }: {
-  open: boolean;
-  onClose: () => void;
-  title?: ReactNode;
-  sub?: ReactNode;
+  tono: Tono;
+  titulo: ReactNode;
+  volver?: () => void;
+  volverT?: string;
+  pie?: ReactNode;
   children: ReactNode;
-  footer?: ReactNode;
-  full?: boolean;
-  dismissable?: boolean;
+  dir?: '' | 'ade' | 'atr';
+  sangre?: boolean;
+  extra?: ReactNode;
+  fondo?: string;
+  nombre?: string;
+  ayuda?: Tema;
+  dentro?: string;
 }) {
-  const [mounted, setMounted] = useState(open);
-  const [closing, setClosing] = useState(false);
-  const [drag, setDrag] = useState(0);
-  const y0 = useRef<number | null>(null);
-
+  // una hoja va dentro de otra pantalla: no puede traer un segundo encabezado ni un segundo contenido principal
+  const Cab = dentro ? 'div' : 'header',
+    Medio = dentro ? 'div' : 'main',
+    Bajo = dentro ? 'div' : 'footer';
+  const m = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (open) {
-      setMounted(true);
-      setClosing(false);
-      setDrag(0);
-    } else if (mounted) {
-      setClosing(true);
-      const t = setTimeout(() => {
-        setMounted(false);
-        setClosing(false);
-      }, 230);
-      return () => clearTimeout(t);
-    }
-  }, [open]);
-
-  useBack(open, () => dismissable && onClose());
-  if (!mounted) return null;
-
-  return createPortal(
-    <div className={`sheet-root ${closing ? 'closing' : ''}`}>
-      <div className="sheet-backdrop" onClick={() => dismissable && onClose()} />
-      <div className={`sheet ${full ? 'full' : ''}`} style={drag ? { transform: `translateY(${drag}px)`, transition: 'none' } : undefined} role="dialog">
-        <div
-          className="sheet-grab"
-          onPointerDown={(e) => {
-            if (!dismissable) return;
-            y0.current = e.clientY;
-            (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-          }}
-          onPointerMove={(e) => y0.current != null && setDrag(Math.max(0, e.clientY - y0.current))}
-          onPointerUp={() => {
-            if (y0.current == null) return;
-            y0.current = null;
-            if (drag > 110) onClose();
-            else setDrag(0);
-          }}
-        >
-          <div className="sheet-handle" />
-          {(title || dismissable) && (
-            <div className="sheet-head">
-              <div>
-                {title && <h2 className="sheet-title">{title}</h2>}
-                {sub && <div className="sheet-sub">{sub}</div>}
-              </div>
-              {dismissable && (
-                <button className="x-btn" aria-label="Cerrar" onClick={onClose} onPointerDown={(e) => e.stopPropagation()}>
-                  ✕
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="sheet-body">{children}</div>
-        {footer && <div className="sheet-foot">{footer}</div>}
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-// ---------------- Segmentado ----------------
-export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
-  const i = Math.max(0, options.findIndex((o) => o.value === value));
+    m.current?.scrollTo(0, 0);
+  }, [nombre]);
   return (
-    <div className="seg" style={{ ['--n' as string]: options.length, ['--i' as string]: i }}>
-      <div className="seg-thumb" />
-      {options.map((o) => (
-        <button
-          key={o.value}
-          className={o.value === value ? 'on' : ''}
-          onClick={() => {
-            if (o.value !== value) {
-              haptic.tap();
-              sfx.tick();
-            }
-            onChange(o.value);
-          }}
-        >
-          {o.label}
+    <div
+      className={`pz t-${tono} ${pie ? 'con-pie' : ''} ${sangre ? 'a-sangre' : ''} ${dir ? `entra-${dir}` : ''}`}
+      style={fondo ? { ['--fondo' as string]: fondo } : undefined}
+    >
+      <Cab className="cab">
+        <div className="cab-t">
+          {volver && (
+            <button type="button" className="volver" onClick={volver}>
+              <Signo n="atras" t={24} />
+              {volverT}
+            </button>
+          )}
+          <h1 id={dentro}>{titulo}</h1>
+        </div>
+        {extra && <div className="cab-x">{extra}</div>}
+        {ayuda && <BotonAyuda tema={ayuda} />}
+        <button type="button" className="cab-l" aria-label="Prenzao. Cambiar de puesto" onClick={() => aPuestos()}>
+          <Logo alto={52} />
         </button>
-      ))}
+      </Cab>
+      <Medio className="medio" ref={m} key={nombre} tabIndex={0}>
+        {children}
+      </Medio>
+      {pie && (
+        <Bajo className="pie">
+          <div className="pie-m">{pie}</div>
+        </Bajo>
+      )}
     </div>
   );
 }
 
-// ---------------- Toast ----------------
-type T = { id: number; text: string; tone?: 'ok' | 'warn' };
-let push: ((t: T) => void) | null = null;
-let seq = 0;
-export function toast(text: string, tone: 'ok' | 'warn' = 'ok') {
-  push?.({ id: ++seq, text, tone });
+/** Recorrido dentro de un puesto. El botón Atrás del equipo siempre devuelve un paso. */
+export function useRuta<R extends { v: string }>(ini: R) {
+  const [l, setL] = useState<R[]>([ini]);
+  const [dir, setDir] = useState<'' | 'ade' | 'atr'>('');
+  const ir = (r: R) => {
+    toque.tap();
+    setDir('ade');
+    setL((p) => [...p, r]);
+  };
+  const volver = () => {
+    setDir('atr');
+    setL((p) => (p.length > 1 ? p.slice(0, -1) : p));
+  };
+  const irA = (...r: R[]) => {
+    setDir('ade');
+    setL([ini, ...r]);
+  };
+  const inicio = () => {
+    setDir('atr');
+    setL([ini]);
+  };
+  useAtras(l.length > 1, volver);
+  return { r: l[l.length - 1], previa: l[l.length - 2], dir, ir, volver, irA, inicio };
 }
-export function Toasts() {
-  const [items, setItems] = useState<T[]>([]);
+
+// ---------------- Botones ----------------
+export function Boton({
+  tono,
+  g,
+  ancho,
+  children,
+  className = '',
+  ...p
+}: { tono?: 'naranja' | 'espresso' | 'verde' | 'dorado' | 'suave'; g?: boolean; ancho?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className={`btn ${tono ? `b-${tono}` : ''} ${g ? 'g' : ''} ${ancho ? 'ancho' : ''} ${className}`} {...p}>
+      <span>{children}</span>
+    </button>
+  );
+}
+export const Enlace = (p: ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" className="enlace" {...p} />;
+
+/** Precio con la Prenzao Precio: el $ y los miles salen pequeños y arriba, solos. */
+export const Precio = ({ v, llana }: { v: number; llana?: boolean }) => (
+  <span className={`precio ${llana || Math.abs(v) >= 1e6 ? 'llana' : ''}`}>{dinero(v)}</span>
+);
+
+/** Renglón que se toca: letra grande, una idea y nada más. */
+export function Renglon({
+  t,
+  sub,
+  hay,
+  v,
+  num,
+  foto,
+  onClick,
+  children,
+  marcado,
+  g,
+}: {
+  t: ReactNode;
+  sub?: ReactNode;
+  hay?: number;
+  v?: ReactNode;
+  num?: string;
+  foto?: ReactNode;
+  onClick?: () => void;
+  children?: ReactNode;
+  marcado?: boolean;
+  g?: string;
+}) {
+  const X = (
+    <>
+      {foto}
+      {num && <span className="num pr">{num}</span>}
+      <span className="t">
+        {num || foto ? <b>{t}</b> : <span className="pr">{t}</span>}
+        {sub && <small>{sub}</small>}
+      </span>
+      {!!hay && <span className="hay pr">{hay}</span>}
+      {v != null && <span className="v">{v}</span>}
+      {marcado != null && (
+        <span className="marca-si">
+          <Signo n="listo" />
+        </span>
+      )}
+    </>
+  );
+  if (children)
+    return (
+      <div className="reng" data-g={g}>
+        {onClick ? (
+          <button type="button" className="crece" style={{ display: 'flex', alignItems: 'center', gap: '1.125rem' }} onClick={onClick}>
+            {X}
+          </button>
+        ) : (
+          X
+        )}
+        {children}
+      </div>
+    );
+  return onClick ? (
+    <button
+      type="button"
+      className="reng"
+      data-g={g}
+      aria-pressed={marcado}
+      onClick={() => {
+        toque.tap();
+        onClick();
+      }}
+    >
+      {X}
+    </button>
+  ) : (
+    <div className="reng">{X}</div>
+  );
+}
+
+/** Opciones enormes, una encima de otra. */
+export const Capas = ({ children }: { children: ReactNode }) => <div className="capas">{children}</div>;
+export function Capa({
+  tono,
+  nom,
+  que,
+  hay,
+  foto,
+  onClick,
+  g,
+}: {
+  tono: Tono;
+  nom: string;
+  que?: ReactNode;
+  hay?: boolean;
+  foto?: ReactNode;
+  g?: string;
+  onClick: (e: React.MouseEvent) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className={`capa t-${tono}`}
+      data-g={g}
+      onClick={(e) => {
+        toque.tap();
+        onClick(e);
+      }}
+    >
+      <span className="capa-t">
+        <span className="nom pr">{nom}</span>
+        {que && <span className={`que ${hay ? 'hay-q' : ''}`}>{que}</span>}
+      </span>
+      {foto}
+    </button>
+  );
+}
+
+// ---------------- Hoja: también es una pantalla completa. Nada flota encima de nada ----------------
+export function Hoja({
+  abierta,
+  cerrar,
+  titulo,
+  sub,
+  children,
+  pie,
+  tono = 'ajo',
+  volverT,
+}: {
+  abierta: boolean;
+  cerrar: () => void;
+  titulo?: ReactNode;
+  sub?: ReactNode;
+  children: ReactNode;
+  pie?: ReactNode;
+  tono?: Tono;
+  volverT?: string;
+}) {
+  useAtras(abierta, cerrar);
+  const id = useId(),
+    ref = useRef<HTMLDivElement>(null);
+  // lo de atrás no se puede tocar, ni con el teclado ni con el lector de pantalla; al cerrar, el foco vuelve a donde estaba
   useEffect(() => {
-    push = (t) => {
-      setItems((p) => [...p, t]);
-      setTimeout(() => setItems((p) => p.filter((x) => x.id !== t.id)), 2600);
-    };
+    if (!abierta || !ref.current) return;
+    const yo = ref.current,
+      antes = document.activeElement as HTMLElement | null,
+      l = [...document.body.children].filter(
+        (x): x is HTMLElement => x instanceof HTMLElement && x !== yo && !x.inert && !x.matches('.avisos, .guia, script'),
+      );
+    l.forEach((x) => {
+      x.inert = true;
+    });
+    if (!yo.contains(document.activeElement)) yo.querySelector<HTMLElement>('.volver')?.focus({ preventScroll: true });
     return () => {
-      push = null;
+      l.forEach((x) => {
+        x.inert = false;
+      });
+      antes?.focus?.({ preventScroll: true });
     };
-  }, []);
+  }, [abierta]);
+  if (!abierta) return null;
   return createPortal(
-    <div className="toasts">
-      {items.map((t) => (
-        <div key={t.id} className={`toast ${t.tone === 'warn' ? 'warn' : ''}`}>
-          {t.text}
+    <div role="dialog" aria-modal="true" aria-labelledby={id} className="encima" ref={ref}>
+      <Pantalla dentro={id} tono={tono} titulo={titulo} volver={cerrar} volverT={volverT} pie={pie} dir="ade">
+        <div className="angosto">
+          {sub && <p className="apunte">{sub}</p>}
+          {children}
         </div>
-      ))}
+      </Pantalla>
     </div>,
     document.body,
+  );
+}
+
+// ---------------- Selectores ----------------
+export function Fichas<T extends string>({
+  valor,
+  opciones,
+  poner,
+}: {
+  valor?: T | T[];
+  opciones: { v: T; t: ReactNode }[] | T[];
+  poner: (v: T) => void;
+}) {
+  const on = (v: T) => (Array.isArray(valor) ? valor.includes(v) : valor === v);
+  return (
+    <div className="fichas">
+      {opciones.map((x) => {
+        const o = typeof x === 'string' ? { v: x, t: x as ReactNode } : x;
+        return (
+          <button
+            type="button"
+            key={o.v}
+            className="ficha"
+            aria-pressed={on(o.v)}
+            onClick={() => {
+              toque.tap();
+              poner(o.v);
+            }}
+          >
+            {o.t}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+export function Contador({
+  valor,
+  poner,
+  min = 0,
+  max = 99,
+  nombre = '',
+}: {
+  valor: number;
+  poner: (n: number) => void;
+  min?: number;
+  max?: number;
+  nombre?: string;
+}) {
+  return (
+    <div className="contador">
+      <button
+        type="button"
+        aria-label={`Quitar uno ${nombre}`}
+        disabled={valor <= min}
+        onClick={() => {
+          toque.tap();
+          poner(valor - 1);
+        }}
+      >
+        <Signo n="menos" t={22} />
+      </button>
+      <output>{valor}</output>
+      <button
+        type="button"
+        aria-label={`Agregar uno ${nombre}`}
+        disabled={valor >= max}
+        onClick={() => {
+          toque.tap();
+          poner(valor + 1);
+        }}
+      >
+        <Signo n="mas" t={22} />
+      </button>
+    </div>
+  );
+}
+export function Interruptor({ on, poner, children, sub }: { on: boolean; poner: (v: boolean) => void; children: ReactNode; sub?: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className="interruptor"
+      role="switch"
+      aria-checked={on}
+      onClick={() => {
+        toque.tap();
+        poner(!on);
+      }}
+    >
+      <span className="crece">
+        <b>{children}</b>
+        {sub && <small>{sub}</small>}
+      </span>
+      <i>{on ? 'Sí' : 'No'}</i>
+    </button>
   );
 }
 
 // ---------------- Campos ----------------
-export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+export function Campo({ t, ayuda, children }: { t: string; ayuda?: ReactNode; children: ReactNode }) {
   return (
-    <label className="field">
-      <span className="label">{label}</span>
+    <label className="campo">
+      <span>{t}</span>
       {children}
-      {hint && <span className="hint">{hint}</span>}
+      {ayuda && <small>{ayuda}</small>}
     </label>
   );
 }
-
-export function Money({ value, onChange, big, autoFocus, placeholder = '0' }: { value: number; onChange: (n: number) => void; big?: boolean; autoFocus?: boolean; placeholder?: string }) {
+export function Grupo({ t, ayuda, children }: { t: string; ayuda?: ReactNode; children: ReactNode }) {
   return (
-    <div className={`money ${big ? 'big' : ''}`}>
-      <span>$</span>
-      <input inputMode="numeric" autoFocus={autoFocus} placeholder={placeholder} value={value ? value.toLocaleString('es-CO') : ''} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '')) || 0)} />
+    <div className="campo" role="group" aria-label={t}>
+      <span>{t}</span>
+      {children}
+      {ayuda && <small>{ayuda}</small>}
     </div>
   );
 }
-
-export function Chips<V extends string>({ value, options, onChange, small }: { value?: V; options: V[]; onChange: (v: V) => void; small?: boolean }) {
+export function CampoPlata({ v, poner, auto }: { v: number; poner: (n: number) => void; auto?: boolean }) {
   return (
-    <div className="chips">
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          className={`chip ${small ? 'sm' : ''} ${value === o ? 'on' : ''}`}
-          onClick={() => {
-            haptic.tap();
-            onChange(o);
-          }}
-        >
-          {o}
+    <span className="plata">
+      <i>$</i>
+      <input
+        inputMode="numeric"
+        autoFocus={auto}
+        placeholder="0"
+        value={v ? dinero(v).slice(1) : ''}
+        onChange={(e) => poner(Math.min(99999999, Number(e.target.value.replace(/\D/g, '')) || 0))}
+      />
+    </span>
+  );
+}
+export function Teclado({ v, poner }: { v: number; poner: (n: number) => void }) {
+  const t = (d: string) => {
+    toque.tap();
+    const n = Number(`${v || ''}${d}`);
+    if (n <= 9999999) poner(n);
+  };
+  return (
+    <div className="teclado">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((d) => (
+        <button type="button" key={d} onClick={() => t(d)}>
+          {d}
         </button>
       ))}
+      <button
+        type="button"
+        className="txt"
+        onClick={() => {
+          toque.tap();
+          poner(Math.floor(v / 10));
+        }}
+      >
+        Borrar
+      </button>
     </div>
   );
 }
-
-export function Stepper({ value, onChange, min = 0 }: { value: number; onChange: (n: number) => void; min?: number }) {
-  return (
-    <div className="stepper">
-      <button onClick={() => { haptic.tap(); onChange(Math.max(min, value - 1)); }} aria-label="Menos">−</button>
-      <span>{value}</span>
-      <button onClick={() => { haptic.tap(); onChange(value + 1); }} aria-label="Más">+</button>
-    </div>
-  );
-}
-
-export function Empty({ icon, title, text }: { icon: string; title: string; text?: string }) {
-  return (
-    <div className="empty">
-      <div className="empty-ico">{icon}</div>
-      <b>{title}</b>
-      {text && <p>{text}</p>}
-    </div>
-  );
-}
-
-export function Avatar({ p, size = 40 }: { p?: Pick<Person, 'emoji' | 'color' | 'name'>; size?: number }) {
-  return (
-    <div className="avatar" style={{ width: size, height: size, fontSize: size, ['--c' as string]: p?.color ?? '#8c8178' }}>
-      <span>{p?.emoji ?? '🙂'}</span>
-    </div>
-  );
-}
-
-/** Anillo de progreso (meta del día). */
-export function Ring({ value, size = 64, stroke = 8, color = '#ff4d1c', track = 'rgba(255,255,255,.14)', children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(1, value));
-  return (
-    <div style={{ position: 'relative', width: size, height: size }}>
-      <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v)} style={{ transition: 'stroke-dashoffset 1s cubic-bezier(.32,.72,0,1)' }} />
-      </svg>
-      <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{children}</div>
-    </div>
-  );
-}
-
-// ---------------- PIN ----------------
-export function PinPad({ title, sub, onDone, onCancel, check }: { title: string; sub?: string; onDone: (pin: string) => void; onCancel?: () => void; check?: (pin: string) => Promise<boolean> }) {
-  const [pin, setPin] = useState('');
-  const [err, setErr] = useState(false);
-  const press = async (d: string) => {
-    haptic.tap();
-    sfx.tick();
-    const next = (pin + d).slice(0, 4);
-    setPin(next);
-    if (next.length === 4) {
-      if (check && !(await check(next))) {
-        haptic.warn();
-        sfx.warn();
-        setErr(true);
-        setTimeout(() => {
-          setErr(false);
-          setPin('');
-        }, 450);
-        return;
-      }
-      onDone(next);
-      setPin('');
+export function Pin({
+  titulo,
+  sub,
+  revisar,
+  listo,
+  cancelar,
+  espera,
+  volverT = 'Volver',
+}: {
+  titulo: string;
+  sub?: string;
+  revisar?: (p: string) => Promise<boolean>;
+  listo: (p: string) => void;
+  cancelar?: () => void;
+  espera?: () => number;
+  volverT?: string;
+}) {
+  const [p, setP] = useState('');
+  const [mal, setMal] = useState(false);
+  const [falta, setFalta] = useState(espera?.() ?? 0); // tras 5 errores toca esperar
+  useEffect(() => {
+    if (!falta) return;
+    const t = setInterval(() => setFalta(espera?.() ?? 0), 1000);
+    return () => clearInterval(t);
+  }, [falta > 0]);
+  const poner = async (d: string) => {
+    if (falta || mal || p.length >= 4) return;
+    toque.tap();
+    const n = (p + d).slice(0, 4);
+    setP(n);
+    if (n.length < 4) return;
+    if (revisar && !(await revisar(n))) {
+      toque.warn();
+      sonar('no');
+      setMal(true);
+      setTimeout(() => {
+        setMal(false);
+        setP('');
+        setFalta(espera?.() ?? 0);
+      }, 450);
+    } else {
+      listo(n);
+      setP('');
     }
   };
   return (
-    <div>
-      <div className="center" style={{ marginBottom: 4 }}>
-        <div className="sheet-title">{title}</div>
-        {sub && <div className="sheet-sub">{sub}</div>}
+    <div className="pin">
+      <h3>{titulo}</h3>
+      <p aria-live="polite">
+        {falta
+          ? `Demasiados intentos. Espera ${falta > 90 ? `${Math.ceil(falta / 60)} min` : `${falta} s`}.`
+          : mal
+            ? 'Ese PIN no es. Intenta otra vez.'
+            : sub}
+      </p>
+      <div className={`pin-puntos ${mal ? 'mal' : ''}`} aria-label={`${p.length} de 4`}>
+        {[0, 1, 2, 3].map((i) => (
+          <svg key={i} viewBox="0 0 128 235" className={p.length > i ? 'on' : ''}>
+            <path d={GOTA.d} />
+            <path className="ll" d={GOTA.d} />
+          </svg>
+        ))}
       </div>
-      <div className={`pin-dots ${err ? 'err' : ''}`}>{[0, 1, 2, 3].map((i) => <i key={i} className={pin.length > i ? 'on' : ''} />)}</div>
-      <div className="pinpad">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => <button key={d} onClick={() => press(d)}>{d}</button>)}
-        <button className="ghost" onClick={onCancel}>{onCancel ? 'Cancelar' : ''}</button>
-        <button onClick={() => press('0')}>0</button>
-        <button className="ghost" onClick={() => setPin(pin.slice(0, -1))}>⌫</button>
+      <div className="teclado">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+          <button type="button" key={d} onClick={() => void poner(d)}>
+            {d}
+          </button>
+        ))}
+        {cancelar ? (
+          <button type="button" className="txt" onClick={cancelar}>
+            {volverT}
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" onClick={() => void poner('0')}>
+          0
+        </button>
+        <button type="button" className="txt" onClick={() => setP(p.slice(0, -1))}>
+          Borrar
+        </button>
       </div>
     </div>
   );
 }
 
-export function PromptSheet({ open, title, sub, quick, placeholder, confirm, danger, onOk, onClose }: { open: boolean; title: string; sub?: string; quick?: string[]; placeholder?: string; confirm: string; danger?: boolean; onOk: (v: string) => void; onClose: () => void }) {
-  const [v, setV] = useState('');
-  useEffect(() => { if (open) setV(''); }, [open]);
+// ---------------- Avisos cortos, con deshacer ----------------
+type Av = { id: number; texto: string; tono: 'ok' | 'ojo'; accion?: { t: string; fn: () => void } };
+let empujar: ((a: Av) => void) | null = null;
+export function avisar(texto: string, tono: 'ok' | 'ojo' = 'ok', accion?: Av['accion']) {
+  empujar?.({ id: ++sec, texto, tono, accion });
+}
+let callar: (() => void) | null = null;
+/** Al llegar a la pantalla que resuelve el aviso, el aviso sobra. */
+export const quitarAviso = () => callar?.();
+export function Avisos() {
+  const [l, setL] = useState<Av[]>([]);
+  useEffect(() => {
+    empujar = (a) => {
+      setL([a]); // uno a la vez: dos mensajes juntos confunden
+      setTimeout(() => setL((p) => p.filter((x) => x.id !== a.id)), a.accion ? 8000 : 3500);
+    };
+    callar = () => setL([]);
+    return () => {
+      empujar = callar = null;
+    };
+  }, []);
+  return createPortal(
+    <div className="avisos" role="status" aria-live="polite">
+      {l.map((a) => (
+        <div key={a.id} className={`aviso ${a.tono === 'ojo' ? 'ojo-a' : ''}`} style={a.accion ? undefined : { paddingRight: '2rem' }}>
+          <span>{a.texto}</span>
+          {a.accion && (
+            <button
+              type="button"
+              onClick={() => {
+                a.accion!.fn();
+                setL([]);
+              }}
+            >
+              {a.accion.t}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+// ---------------- Varios ----------------
+export const nombreCorto = (l: Persona[], id?: string) => primerNombre(l.find((p) => p.id === id)?.name);
+export function Vacio({ t, children }: { t: string; children?: ReactNode }) {
   return (
-    <Sheet open={open} onClose={onClose} title={title} sub={sub} footer={<button className={`btn btn-block btn-xl ${danger ? 'btn-danger' : 'btn-go'}`} disabled={!v.trim()} onClick={() => onOk(v.trim())}>{confirm}</button>}>
-      {quick && <div style={{ marginBottom: 12 }}><Chips value={v} options={quick} onChange={setV} /></div>}
-      <input className="input" placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} />
-    </Sheet>
+    <div className="vacio">
+      <span className="pr">{t}</span>
+      {children && <p>{children}</p>}
+    </div>
+  );
+}
+export const Fila = ({ a, b, total }: { a: ReactNode; b: ReactNode; total?: boolean }) => (
+  <div className={`kv ${total ? 'total' : ''}`}>
+    <span>{a}</span>
+    <b>{b}</b>
+  </div>
+);
+
+/** Pide un motivo con opciones rápidas. */
+export function Motivo({
+  abierta,
+  titulo,
+  sub,
+  opciones,
+  boton,
+  cerrar,
+  listo,
+  otro = 'Otro motivo',
+}: {
+  abierta: boolean;
+  titulo: string;
+  sub?: ReactNode;
+  opciones: string[];
+  boton: string;
+  cerrar: () => void;
+  listo: (m: string) => void;
+  otro?: string;
+}) {
+  const [v, setV] = useState('');
+  useEffect(() => {
+    if (abierta) setV('');
+  }, [abierta]);
+  return (
+    <Hoja
+      abierta={abierta}
+      cerrar={cerrar}
+      titulo={titulo}
+      sub={sub}
+      pie={
+        <Boton g disabled={!v.trim()} onClick={() => listo(v.trim())}>
+          {boton}
+        </Boton>
+      }
+    >
+      <Grupo t="Elige uno">
+        <Fichas valor={v} opciones={opciones} poner={setV} />
+      </Grupo>
+      <Campo t={otro}>
+        <input className="entrada" value={v} onChange={(e) => setV(e.target.value)} />
+      </Campo>
+    </Hoja>
   );
 }

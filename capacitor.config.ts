@@ -5,17 +5,19 @@ const config: CapacitorConfig = {
   appName: 'Prenzao',
   webDir: 'dist',
   android: {
-    backgroundColor: '#F2F2F7',
+    backgroundColor: '#E65404',
+    webContentsDebuggingEnabled: process.env.VITE_PRUEBA === '1', // solo el emulador de pruebas puede mirar por dentro
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 600,
-      backgroundColor: '#F2F2F7',
+      launchShowDuration: 300,
+      backgroundColor: '#E65404',
       showSpinner: false,
     },
+    SystemBars: { insetsHandling: 'css' }, // la app pinta debajo de las barras y deja el espacio con sus propias medidas
     LocalNotifications: {
       smallIcon: 'ic_stat_prenzao',
-      iconColor: '#F25C05',
+      iconColor: '#E65404',
     },
   },
 };

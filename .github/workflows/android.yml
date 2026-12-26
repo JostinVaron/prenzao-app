@@ -1,10 +1,11 @@
 name: Android APK
 
-# Cada push a main compila un APK firmado (artefacto).
-# Publica un Release descargable si el commit dice [release] o si se lanza a mano (Run workflow).
+# Cada push a main compila un APK firmado y lo publica como Release si el commit dice [release].
+# Las ramas v1-* publican una versión de PRUEBA (prerelease), que no reemplaza a la oficial.
 on:
   push:
-    branches: [main]
+    branches: [main, 'v1-*', pruebas]
+    paths-ignore: ['servidor/**']
     tags: ['v*']
   workflow_dispatch:
 
@@ -21,12 +22,16 @@ jobs:
     timeout-minutes: 25
     env:
       PRENZAO_VERSION_CODE: ${{ github.run_number }}
+      PRENZAO_AMBIENTE: ${{ github.ref_name == 'pruebas' && 'pruebas' || '' }}
+      VITE_AMBIENTE: ${{ github.ref_name == 'pruebas' && 'pruebas' || '' }}
+      APK: ${{ github.ref_name == 'pruebas' && 'PrenzaoPruebas' || 'Prenzao' }}
+      ETIQUETA: ${{ github.ref_name == 'pruebas' && 'pruebas-v' || 'v' }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - uses: actions/setup-java@v4
@@ -43,8 +48,14 @@ jobs:
       - name: Dependencias
         run: npm ci
 
-      - name: Typecheck + build web
+      - name: Pruebas + build web
         run: npm run build
+
+      - name: La app de pruebas se ve distinta y se instala aparte
+        if: github.ref_name == 'pruebas'
+        run: |
+          sed -i 's#>Prenzao</string>#>Prenzao Pruebas</string>#' android/app/src/main/res/values/strings.xml
+          sed -i 's/#E65404/#241B13/' android/app/src/main/res/values/ic_launcher_background.xml
 
       - name: Sincronizar Capacitor
         run: npx cap sync android
@@ -71,23 +82,30 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon --stacktrace
-          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Prenzao-${PRENZAO_VERSION_NAME}.apk"
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/${APK}-${PRENZAO_VERSION_NAME}.apk"
 
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.ok == 'true'
         continue-on-error: true # la cuota de artefactos de la cuenta puede llenarse; el Release no depende de esto
         with:
-          name: Prenzao-${{ env.PRENZAO_VERSION_NAME }}
-          path: Prenzao-*.apk
+          name: ${{ env.APK }}-${{ env.PRENZAO_VERSION_NAME }}
+          path: ${{ env.APK }}-*.apk
           retention-days: 3
 
       - name: Publicar Release
-        if: steps.key.outputs.ok == 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]'))
+        if: steps.key.outputs.ok == 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]') || github.ref != 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.PRENZAO_VERSION_NAME }}
-          name: Prenzao ${{ env.PRENZAO_VERSION_NAME }}
+          tag_name: ${{ env.ETIQUETA }}${{ env.PRENZAO_VERSION_NAME }}
+          name: ${{ env.APK }} ${{ env.PRENZAO_VERSION_NAME }}${{ github.ref != 'refs/heads/main' && ' (prueba)' || '' }}
           target_commitish: ${{ github.sha }}
-          files: Prenzao-*.apk
-          make_latest: true
+          files: ${{ env.APK }}-*.apk
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          make_latest: ${{ github.ref == 'refs/heads/main' }}
           generate_release_notes: true
+
+  pagina:
+    needs: apk
+    if: github.ref == 'refs/heads/v1-prenzao' || github.ref == 'refs/heads/pruebas'
+    uses: ./.github/workflows/servidor.yml
+    secrets: inherit

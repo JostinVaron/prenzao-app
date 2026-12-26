@@ -1,59 +1,117 @@
-# Prenzao — app de operación
+# Prenzao
 
-Reemplaza el papel del trailer: **ventas, pedidos, cobros, gastos y cierre de caja**.
-Un solo código (React + TypeScript) que sale como:
+La app de pedidos, cocina, domicilios y caja del **tráiler** y de **El Tunal**.
+Un solo código para tablet, celular y computador. Funciona sin internet y se sincroniza sola cuando vuelve.
 
-| Dispositivo | Cómo se instala | Estado |
-|---|---|---|
-| Oppo A6c (POS del local) | APK nativo (Capacitor) | ✅ v0.2 |
-| iPhone dueña / cocina / empleados | Safari → Compartir → *Agregar a inicio* (PWA) | ✅ v0.2 sincronizado |
-| iPhone nativo (App Store / TestFlight) | Mismo código + Apple Developer ($99/año) | ⏳ cuando se decida |
+## Instalar
 
-## v0.2 — rediseño completo + sincronización entre teléfonos
-
-**Vistas, no permisos.** En el trailer hay 2 personas y los papeles rotan: cualquiera entra a cualquier vista con un toque. Cada persona solo define con cuál arranca, y la barra de arriba avisa en todo momento qué pasa en cocina, qué está listo y qué falta cobrar.
-
-| Vista | Para qué |
+| Equipo | Cómo |
 |---|---|
-| 🛒 Vender | Venta express: tocas productos y luego 💵 → "Pagó exacto". Lo que más sale va primero. Efectivo tocando los billetes que te dieron (calcula el cambio). Transferencia tocando la cuenta. |
-| 🔥 Cocina | Pantalla oscura de alto contraste, cronómetro por pedido, resumen "2 mixtos, 1 hot dog", anuncio en voz alta, pantalla siempre encendida. |
-| 🛵 Despacho | Listos para entregar, domicilios con mapa/llamar/WhatsApp, cobro al entregar. |
-| 💰 Caja | Lo que falta cobrar, gastos con foto, nómina, cierre de caja. |
-| 📊 Negocio | (solo dueña) Panel en vivo, equipo y nómina, carta, teléfonos conectados, link de pedidos. |
+| Galaxy Tab A11, S25, Oppo y demás Android | APK en [Releases](https://github.com/JostinVaron/prenzao-app/releases). Se instala encima de la versión anterior y conserva los datos |
+| iPhone y iPad | Safari, https://prenzao.com/app/, Compartir, *Agregar a inicio* |
+| Computador o televisor | La misma dirección en Chrome |
 
-**WhatsApp sin fricción**
-- Android: en WhatsApp mantén presionado el mensaje → ⋮ → Compartir → **Prenzao**. El pedido se arma solo (productos, cantidades, notas, dirección, nombre, celular, pago, "paga con 50 mil", urgencia).
-- iPhone: copia el mensaje → botón verde "Pedido de WhatsApp".
-- Link de menú para clientes (Negocio → Ajustes): el cliente arma el pedido y te llega un mensaje con un código que Prenzao lee exacto.
+Primer equipo: **Empezar aquí**. Los demás: **Conectar con otro equipo** y escanear el código de *Negocio, Ajustes, Equipos conectados*.
+Para aprender: **Aprender a usarla**, en la pantalla de puestos. Cuatro lecciones señalan qué tocar, con pedidos inventados. En cada pantalla el **?** responde las dudas de ese momento.
 
-**Sincronización local-first y cifrada** (`src/lib/sync/`)
-- Cada teléfono guarda todo y funciona sin internet.
-- Los cambios viajan cifrados de extremo a extremo (AES-256-GCM, llave derivada con HKDF de un secreto de 32 bytes que solo tienen los teléfonos vinculados por QR) como eventos Nostr NIP-78 firmados, a 6 relays públicos independientes a la vez.
-- Fusión determinista con reloj lógico híbrido: los estados de un pedido solo avanzan, un pago confirmado no se pierde, la bitácora se une sin duplicados. Anti-entropía: si un teléfono sabe algo que otro no, lo vuelve a publicar.
-- Soberanía total opcional: `relay/` es un relay propio que corre en Termux.
+## Puestos: cuatro apps en una
 
-**Notificaciones** con canal de prioridad alta, sonido propio (`res/raw/cobro.wav`, `campana.wav`) y burbuja.
+Al abrir se elige dónde se trabaja y el equipo lo recuerda. Tocar el logo vuelve a los puestos.
 
-## Desarrollo
+| Puesto | Combinación oficial | En qué se centra |
+|---|---|---|
+| Caja | crema sobre naranja | Toda la carta y la cuenta en una sola pantalla: categorías, buscador por nombre o ingrediente, pedidos en espera y cobro en dos toques |
+| Cocina | crema sobre espresso | Un pedido enorme, todos a la vez o por tandas. Tiempo que queda, qué está en la plancha, qué lleva cada plato, avisos a la caja y se acabó por ingrediente |
+| Domicilios | espresso sobre dorado | Qué llevar, la siguiente parada, ruta completa, mensajes listos, cuánto cambio cargar, no entregados y entrega de la plata |
+| Negocio | naranja sobre crema | Ventas, carta, equipo, registro y ajustes. Solo dueños |
+
+Regla de cada pantalla: **una pregunta arriba, una acción abajo**. Aparte hay una pantalla de turnos hacia el cliente.
+
+## Reglas que cumple
+
+- **Cuentas separadas por sede:** pedidos, numeración, caja y gastos. La carta es una sola, con precio, agotado y oculto por sede.
+- **Agotado** dura el día y mañana vuelve solo.
+- **Nada se borra:** cancelar devuelve la plata y queda en el historial. Todo avance se puede deshacer.
+- **Pagos por partes:** efectivo más transferencia. Una devolución sale de la caja del momento en que se devuelve.
+- **Sin precio no se vende.** Los productos con `precio_cop: null` en `prenzao-marca` esperan a que alguien ponga el precio.
+
+## Marca
+
+Todo sale de [`prenzao-marca`](https://github.com/JostinVaron/prenzao-marca): letra, paleta, logo, fotos y carta. Para traer cambios:
+
+```bash
+git -C ../prenzao-marca lfs pull
+python3 herramientas/marca.py ../prenzao-marca
+```
+
+- Las formas salen de los glifos (`herramientas/marca.py`): el botón es la **I** acostada, la comida descansa en el **guion**, el PIN y la entrada a un puesto usan el hueco de la **O**, y el título, el logo y la acción nacen del borde con la unión de la **N**.
+- Lo que se toca se prensa con el eje `PRNS` de Prenzao Prensa.
+- Los puestos no llevan ícono: manda la letra. Si Jostin los dibuja, van en `src/marca/iconos/` (ahí está la medida) y aparecen solos. Los signos (más, menos, volver) salen de los glifos con `herramientas/signos.py`.
+- Letra: Bold, Condensed, Precio y Prensa desde 24 px; Sans desde 18 px. Solo los colores de `color/paleta.json`.
+- El logo nunca se deforma: en las animaciones solo se mueven sus piezas.
+
+## Sonidos
+
+Se generan con `herramientas/sonidos.py`. Cada uno avisa una cosa y solo suena en el puesto que debe actuar: pedido nuevo (cocina, insiste cada 20 s hasta que toquen la pantalla), pedido listo (caja), domicilio listo (domicilios), cobrado, demorado y no se puede. Tocar la pantalla no suena y no hay voz.
+
+## Código
+
+```
+src/marca      logo, íconos y datos traídos de prenzao-marca
+src/nucleo     lógica sin pantallas: cuentas, fusión, migración, lector de WhatsApp, datos
+src/nucleo/sync  sincronización cifrada (AES-256-GCM) en vivo por el servidor propio
+src/ui         piezas compartidas: pantalla, botones, cobro, comanda, la prensa
+src/puestos    Caja, Cocina, Domicilios y Negocio
+src/acceso     entrar con PIN, permisos y bloqueo
+src/ayuda      textos de ayuda y lecciones guiadas
+src/pantallas  primer arranque, turnos y pedido del cliente
+pruebas        cuentas, fusión y migración (vitest) y recorrido con dos equipos (recorrido.py)
+servidor       prenzao.com: página del cliente, pedidos y sincronización en vivo (Cloudflare)
+```
 
 ```bash
 npm install
-npm run dev          # abre en el navegador del celular: http://IP:5173
-npm run build        # typecheck + build
+npm run dev        # http://IP:5173 (agrega ?practica para datos inventados)
+npm run build      # tipos + pruebas + build
 ```
 
-Desde Termux en el S25 funciona directo (Node nativo, sin proot).
+**Sincronización:** los equipos se conectan en vivo a un Durable Object de Cloudflare (`servidor/src/index.ts`) que guarda cada registro cifrado. Cada cambio espera confirmación; si otro equipo escribió antes, el servidor devuelve su versión, el equipo fusiona y reintenta. Si la red bloquea la conexión en vivo, se consulta cada 2 s. Estrés: `pruebas/estres.py` (10 equipos y la página, con cortes y el servidor apagado a la fuerza).
 
-## Builds automáticos
+**Pedidos de prenzao.com:** el servidor sí lee esos pedidos (nombre, celular, dirección y platos), porque el cliente los manda sin llave. Los precios los pone el servidor. Una sede solo recibe si está en horario, no está en pausa y tiene un equipo conectado.
 
-- `push` a `main` → **Actions → Android APK** genera el APK firmado (artefacto).
-- Commit con `[release]` en el mensaje, o *Actions → Android APK → Run workflow* → publica un **Release** con el APK en `github.com/JostinVaron/prenzao-app/releases/latest`.
-- `push` a `main` → **PWA** se publica en la rama `gh-pages` → `https://jostinvaron.github.io/prenzao-app/`.
+**Cómo no se pierde nada:** cada equipo guarda todo en su disco y las pantallas leen de memoria. Si dos equipos cambian el mismo pedido sin señal, se fusiona por partes: el contenido, el estado y los pagos van por separado. Si toman el mismo número, el segundo queda como `12B` en todos.
 
-### Firma (una sola vez)
+## Seguridad
 
-Settings → Secrets and variables → Actions → **New repository secret**
-- Nombre: `PRENZAO_SIGNING`
-- Valor: el contenido del archivo `PRENZAO_SIGNING.txt` (te lo envía Jarvis por el chat; **no lo subas al repo**).
+- Se entra con nombre y PIN. Cada quien crea el suyo la primera vez; el dueño además recibe un código de recuperación.
+- **Dueño** hace todo. **Encargado** autoriza. **Equipo** trabaja en sus puestos y pide permiso ahí mismo para cancelar, devolver, descontar o mover plata.
+- Cinco errores y toca esperar, cada vez más. Sin uso, el equipo se bloquea (5, 10 o 30 minutos). La cocina no se bloquea mientras está en uso.
+- *Negocio, Registro* guarda quién entró, canceló, devolvió, descontó, cambió precios o cerró caja, y quién lo autorizó.
+- Huella (Android) o Face ID (iPhone), por persona y por equipo. Está amarrada al PIN: si el PIN cambia, deja de servir. Autorizar siempre pide PIN.
+- PIN con PBKDF2 y sal por persona. Los datos viajan cifrados. En el disco del equipo no van cifrados: los protege el bloqueo de pantalla de Android, así que debe estar activado.
+- Equipo perdido: *Negocio, Ajustes, Equipos conectados, Sacar*. Se borra solo al conectarse y los demás siguen. Si copiaron el código del negocio, *Cambiar la llave*.
+- En Android la llave del negocio se guarda cerrada con el almacén de llaves del teléfono (`Boveda.java`).
+- *Negocio, Salud* muestra las fallas de la app y de la página, y las copias diarias de cada celular (las últimas siete). Si la página deja de contestar en horario, el celular avisa.
+- Si la hora de un equipo está corrida, la app lo avisa.
 
-Sin la misma firma, Android no deja actualizar encima y habría que desinstalar (se perderían los datos locales).
+## Equipos lentos
+
+El *modo liviano* quita las animaciones y se activa solo con poca memoria o procesador (se cambia en *Ajustes, Este equipo*). Lo que no hace falta para vender se carga después.
+
+## Dos entornos
+
+| | Pruebas | Oficial |
+|---|---|---|
+| Rama | `pruebas` | `v1-prenzao` |
+| Página | pruebas.prenzao.com | prenzao.com |
+| Servidor y base de datos | `prenzao-pruebas` | `prenzao-pedidos` |
+| App | «Prenzao Pruebas», ícono oscuro | «Prenzao» |
+
+No comparten nada. Todo cambio va primero a `pruebas`; se pasa a `v1-prenzao` solo cuando Jostin lo aprueba.
+En la app oficial, mientras no se prenda *Negocio, Ajustes, Ya vendemos de verdad*, la página muestra la carta pero no recibe pedidos (Ensayo).
+
+## Publicar
+
+- `push` a `pruebas` o a `v1-prenzao`: compila el APK de ese entorno, publica su servidor y su página.
+- El APK se firma con el secreto `PRENZAO_SIGNING`. Sin esa misma firma Android no deja actualizar encima.
+- Fotos nuevas de platos: ponlas en `servidor/web/fuente/fotos` y corre `python3 servidor/herramientas/fotos.py`.

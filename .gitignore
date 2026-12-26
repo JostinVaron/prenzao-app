@@ -8,4 +8,7 @@ android/app/build
 android/build
 android/.gradle
 *.jsonl
-relay/node_modules
+dist-demo
+__pycache__
+.wrangler
+servidor/public
