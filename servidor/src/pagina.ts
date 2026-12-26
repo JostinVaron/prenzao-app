@@ -5,7 +5,7 @@ import type { Env } from './base';
 import { salaPublica } from './sala-publica';
 import { wompi } from './wompi';
 
-const DIBUJA = /^\/(carta|ayuda|terminos|datos|imprimir)?$/,
+const DIBUJA = /^\/(carta|historia|sedes|alianzas|contacto|ayuda|terminos|datos|imprimir)?$/,
   MESA = /^\/[1-6]\/?$/,
   SOLA = /^\/(pedido(\/[1-4])?|(seguir|recibo)\/[A-Za-z0-9-]{16,40})\/?$/;
 let cascara = '';

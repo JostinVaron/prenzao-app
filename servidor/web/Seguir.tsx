@@ -3,8 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Seguimiento } from '../src/tipos';
 import { hacer, plata, PUNTO, useSeguir, type Menu, type Sede } from './datos';
 import { desfase, Pagar, useTic } from './Pago';
-import { avanceDe, EnOla, ultimo } from './Barra';
-import { Boton, Escena, GotaS, Logo, Prensado, vibra } from './piezas';
+import { avanceDe, ultimo } from './Barra';
+import { Boton, Escena, GotaS, Logo, Num, Prensado, vibra } from './piezas';
+import { Escenario } from './Escenario';
 import { Hueco, tel, wa, type Ir } from './Sitio';
 
 const DICE: Record<string, [string, string]> = {
@@ -125,17 +126,18 @@ export function Seguir({ id, m, ir, repetir }: { id: string; m: Menu; ir: Ir; re
           }}
         />
         <p class="seg-n">
-          Pedido <b>W{s.numero}</b>
+          Pedido <b><Num n={s.numero} /></b>
         </p>
         <h1 aria-live="polite">{titulo}</h1>
         {s.estado === 'enviado' ? (
-          <EnOla c="enorme" />
+          <Escenario m={m} lineas={mio?.l ?? []} como="domicilio" />
         ) : (
           <Prensado c="enorme" quieto={['entregado', 'cancelado'].includes(s.estado)}>
-            {s.estado === 'preparando' ? quedan > 1 ? `${quedan}` : <GotaS c="late" /> : `W${s.numero}`}
+            {s.estado === 'preparando' ? quedan > 1 ? `${quedan}` : <GotaS c="late" /> : <Num n={s.numero} />}
           </Prensado>
         )}
         <p class="seg-d">{cuerpo}</p>
+        {['listo', 'entregado'].includes(s.estado) && mio && <Escenario m={m} lineas={mio.l} como={s.canal === 'aqui' || s.estado === 'entregado' ? 'aqui' : 'llevar'} />}
         {s.estado === 'preparando' && (
           <Escena c="plancha-k" n="plancha" w={1400} h={621} a={[760, 1400]} m="(min-width: 56rem) 40rem, 100vw" alt="" />
         )}
@@ -256,7 +258,7 @@ function Vencido({ s, sede, poner, otra }: { s: Seguimiento; sede?: Sede; poner:
     <main class="pago">
       <section class="pago-t gris-t">
         <p class="seg-n">
-          Pedido <b>W{s.numero}</b>
+          Pedido <b><Num n={s.numero} /></b>
         </p>
         <h1>Se venció el tiempo para pagar</h1>
         <p>No hemos cocinado nada y no te cobramos.</p>

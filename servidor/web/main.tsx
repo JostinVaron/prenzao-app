@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { App } from './App';
 import './estilo.css';
+import './siete.css';
 // si algo se rompe en el celular de un cliente, el negocio lo ve en su app. Va el error, nunca quién era.
 const dichas = new Set<string>();
 const falla = (e: unknown) => {

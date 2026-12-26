@@ -149,7 +149,6 @@ export function Letras({ l, sin = [], alTocar, cierra }: { l: string[]; sin?: st
   let k = 0;
   return (
     <div class={`letras ${cierra ? 'cierra-l' : ''}`}>
-      <Pan />
       <div class="ls">
         {filas.map(({ r, em }, i) => (
           <p key={r.join()} style={{ '--em': em || 9, '--i': i }}>
@@ -176,7 +175,6 @@ export function Letras({ l, sin = [], alTocar, cierra }: { l: string[]; sin?: st
           </p>
         ))}
       </div>
-      <Pan aba />
     </div>
   );
 }
@@ -192,13 +190,24 @@ export const Llena = ({ t, max = 99 }: { t: string; max?: number }) => (
     {t}
   </span>
 );
-/** El logo como sistema: lo que importa va entre los dos panes y los panes lo prensan. */
+/** La letra misma se prensa: usa el eje PRNS de la fuente Prenzao. Sin adornos alrededor. */
 export const Prensado = ({ children, quieto, c = '' }: { children: ComponentChildren; quieto?: boolean; c?: string }) => (
   <span class={`pz ${quieto ? '' : 'va-pz'} ${c}`}>
-    <Pan />
     <span class="pz-m">{children}</span>
-    <Pan aba />
   </span>
+);
+/** El número del pedido. La W va en la letra de texto, que a lo lejos no se confunde con una H. */
+export const Num = ({ n }: { n: number | string }) => (
+  <span class="num-w">
+    <i>W</i>
+    {n}
+  </span>
+);
+/** El encaje: la barra repite por fuera la curva de la «I» que lleva adentro, como el 1 y el 6 de la letra. */
+export const Encaje = ({ children, c = '', ...p }: { children: ComponentChildren; c?: string; key?: string }) => (
+  <div class={`enc ${c}`} {...p}>
+    {children}
+  </div>
 );
 
 /** Una de las fotos aprobadas, en el tamaño que el celular necesita. */

@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import { acabado, bajo, COMBO, EXTRAS, plata, valor, vende, type Linea, type Menu } from './datos';
-import { Boton, Foto, ingDe, Letras, useTrampa, vibra } from './piezas';
+import { Bandeja, tieneBandeja } from './Escenario';
+import { Boton, Encaje, Foto, ingDe, Letras, useTrampa, vibra } from './piezas';
 import { Servido } from './Vitrina';
 
 export function Armar({
@@ -69,7 +70,7 @@ export function Armar({
           ×
         </button>
         <div class="arm-s">
-          <Servido p={plato} pronto m="(min-width: 46rem) 40rem, 90vw" />
+          {tieneBandeja(plato.id) ? <Bandeja id={plato.id} alt={plato.nombre} pronto m="(min-width: 46rem) 40rem, 96vw" /> : <Servido p={plato} pronto m="90vw" />}
         </div>
         <div class="arm-o">
           <h2>
@@ -110,7 +111,7 @@ export function Armar({
           )}
           {sin.length > 0 && <p class="gris">Va sin {bajo(sin.join(', '))}.</p>}
         </div>
-        <div class="arm-p">
+        <Encaje c="arm-p">
           <div class="cuanto">
             <button type="button" aria-label="Uno menos" disabled={qty < 2} onClick={() => setQty(qty - 1)}>
               −
@@ -132,7 +133,7 @@ export function Armar({
             <span>{linea ? 'Guardar' : 'Agregar'}</span>
             <b>{plata(total)}</b>
           </Boton>
-        </div>
+        </Encaje>
       </div>
     </div>
   );

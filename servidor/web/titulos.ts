@@ -3,6 +3,10 @@ const D = 'Prenzaos, hamburguesas, hot dogs, salchipapas y patacones hechos al m
 const T: Record<string, [string, string]> = {
   '/': ['Prenzao | Prenzaos y comidas rápidas en Bogotá', D],
   '/carta': ['Carta y precios | Prenzao', 'Todos los prenzaos, hamburguesas, hot dogs, salchipapas, patacones y bebidas, con su precio.'],
+  '/historia': ['La historia | Prenzao', 'Un tráiler en el Parque Bonavista 2, una mamá que cocina y una sede nueva en El Tunal.'],
+  '/sedes': ['Sedes y horarios | Prenzao', 'Prenzao Express en Bonavista 2 y Prenzao Tunal en la Cra 26: direcciones, horarios y teléfonos.'],
+  '/alianzas': ['Alianzas | Prenzao', 'Eventos, proveedores y proyectos con vecinos. Cuéntanos tu idea.'],
+  '/contacto': ['Contacto | Prenzao', 'Los teléfonos y el WhatsApp de cada sede de Prenzao.'],
   '/ayuda': [
     'Ayuda, peticiones y quejas | Prenzao',
     'Cómo pagar, cuánto vale el domicilio, cómo cancelar y cómo ponernos una queja con número y fecha.',

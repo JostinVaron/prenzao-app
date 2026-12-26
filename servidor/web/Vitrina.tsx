@@ -2,15 +2,19 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PlatoWeb } from '../src/tipos';
 import { acabado, EXTRAS, frase, plata, vende, type Linea, type Menu, type Sede } from './datos';
+import { Bandeja, tieneBandeja } from './Escenario';
 import MANCHAS from './marca/platos.json';
 import { Foto, Llena, vibra } from './piezas';
 
 const M = MANCHAS as Record<string, string>;
 export const MEDIDAS = '(min-width: 62rem) 56vw, 84vw';
+const juegoB = (id: string, e: string) => `/bandeja/${id}-520.${e} 520w, /bandeja/${id}-1000.${e} 1000w`;
 const juego = (id: string, e: string) => `/platos/${id}-560.${e} 560w, /platos/${id}-900.${e} 900w, /platos/${id}-1400.${e} 1400w`;
 /** El plato servido sobre su papel. Si un plato nuevo todavía no tiene mesa, sale su foto recortada. */
 export const Servido = ({ p, c = '', pronto, m = MEDIDAS }: { p: PlatoWeb; c?: string; pronto?: boolean; m?: string }) =>
-  M[p.id] ? (
+  tieneBandeja(p.id) ? (
+    <Bandeja id={p.id} c={`sv ${c}`} pronto={pronto} m={m} alt={p.nombre} />
+  ) : M[p.id] ? (
     <picture class={`sv ${c}`} style={{ backgroundImage: `url(data:image/webp;base64,${M[p.id]})` }}>
       <source type="image/avif" srcset={juego(p.id, 'avif')} sizes={m} />
       <img
@@ -39,13 +43,13 @@ const trae = (id: string) => {
         a = document.createElement('source'),
         i = new Image();
       a.type = 'image/avif';
-      a.srcset = juego(id, 'avif');
+      a.srcset = tieneBandeja(id) ? juegoB(id, 'avif') : juego(id, 'avif');
       a.sizes = MEDIDAS;
       f.appendChild(a);
       f.appendChild(i);
       i.onload = () => void i.decode().then(ok, ok);
       i.onerror = () => ok();
-      i.src = `/platos/${id}-900.webp`;
+      i.src = tieneBandeja(id) ? `/bandeja/${id}-520.webp` : `/platos/${id}-900.webp`;
     });
     listas.set(id, x);
   }

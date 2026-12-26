@@ -19,7 +19,8 @@ import {
   type Menu,
   type Sede,
 } from './datos';
-import { Boton, Foto, Prensado, vibra } from './piezas';
+import { Boton, Encaje, Foto, Prensado, vibra } from './piezas';
+import { Escenario } from './Escenario';
 import { A, estadoSede, Hueco, tel, wa, type Ir } from './Sitio';
 import { Servido } from './Vitrina';
 
@@ -190,9 +191,9 @@ export function Pedido({
   const sub = lineas.reduce((a, l) => a + valor(m, l, s.id), 0),
     hasta = s.gratisMin ?? GRATIS_MIN;
   const e = como === 'domicilio' ? envio(s, donde) : { valor: 0 },
-    dom = e.valor,
+    falta1 = como === 'domicilio' && s.domicilio > 0 && !donde.lugar && donde.cerca === undefined,
+    dom = falta1 ? 0 : e.valor, // no se suma un domicilio que todavía no se sabe
     total = sub + (hay.length ? dom : 0);
-  const falta1 = como === 'domicilio' && s.domicilio > 0 && !donde.lugar && donde.cerca === undefined;
   // si la otra sede le queda más cerca y vende lo mismo, se le dice
   const otra =
     como === 'domicilio' && donde.lugar && !punto
@@ -328,6 +329,7 @@ export function Pedido({
   const no = va || !s.abierto || poco || e.lejos;
   return (
     <main class="paso" ref={caja}>
+      <Escenario m={m} lineas={lineas} como={como} key={como} />
       <h1>Tu pedido</h1>
       <Lineas m={m} s={s} lineas={lineas} setLineas={setLineas} cambiar={cambiar} />
       {sinCombo && (
@@ -465,12 +467,20 @@ export function Pedido({
           </button>
         )}
         {!punto && m.sedes.length > 1 && (
-          <fieldset>
-            <legend>{como === 'llevar' ? '¿Dónde lo recoges?' : '¿Cuál sede te queda más cerca?'}</legend>
-            {m.sedes.map((x) => (
-              <Grande key={x.id} t={x.nombre} d={`${x.direccion}. ${estadoSede(x)}`} on={x.id === s.id} fn={() => setSede(x.id)} />
-            ))}
-          </fieldset>
+          <details class="otra-s" open={como === 'llevar'}>
+            <summary>
+              <span>
+                {como === 'llevar' ? 'Lo recoges en' : 'Sale de'} <b>{s.nombre}</b>
+                <small>{estadoSede(s)}</small>
+              </span>
+              <em>Cambiar</em>
+            </summary>
+            <div>
+              {m.sedes.map((x) => (
+                <Grande key={x.id} t={x.nombre} d={`${x.direccion}. ${estadoSede(x)}`} on={x.id === s.id} fn={() => setSede(x.id)} />
+              ))}
+            </div>
+          </details>
         )}
         {cuando && s.abierto && !s.para && (
           <p class="cuando">
@@ -580,15 +590,15 @@ export function Pedido({
       </section>
       <footer class="paso-p">
         {err && <p role="alert">{err}</p>}
-        <div>
-          <span>
-            Total
+        <Encaje>
+          <span class="enc-t">
             <b>{plata(total)}</b>
+            <small>{(falta1 || porWa) && como === 'domicilio' ? 'más el domicilio' : 'Total'}</small>
           </span>
           <Boton c={`g ${porWa ? 'verde' : ''}`} disabled={no} onClick={() => void enviar()}>
             {!s.abierto ? 'Sede en pausa' : va ? 'Enviando' : porWa ? 'Pedir por WhatsApp' : pago === 'efectivo' ? 'Pedir' : 'Ir a pagar'}
           </Boton>
-        </div>
+        </Encaje>
       </footer>
     </main>
   );

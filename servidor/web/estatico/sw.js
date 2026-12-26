@@ -1,6 +1,6 @@
 // Lo que no cambia se guarda en el celular: la segunda visita abre al instante, aun con mala señal.
 // La carta y los precios siempre se le preguntan primero al servidor.
-const V = 'pz-1', FIJO = /^\/(assets|letra)\//, FOTO = /^\/(fotos|platos|sitio)\//, PAGINA = /^\/(carta|ayuda|[1-6])?\/?$/;
+const V = 'pz-1', FIJO = /^\/(assets|letra)\//, FOTO = /^\/(fotos|platos|sitio|bandeja)\//, PAGINA = /^\/(carta|historia|sedes|alianzas|contacto|ayuda|[1-6])?\/?$/;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('pz-') && k !== V) await caches.delete(k); await self.clients.claim(); })()));
 const guarda = async (q, r) => { if (r.ok && r.type === 'basic') { const c = await caches.open(V); await c.put(q, r.clone()); } return r; };

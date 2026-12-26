@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { consultarPqr, h12, laHora, plata, radicar, type Menu, type Sede } from './datos';
 import { GRATIS_MIN } from '../../src/nucleo/cerca';
-import { Boton, Prensado, vibra } from './piezas';
+import { Boton, Llena, Prensado, vibra } from './piezas';
 
 export const wa = (n = '', t = '') => `https://wa.me/57${n.replace(/\D/g, '').slice(-10)}${t ? `?text=${encodeURIComponent(t)}` : ''}`;
 export const tel = (n = '') =>
@@ -406,6 +406,24 @@ export const Privacidad = ({ m }: { m: Menu }) => (
 export const Pie = ({ m, ir, letra, setLetra }: { m: Menu; ir: Ir; letra: boolean; setLetra: (x: boolean) => void }) => (
   <footer class="pie">
     <div class="ancho">
+      <nav aria-label="Páginas">
+        <b>Prenzao</b>
+        <A a="/carta" ir={ir}>
+          La carta
+        </A>
+        <A a="/historia" ir={ir}>
+          Historia
+        </A>
+        <A a="/sedes" ir={ir}>
+          Sedes
+        </A>
+        <A a="/alianzas" ir={ir}>
+          Alianzas
+        </A>
+        <A a="/contacto" ir={ir}>
+          Contacto
+        </A>
+      </nav>
       <nav aria-label="Ayuda">
         <b>Ayuda</b>
         <A a="/ayuda" ir={ir}>
@@ -451,5 +469,8 @@ export const Pie = ({ m, ir, letra, setLetra }: { m: Menu; ir: Ir; letra: boolea
       {m.legal?.nombre ? `Prenzao es una marca de ${m.legal.nombre}${m.legal.nit ? `, NIT ${m.legal.nit}` : ''}. ` : 'Prenzao, Bogotá. '}Imágenes de
       referencia.
     </p>
+    <span class="firma" aria-hidden="true">
+      <Llena t="PRENZAO" />
+    </span>
   </footer>
 );

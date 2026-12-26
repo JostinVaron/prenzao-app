@@ -3,13 +3,15 @@ import type { PlatoWeb, Seguimiento } from '../src/tipos';
 import { Armar } from './Armar';
 import { titulo } from './titulos';
 import { Barra } from './Barra';
-import { acabado, COMBO, memoria, plata, punto as puntoUrl, PUNTO, useMenu, valor, vende, type Linea, type Menu } from './datos';
+import { acabado, laHora, COMBO, memoria, plata, punto as puntoUrl, PUNTO, useMenu, valor, vende, type Linea, type Menu } from './datos';
 import { Pedido, type Canal } from './Pedido';
 import { Imprimir } from './Imprimir';
 import { Recibo, Seguir } from './Seguir';
-import { Boton, Foto, Logo, Trazos, useTrampa, vibra } from './piezas';
-import { A, Ayuda, estadoSede, Hueco, Pie, Privacidad, Sedes, Terminos, type Ir } from './Sitio';
+import { Boton, Encaje, Foto, Logo, Trazos, useTrampa, vibra } from './piezas';
+import { A, Ayuda, estadoSede, Hueco, Pie, Privacidad, Terminos, type Ir } from './Sitio';
 import { Vitrina } from './Vitrina';
+import { Inicio } from './Inicio';
+import { Alianzas, Contacto, Historia, PaginaSedes } from './Paginas';
 
 // quien escaneó un QR sigue en su mesa aunque recargue la página
 const punto =
@@ -41,6 +43,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   const [lineas, ponLineas] = useState<Linea[]>(guardado);
   const [armando, setArmando] = useState<{ p: PlatoWeb; l?: Linea } | null>(null);
   const [elige, setElige] = useState(false);
+  const [indice, setIndice] = useState(false);
   const [recien, setRecien] = useState<string>(''); // la línea que se acaba de agregar, para ofrecerle papas o cambiarla
   const [golpe, setGolpe] = useState(0);
   const s = m.sedes.find((x) => x.id === sedeId) ?? m.sedes.find((x) => x.abierto && !x.para) ?? m.sedes[m.sedes.length - 1];
@@ -79,8 +82,8 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
     if (ancla) requestAnimationFrame(() => document.getElementById(ancla)?.scrollIntoView());
   }, [ancla, ruta]);
   useEffect(() => {
-    document.body.classList.toggle('quieto', !!armando || elige);
-  }, [armando, elige]);
+    document.body.classList.toggle('quieto', !!armando || elige || indice);
+  }, [armando, elige, indice]);
   useEffect(() => {
     if (!/^\/(seguir|recibo)/.test(ruta)) document.title = titulo(ruta)[0];
   }, [ruta]);
@@ -101,7 +104,8 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
   const n = vivas.reduce((a, l) => a + l.qty, 0),
     total = vivas.reduce((a, l) => a + valor(m, l, s.id), 0);
   const seg = ruta.match(/^\/seguir\/([\w-]+)/)?.[1];
-  const enCarta = ruta === '/' || ruta === '/carta' || /^\/[1-6]\/?$/.test(ruta);
+  const inicio = ruta === '/',
+    enCarta = inicio || ruta === '/carta' || /^\/[1-6]\/?$/.test(ruta);
   const rec = ruta.match(/^\/recibo\/([\w-]+)/)?.[1],
     paso = ruta.startsWith('/pedido') ? Number(ruta.split('/')[2]) || 1 : 0;
   const [letra, setLetra] = useState<boolean>(() => memoria.leer('pz.letra', false));
@@ -153,15 +157,11 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
           </A>
           {m.modo === 'pruebas' && <span class="modo">De prueba</span>}
           <nav aria-label="Principal">
-            <A a="/carta" ir={ir}>
-              Carta
-            </A>
-            <A a="/#sedes" ir={ir}>
-              Sedes
-            </A>
-            <A a="/ayuda" ir={ir}>
-              Ayuda
-            </A>
+            {RUTAS.map(([a, t]) => (
+              <A key={a} a={a} ir={ir}>
+                {t}
+              </A>
+            ))}
           </nav>
           {!enCarta && n > 0 && !paso ? (
             <button type="button" key={golpe} class="bolsa" onClick={() => ir('/pedido')} aria-label={`Mi pedido, ${n}, ${plata(total)}`}>
@@ -177,7 +177,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
             <button type="button" class="donde" onClick={() => setElige(true)}>
               <b>{canal === 'llevar' ? 'Paso por él' : 'A domicilio'}</b>
               <small>
-                {s.nombre}, {estadoSede(s).toLowerCase().replace('abierto hasta', 'hasta')}
+                {s.nombre}, {!s.abierto ? 'en pausa' : s.para ? `abre a ${laHora(s.abre)}` : 'abierto'}
               </small>
             </button>
           ) : (
@@ -185,6 +185,10 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
               <b>Ver la carta</b>
             </A>
           )}
+          <button type="button" class="menu-b" aria-label="Menú" aria-expanded={indice} onClick={() => setIndice(true)}>
+            <i />
+            <i />
+          </button>
         </div>
       </header>
       <Barra en={ruta} ir={ir} />
@@ -200,11 +204,20 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
         />
       ) : rec ? (
         <Recibo id={rec} m={m} ir={ir} />
+      ) : inicio ? (
+        <Inicio m={m} s={s} lineas={vivas} sumar={sumar} abrir={(p) => abrir(p)} repetir={(l) => (repetir(l), ir('/pedido'))} ir={ir} />
       ) : enCarta ? (
         <main>
           <Vitrina m={m} s={s} lineas={vivas} abrir={(p) => abrir(p)} sumar={sumar} />
-          <Sedes m={m} />
         </main>
+      ) : ruta === '/historia' ? (
+        <Historia ir={ir} />
+      ) : ruta === '/sedes' ? (
+        <PaginaSedes m={m} ir={ir} />
+      ) : ruta === '/alianzas' ? (
+        <Alianzas m={m} ir={ir} />
+      ) : ruta === '/contacto' ? (
+        <Contacto m={m} ir={ir} />
       ) : paso > 0 ? (
         <Pedido
           m={m}
@@ -239,7 +252,7 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
         </Hueco>
       )}
       {!seg && !rec && !paso && <Pie m={m} ir={ir} letra={letra} setLetra={setLetra} />}
-      {enCarta && !armando && (
+      {enCarta && !armando && (!inicio || n > 0) && (
         <Abajo
           m={m}
           sede={s.id}
@@ -268,6 +281,15 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
           repetir={(l) => {
             repetir(l);
             ir('/pedido');
+          }}
+        />
+      )}
+      {indice && (
+        <Indice
+          cerrar={() => setIndice(false)}
+          ir={(r) => {
+            setIndice(false);
+            ir(r);
           }}
         />
       )}
@@ -302,6 +324,33 @@ export function App({ url, menu, vieja = true }: { url?: string; menu?: Menu; vi
         />
       )}
     </>
+  );
+}
+
+const RUTAS: [string, string][] = [
+  ['/carta', 'La carta'],
+  ['/historia', 'Historia'],
+  ['/sedes', 'Sedes'],
+  ['/alianzas', 'Alianzas'],
+  ['/contacto', 'Contacto'],
+];
+/** El menú del celular: la página entera, en letra grande. */
+function Indice({ ir, cerrar }: { ir: Ir; cerrar: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useTrampa(ref, cerrar);
+  return (
+    <div class="indice" role="dialog" aria-modal="true" aria-label="Menú" ref={ref} tabIndex={-1}>
+      <button type="button" class="cierra" aria-label="Cerrar" onClick={cerrar}>
+        ×
+      </button>
+      <nav aria-label="Páginas">
+        {([['/', 'Inicio'], ...RUTAS, ['/ayuda', 'Ayuda']] as [string, string][]).map(([a, t], i) => (
+          <A key={a} a={a} ir={ir} s={{ '--i': i }}>
+            {t}
+          </A>
+        ))}
+      </nav>
+    </div>
   );
 }
 
@@ -376,23 +425,29 @@ function Abajo({
             </p>
           </div>
         )}
-        <button type="button" key={`b${golpe}`} class="flota" onClick={() => ir('/pedido')}>
-          <i>{n}</i>
-          <b>{plata(total)}</b>
-          <span>Ver mi pedido</span>
-        </button>
+        <Encaje key={`b${golpe}`}>
+          <span class="enc-t">
+            <i>{n}</i>
+            <b>{plata(total)}</b>
+          </span>
+          <button type="button" class="btn g flota" onClick={() => ir('/pedido')}>
+            Ver mi pedido
+          </button>
+        </Encaje>
       </div>
     );
   if (!siempre) return null;
   return (
     <div class="abajo">
-      <button type="button" class="flota otra" onClick={() => repetir(siempre)}>
-        <span class="otra-t">
+      <Encaje>
+        <span class="enc-t otra-t">
           <small>Lo de la otra vez</small>
           <b>{siempre.map((x) => `${x.qty} ${de(x.id)!.corto}`).join(', ')}</b>
         </span>
-        <span>Repetir</span>
-      </button>
+        <button type="button" class="btn g flota otra" onClick={() => repetir(siempre)}>
+          Repetir
+        </button>
+      </Encaje>
     </div>
   );
 }
