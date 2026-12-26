@@ -1,0 +1,111 @@
+name: Android APK
+
+# Cada push a main compila un APK firmado y lo publica como Release si el commit dice [release].
+# Las ramas v1-* publican una versión de PRUEBA (prerelease), que no reemplaza a la oficial.
+on:
+  push:
+    branches: [main, 'v1-*', pruebas]
+    paths-ignore: ['servidor/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PRENZAO_VERSION_CODE: ${{ github.run_number }}
+      PRENZAO_AMBIENTE: ${{ github.ref_name == 'pruebas' && 'pruebas' || '' }}
+      VITE_AMBIENTE: ${{ github.ref_name == 'pruebas' && 'pruebas' || '' }}
+      APK: ${{ github.ref_name == 'pruebas' && 'PrenzaoPruebas' || 'Prenzao' }}
+      ETIQUETA: ${{ github.ref_name == 'pruebas' && 'pruebas-v' || 'v' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Versión
+        run: |
+          BASE=$(node -p "require('./package.json').version")
+          echo "PRENZAO_VERSION_NAME=${BASE}-build.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
+
+      - name: Dependencias
+        run: npm ci
+
+      - name: Pruebas + build web
+        run: npm run build
+
+      - name: La app de pruebas se ve distinta y se instala aparte
+        if: github.ref_name == 'pruebas'
+        run: |
+          sed -i 's#>Prenzao</string>#>Prenzao Pruebas</string>#' android/app/src/main/res/values/strings.xml
+          sed -i 's/#E65404/#241B13/' android/app/src/main/res/values/ic_launcher_background.xml
+
+      - name: Sincronizar Capacitor
+        run: npx cap sync android
+
+      - name: Llave de firma (secreto PRENZAO_SIGNING)
+        id: key
+        env:
+          PRENZAO_SIGNING: ${{ secrets.PRENZAO_SIGNING }}
+        run: |
+          if [ -z "$PRENZAO_SIGNING" ]; then
+            echo "::warning::Falta el secreto PRENZAO_SIGNING → no se compila el APK (sin la misma firma no se puede actualizar encima). Ver README → 'Firma'."
+            echo "ok=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          echo "ok=true" >> $GITHUB_OUTPUT
+          mkdir -p $RUNNER_TEMP/sign
+          echo "$PRENZAO_SIGNING" | base64 -d | tar xz -C $RUNNER_TEMP/sign
+          cat $RUNNER_TEMP/sign/signing.env >> $GITHUB_ENV
+          echo "PRENZAO_KEYSTORE_PATH=$RUNNER_TEMP/sign/prenzao-release.jks" >> $GITHUB_ENV
+
+      - name: Compilar APK firmado
+        if: steps.key.outputs.ok == 'true'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/${APK}-${PRENZAO_VERSION_NAME}.apk"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: steps.key.outputs.ok == 'true'
+        continue-on-error: true # la cuota de artefactos de la cuenta puede llenarse; el Release no depende de esto
+        with:
+          name: ${{ env.APK }}-${{ env.PRENZAO_VERSION_NAME }}
+          path: ${{ env.APK }}-*.apk
+          retention-days: 3
+
+      - name: Publicar Release
+        if: steps.key.outputs.ok == 'true' && (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]') || github.ref != 'refs/heads/main')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: ${{ env.ETIQUETA }}${{ env.PRENZAO_VERSION_NAME }}
+          name: ${{ env.APK }} ${{ env.PRENZAO_VERSION_NAME }}${{ github.ref != 'refs/heads/main' && ' (prueba)' || '' }}
+          target_commitish: ${{ github.sha }}
+          files: ${{ env.APK }}-*.apk
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          make_latest: ${{ github.ref == 'refs/heads/main' }}
+          generate_release_notes: true
+
+  pagina:
+    needs: apk
+    if: github.ref == 'refs/heads/v1-prenzao' || github.ref == 'refs/heads/pruebas'
+    uses: ./.github/workflows/servidor.yml
+    secrets: inherit

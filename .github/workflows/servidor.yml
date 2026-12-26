@@ -1,0 +1,90 @@
+name: Servidor de pedidos (Cloudflare)
+
+# Publica la carpeta servidor/ sin usar la app de Cloudflare en GitHub.
+on:
+  push:
+    branches: ['v1-prenzao', 'pruebas'] # pruebas publica en pruebas.prenzao.com; v1-prenzao, en prenzao.com
+    paths: ['servidor/**', 'src/**', 'public/**', 'package.json', 'vite.config.ts', '.github/workflows/servidor.yml']
+  workflow_dispatch:
+  workflow_call: # lo llama la compilación de Android para dejar el APK nuevo en prenzao.com/app
+
+permissions:
+  contents: read
+
+concurrency:
+  group: servidor-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # nada llega a prenzao.com sin pasar todas las pruebas de punta a punta; en pruebas basta la norma
+  pruebas:
+    if: github.ref_name == 'v1-prenzao'
+    uses: ./.github/workflows/todo.yml
+  publicar:
+    needs: pruebas
+    if: ${{ !cancelled() && (needs.pruebas.result == 'success' || needs.pruebas.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_AMBIENTE: ${{ github.ref_name == 'pruebas' && 'pruebas' || '' }}
+      APK: ${{ github.ref_name == 'pruebas' && 'PrenzaoPruebas' || 'Prenzao' }}
+      HAY_WOMPI: ${{ secrets.WOMPI_PUB != '' && secrets.WOMPI_INT != '' && secrets.WOMPI_EVT != '' }} # solo si existen, nunca su valor
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Revisar los dos secretos
+        env: # la llave solo la ve el paso que publica, no los paquetes que se instalan
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::Falta el secreto CLOUDFLARE_API_TOKEN"; exit 1; }
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Falta el secreto CLOUDFLARE_ACCOUNT_ID"; exit 1; }
+      - run: npm ci
+        working-directory: servidor
+      - name: Página del cliente
+        run: npm run typecheck && npx vite build
+        working-directory: servidor
+      - name: App del equipo en prenzao.com/app (iPhone y computador)
+        run: npm ci && npm run typecheck && npx vitest run && npx vite build --outDir servidor/public/app --emptyOutDir
+      - name: Norma Prenzao
+        run: npx vite build >/dev/null && node pruebas/norma.mjs && npx prettier --check src servidor/src servidor/web pruebas --log-level warn && npm audit --omit=dev --audit-level=high
+      # El repositorio es privado: el instalador se baja de prenzao.com, no de GitHub
+      - name: Instalador de Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          R=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=30" --jq "[.[] | select(.draft|not) | {t: .tag_name, a: [.assets[] | select(.name|startswith(\"$APK-\")) | select(.name|endswith(\".apk\"))][0].url} | select(.a != null)][0]")
+          [ -n "$R" ] && [ "$R" != null ] || { echo "Aún no hay instalador de $APK"; exit 0; }
+          U=$(echo "$R" | jq -r .a); T=$(echo "$R" | jq -r .t)
+          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$U" -o "servidor/public/app/$APK.apk"
+          unzip -tq "servidor/public/app/$APK.apk"
+          node -e "const t='$T';require('fs').writeFileSync('servidor/public/app/version.json',JSON.stringify({v:t.replace(/^(pruebas-)?v/,''),n:Number(t.split('build.')[1]||0)}))"
+          ls -la "servidor/public/app/$APK.apk"; cat servidor/public/app/version.json
+      - name: Publicar en prenzao.com
+        if: github.ref_name != 'pruebas'
+        env: # la llave solo la ve el paso que publica, no los paquetes que se instalan
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+        working-directory: servidor
+      - name: Publicar en pruebas.prenzao.com
+        if: github.ref_name == 'pruebas'
+        env: # la llave solo la ve el paso que publica, no los paquetes que se instalan
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env pruebas --domain pruebas.prenzao.com || { echo "::warning::El permiso no deja crear pruebas.prenzao.com; queda en workers.dev"; npx wrangler deploy --env pruebas; }
+        working-directory: servidor
+      # Pagos en línea: se encienden solos el día que existan estos tres secretos
+      - name: Llaves de Wompi
+        if: ${{ github.ref_name != 'pruebas' && env.HAY_WOMPI == 'true' }}
+        working-directory: servidor
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WOMPI_PUB: ${{ secrets.WOMPI_PUB }}
+          WOMPI_INT: ${{ secrets.WOMPI_INT }}
+          WOMPI_EVT: ${{ secrets.WOMPI_EVT }}
+        run: node -e "console.log(JSON.stringify({WOMPI_PUB:process.env.WOMPI_PUB,WOMPI_INT:process.env.WOMPI_INT,WOMPI_EVT:process.env.WOMPI_EVT}))" | npx wrangler secret bulk

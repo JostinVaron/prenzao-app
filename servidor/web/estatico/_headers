@@ -1,0 +1,31 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://prenzao.com wss://prenzao.com https://prenzao-pedidos.varonjostin.workers.dev wss://prenzao-pedidos.varonjostin.workers.dev https://pruebas.prenzao.com wss://pruebas.prenzao.com https://prenzao-pruebas.varonjostin.workers.dev wss://prenzao-pruebas.varonjostin.workers.dev; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.wompi.co; frame-ancestors 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(self), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/letra/*
+  Cache-Control: public, max-age=31536000, immutable
+/fotos/*
+  Cache-Control: public, max-age=604800
+/platos/*
+  Cache-Control: public, max-age=604800
+/sitio/*
+  Cache-Control: public, max-age=604800
+/sw.js
+  Cache-Control: no-cache
+/app/PrenzaoPruebas.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="PrenzaoPruebas.apk"
+  Cache-Control: no-cache
+/app/Prenzao.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="Prenzao.apk"
+  Cache-Control: no-cache
+/app/version.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
