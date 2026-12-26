@@ -1907,3 +1907,11 @@ main {
     font-size: 1.125rem;
   }
 }
+.ali-a h1 + p,
+.hist-b h2 + p,
+.alianzas h1 + p {
+  margin-top: 1.25rem;
+}
+.fiesta .enorme {
+  font-size: min(9rem, 21vw) !important;
+}
