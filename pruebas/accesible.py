@@ -17,10 +17,10 @@ async def main():
         b=await pw.chromium.launch(); c,p=await equipo(b,w=390,h=844,bypass_csp=True,reduced_motion='reduce'); await sembrar(p,semanas=2); await adentro(p); await p.evaluate(AXE)
         for w,h in ((390,844),(1366,860)):
             cw=await b.new_context(viewport={'width':w,'height':h},service_workers='block',bypass_csp=True,reduced_motion='reduce'); q=await cw.new_page(); a=f'web {w}'
-            for u in ('/','/carta','/ayuda','/terminos','/datos','/imprimir','/noexiste'):
+            for u in ('/','/carta','/ayuda','/terminos','/datos','/imprimir','/noexiste','/historia','/sedes','/alianzas','/contacto'):
                 await q.goto(SRV+u); await q.wait_for_timeout(700); await q.evaluate(AXE); await mira(q,f'{a} {u}')
             await q.goto(SRV+'/carta'); await q.wait_for_timeout(700); await q.evaluate(AXE); await q.locator('.tarj').first.click(); await q.wait_for_timeout(500); await mira(q,f'{a} plato abierto'); await q.locator('.arm-p .btn').click(); await q.wait_for_timeout(1500)
-            await q.goto(SRV+'/carta'); await q.wait_for_timeout(700); await q.evaluate(AXE); await q.locator('.pon').nth(1).click(); await mira(q,f'{a} recién agregado'); await q.locator('.cab button').last.click(); await mira(q,f'{a} cómo lo quieres')
+            await q.goto(SRV+'/carta'); await q.wait_for_timeout(700); await q.evaluate(AXE); await q.locator('.pon').nth(1).click(); await mira(q,f'{a} recién agregado'); await q.locator('.cab button.donde').click(); await mira(q,f'{a} cómo lo quieres')
             await q.goto(SRV+'/pedido'); await q.wait_for_timeout(600); await q.evaluate(AXE); await mira(q,f'{a} pedido'); await q.locator('.paso-p .btn').click(); await q.wait_for_timeout(500); await mira(q,f'{a} falta un dato')
             await q.fill('[autocomplete=given-name]','Laura')
             if await q.locator('[type=tel]').count(): await q.fill('[type=tel]','3001234567')

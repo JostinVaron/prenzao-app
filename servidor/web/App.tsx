@@ -400,7 +400,7 @@ function Abajo({
   }, [m.v, sede]);
   if (n)
     return (
-      <div class="abajo">
+      <section class="abajo" aria-label="Tu pedido">
         {l && p && (
           <div class="recien" key={l.k} role="status">
             {ofrece ? (
@@ -434,11 +434,11 @@ function Abajo({
             Ver mi pedido
           </button>
         </Encaje>
-      </div>
+      </section>
     );
   if (!siempre) return null;
   return (
-    <div class="abajo">
+    <section class="abajo" aria-label="Tu pedido">
       <Encaje>
         <span class="enc-t otra-t">
           <small>Lo de la otra vez</small>
@@ -448,7 +448,7 @@ function Abajo({
           Repetir
         </button>
       </Encaje>
-    </div>
+    </section>
   );
 }
 

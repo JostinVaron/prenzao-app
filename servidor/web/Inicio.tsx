@@ -259,6 +259,7 @@ export function Horas({ m, ir, solo }: { m: Menu; ir: Ir; solo?: boolean }) {
     return () => clearInterval(t);
   }, []);
   const D0 = 12 * 60,
+    T = solo ? 'h2' : 'h3',
     pc = (x: number) => `${Math.max(0, Math.min(100, ((x - D0) / (1440 - D0)) * 100))}%`;
   return (
     <section class={`horas ${solo ? 'solo' : ''}`} id="sedes">
@@ -268,7 +269,7 @@ export function Horas({ m, ir, solo }: { m: Menu; ir: Ir; solo?: boolean }) {
           c = min(s.cierra) || 1440;
         return (
           <article key={s.id}>
-            <h3>{s.nombre}</h3>
+            <T>{s.nombre}</T>
             <p class={`est ${s.abierto && !s.para ? 'si' : ''}`}>{estadoSede(s)}</p>
             {s.abre && (
               <div class="dia" role="img" aria-label={`Abre de ${h12(s.abre)} a ${h12(s.cierra)}`}>

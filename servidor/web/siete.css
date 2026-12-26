@@ -733,10 +733,8 @@
   position: absolute;
   inset: 12% -100% 30% 0;
   background:
-    radial-gradient(circle 1.5rem at 12% 30%, #e1a52666, #0000),
-    radial-gradient(circle 2.6rem at 27% 62%, #e6540459, #0000),
-    radial-gradient(circle 1.1rem at 41% 22%, #f7f0e24d, #0000),
-    radial-gradient(circle 2rem at 47% 74%, #e1a52659, #0000);
+    radial-gradient(circle 1.5rem at 12% 30%, #e1a52666, #0000), radial-gradient(circle 2.6rem at 27% 62%, #e6540459, #0000),
+    radial-gradient(circle 1.1rem at 41% 22%, #f7f0e24d, #0000), radial-gradient(circle 2rem at 47% 74%, #e1a52659, #0000);
   background-size: 50% 100%;
   animation: pasan 5s linear infinite;
 }
@@ -884,7 +882,8 @@
   gap: 0.625rem;
   font-size: 1.125rem;
 }
-.horas h3 {
+.horas article h3,
+.horas.solo article h2 {
   font-size: 2.5rem;
 }
 .horas .est {
@@ -1130,7 +1129,14 @@
   bottom: -1px;
   height: 1.5rem;
   background: var(--papel);
-  clip-path: shape(from 0% 40%, curve to 55% 50% with 18% -25% / 34% 10%, curve to 100% 25% with 74% 88% / 90% 78%, line to 100% 100%, line to 0% 100%, close);
+  clip-path: shape(
+    from 0% 40%,
+    curve to 55% 50% with 18% -25% / 34% 10%,
+    curve to 100% 25% with 74% 88% / 90% 78%,
+    line to 100% 100%,
+    line to 0% 100%,
+    close
+  );
 }
 .paso > h1 {
   position: absolute;
@@ -1818,5 +1824,83 @@ main {
 @media (prefers-reduced-motion: reduce) {
   .fiesta {
     animation: none !important;
+  }
+}
+.inicio {
+  overflow-x: clip;
+}
+.enc-t > b {
+  font-size: min(2rem, 7vw);
+}
+.lin {
+  column-gap: 0.75rem;
+}
+.lin > div:nth-child(2) {
+  min-width: 0;
+}
+.lin > div:nth-child(2) > b {
+  font-size: min(2.25rem, 8vw);
+}
+.lin-n {
+  justify-items: end;
+}
+.lin-n > b {
+  font-size: min(1.5rem, 5.6vw);
+}
+.arm-p .cuanto button {
+  min-width: 2.75rem;
+}
+@media (max-width: 23rem) {
+  .cab .modo {
+    display: none;
+  }
+}
+/* con el celular acostado manda el pedido, no la escena */
+@media (max-height: 30rem) and (orientation: landscape) {
+  .paso > .esc {
+    height: 11rem;
+    min-height: 0;
+  }
+  .enc-t > b {
+    font-size: 1.375rem;
+  }
+}
+
+.gran-tel {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+/* letra grande: el nombre arriba y la cuenta debajo, nada se pisa */
+.grande .lin {
+  grid-template-columns: 1fr;
+}
+.grande .lin-n {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.grande .enc-t > b {
+  font-size: min(1.5rem, 5vw);
+}
+.grande .donde b {
+  font-size: 0.95rem;
+}
+.grande .enc:has(.flota) {
+  --B: 11rem;
+}
+.grande .enc .flota {
+  font-size: 1.0625rem;
+}
+.grande .enc-t {
+  gap: 0.375rem;
+}
+@media (max-width: 23rem), (max-height: 30rem) {
+  .grande .enc-t > i {
+    display: none;
+  }
+  .grande .enc-t > b {
+    font-size: 1.125rem;
   }
 }

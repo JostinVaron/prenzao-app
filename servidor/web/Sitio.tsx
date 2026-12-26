@@ -406,7 +406,7 @@ export const Privacidad = ({ m }: { m: Menu }) => (
 export const Pie = ({ m, ir, letra, setLetra }: { m: Menu; ir: Ir; letra: boolean; setLetra: (x: boolean) => void }) => (
   <footer class="pie">
     <div class="ancho">
-      <nav aria-label="Páginas">
+      <nav aria-label="Más de Prenzao">
         <b>Prenzao</b>
         <A a="/carta" ir={ir}>
           La carta

@@ -773,3 +773,8 @@
 .torre .piso b {
   font-size: clamp(1.75rem, 5vw, 2.5rem);
 }
+
+.torre .piso span {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
