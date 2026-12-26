@@ -1,6 +1,6 @@
 import { pedirPermiso } from '../acceso/Autorizar';
 // Antes de abrir: la app revisa sola lo que puede fallar un viernes por la noche y dice qué falta, en orden.
-import { FALLA } from '../ayuda/manual';
+import { FALLA } from '../ayuda/falla';
 import { daIgual } from '../nucleo/calma';
 import { useEffect, useState } from 'react';
 import { precioEn } from '../nucleo/carta';

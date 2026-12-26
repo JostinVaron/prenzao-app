@@ -1,6 +1,6 @@
 # Dónde vamos (25-dic-2026)
 
-En prenzao.com está la **6.4**. La **7** está en la rama `propuesta-7`: funciona completa, pasa las pruebas y **no se ha publicado**. Falta que Jostin la audite.
+El 26 dic 2026 Jostin pidió publicar y compilar la **7** (versión 7.0.0). La 6.4 quedó guardada en `respaldo-6.4`: para volver atrás, subir esa rama a `v1-prenzao`. Verifica en GitHub Actions cómo terminó.
 
 ## Qué pidió
 > «quiero es premio UX en absolutamente todo, empezando por la pagina web […] una página web completa de prenzao (y todas sus funciones y páginas extra) […] y una app mejorada de lo que ya tenemos para nuestros empleados […] pos/administrativa/inteligente/funcional para una empresa grande»

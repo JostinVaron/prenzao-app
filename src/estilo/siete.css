@@ -778,3 +778,13 @@
   font-size: 1.25rem;
   font-weight: 700;
 }
+
+/* Celular angosto o letra grande del teléfono: dos columnas, para que «Bancolombia» y «Llave Bre-B» no se corten */
+.partido [data-g='metodo'] .ficha {
+  min-width: 0;
+}
+@media (max-width: 439px) {
+  .partido [data-g='metodo'] .fichas {
+    grid-template-columns: 1fr 1fr;
+  }
+}

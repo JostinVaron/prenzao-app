@@ -1,5 +1,6 @@
 // Lo que el ayudante sabe sin internet y sin IA: sale de los datos de este celular, así que es exacto.
-import { FALLA, MANUAL } from '../ayuda/manual';
+import { FALLA } from '../ayuda/falla';
+import { MANUAL } from '../ayuda/manual';
 import { AYUDA, LECCIONES } from '../ayuda/textos';
 import { agotadoEn, ingredientesDe, precioEn } from '../nucleo/carta';
 import { cuentaCaja, masVendidos } from '../nucleo/cuentas';
