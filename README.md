@@ -1,5 +1,7 @@
 # Prenzao
 
+> Para seguir el trabajo: [AGENTS.md](AGENTS.md) y [docs/CONTINUAR.md](docs/CONTINUAR.md). La versión 7 está en la rama `propuesta-7`, sin publicar.
+
 La app de pedidos, cocina, domicilios y caja del **tráiler** y de **El Tunal**.
 Un solo código para tablet, celular y computador. Funciona sin internet y se sincroniza sola cuando vuelve.
 
